@@ -2320,5 +2320,7 @@
  "بدأت {0}، ووصلت {1} 👏": "You started at {0} and reached {1} 👏",
  "يكبر لما تعرف كلمات أكثر من كلمات أسئلة الدورة": "It goes up as you know more of the course questions’ words",
  "للمستوى {0} ({1}):": "To level {0} ({1}):",
- "وصلت أعلى مستوى 👏": "You reached the top level 👏"
+ "وصلت أعلى مستوى 👏": "You reached the top level 👏",
+ "✍️ حل أسئلة الجزء": "✍️ Solve this part's questions",
+ "الجزء {0} من {1}": "Part {0} of {1}"
 }

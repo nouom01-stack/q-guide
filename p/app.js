@@ -64,7 +64,25 @@
   // 👨‍🏫 عبدالله الشمراني (اللفظي): «التأسيس» 4 مقاطع داخل الموقع لكل المشتركين (af:1–4، المالك يرفعها من «⬆️ رفع المقاطع») + «التدريب» على النماذج الـ14 (قريباً)
   //    بنفس ترتيب «قواعد القسم اللفظي» (مذكرة التأسيس): 1 التناظر · 2 إكمال الجمل · 3 الخطأ السياقي · 4 استيعاب المقروء (أسماؤها من PART_AR)
   const ABD = { found: [1, 2, 3, 4], models: 14, en: { 1: 'Analogy', 2: 'Sentence Completion', 3: 'Contextual Error', 4: 'Reading Comprehension' } };
-  //    تدريبه على النماذج = at:1–14 (داخل الموقع لكل المشتركين، يرفعها من «🎬 مقاطعي»)
+  //    تدريبه على النماذج (داخل الموقع لكل المشتركين، يرفعها من «🎬 مقاطعي») — مقسوم بنفس أجزاء سكربتات الشرح (v136، المالك 22 نوفمبر 2026:
+  //    «قسم مقاطع الشرح نفس السكريبتات»: يصوّر كل جزء من السكربت مقطع لحاله، وكل مقطع يبدأ بالسلام وينتهي بالختام فما ينضمون)
+  //    المفتاح at:<النموذج×10 + الجزء> (النموذج 1 = at:11–14 … النموذج 14 = at:141–144) = shamrani/mNN-P.mp4 — نفس AT_PARTS في vids.js بالخادم
+  //    الجزء = [وصفه, عدد أسئلته]: a التناظر · s إكمال الجمل · e الخطأ السياقي · se الاثنين · p القطع («1,2» = القطعتان، «1-3» = من … إلى) — من فهرس الشروحات (xa.json: vm1a…)
+  const ABD_PM = [[['a:1-19',19],['se:1-6:1-11',17],['p:1,2',11],['p:3,4',12]],[['a:1-21',21],['s:1-9',9],['e:1-13',13],['p:1',6],['p:2,3',13],['p:4,5',4]],[['a:1-20',20],['se:1-6:1-11',17],['p:1,2',11],['p:3,4',9]],[['a:1-17',17],['se:1-6:1-10',16],['p:1-3',13],['p:4,5',9]],[['a:1-15',15],['s:1-14',14],['s:15-28',14],['p:1',11],['p:2',6]],[['a:1-16',16],['se:1-8:1-11',19],['p:1',9],['p:2',7],['p:3,4',12]],[['a:1-19',19],['se:1-6:1-10',16],['p:1,2',13],['p:3,4',10]],[['a:1-19',19],['s:1-17',17],['p:1-4',13],['p:5',8]],[['a:1-17',17],['se:1-8:1-10',18],['p:1,2',11],['p:3,4',12]],[['a:1-20',20],['s:1-18',18],['p:1',8],['p:2',8]],[['a:1-17',17],['se:1-6:1-10',16],['p:1,2',10],['p:3',11]],[['a:1-16',16],['se:1-8:1-10',18],['p:1-4',11],['p:5,6',13]],[['a:1-21',21],['s:1-13',13],['e:1-11',11],['p:1',13],['p:2-4',13]],[['a:1-16',16],['s:1-15',15],['p:1',15],['p:2',12]]];
+  const ABD_P = []; ABD_PM.forEach((ps, i) => { let q = 0; ps.forEach(([s, c], j) => { ABD_P.push({ m: i + 1, p: j + 1, n: (i + 1) * 10 + j + 1, s, c, q0: q, of: ps.length }); q += c; }); });   // q0 = أول سؤال في الجزء (من 0)
+  // i18n:off
+  function abdPart(s, ar) {   // اسم الجزء: «التناظر · الأسئلة من 1 إلى 19» / "Analogy · questions 1–19" (ar = عربي دايم، لصفحات المالك)
+    const en = EN && !ar, [t, a, b] = s.split(':'), rg = x => { const [u, v] = x.split('-'); return en ? u + '–' + v : 'من ' + u + ' إلى ' + v; };
+    if (t === 'a') return en ? 'Analogy · questions ' + rg(a) : 'التناظر · الأسئلة ' + rg(a);
+    if (t === 's') return en ? 'Sentence completion · questions ' + rg(a) : 'إكمال الجمل · الأسئلة ' + rg(a);
+    if (t === 'e') return en ? 'Contextual error · questions ' + rg(a) : 'الخطأ السياقي · الأسئلة ' + rg(a);
+    if (t === 'se') return en ? 'Sentence completion ' + rg(a) + ' · Contextual error ' + rg(b) : 'إكمال الجمل ' + rg(a) + ' · الخطأ السياقي ' + rg(b);
+    if (a.indexOf(',') > 0) { const [u, v] = a.split(','); return en ? 'Passages ' + u + ' and ' + v : 'القطعتان ' + u + ' و ' + v; }
+    if (a.indexOf('-') > 0) { const [u, v] = a.split('-'); return en ? 'Passages ' + u + '–' + v : 'القطع ' + u + ' إلى ' + v; }
+    return en ? 'Passage ' + a : 'القطعة ' + a; }
+  const abdN = c => EN ? c + ' parts' : c + ' أجزاء';   // 4–6 أجزاء
+  // i18n:on
+  const abdOf = n => ABD_P.find(x => x.n === +n);
   // 👨‍🏫 سلمان الفرج: «التأسيس» = الوحدة 0 «مهارات قبل التأسيس» (ss:1–5) + دروس «قواعد الكمي» الـ24 (sf:1–24) — بنفس ترتيب مذكرة تأسيس الكمي وعرض الشرح
   //    «التدريب» = شرح الأقسام والنماذج (q/v)
   //    كل درس: [عربي، إنجليزي، صفحته في مذكرة التأسيس #wb-tq، الوحدة] — بالإنجليزي يطلع الاسم الإنجليزي (المذكرة v2 = 271 صفحة، 15 نوفمبر 2026)
@@ -1409,7 +1427,7 @@
   // 🛡 v126: المقاطع اللي شاهدها كاملة تنزامن مع حسابه (vw = مفاتيحها) — ضمان 95 يحتاج «خلّص التأسيس كامل»، والمالك يشوفها في التقرير
   function vwDone() { const W = lsGet(VW_LS, {}); return Object.keys(W).filter(k => W[k] && W[k].w); }
   function vwMerge(list) { if (!Array.isArray(list) || !list.length) return; const W = lsGet(VW_LS, {}); let ch = 0;
-    list.forEach(k => { if (typeof k === 'string' && /^[a-z]{1,2}:\d{1,2}$/.test(k) && !(W[k] && W[k].w)) { W[k] = Object.assign({}, W[k], { w: 1, t: 0 }); ch = 1; } }); if (ch) lsSet(VW_LS, W); }   // {مفتاح: {t: آخر ثانية, w: 1 = شافه كامل تقريباً}}
+    list.forEach(k => { if (typeof k === 'string' && /^[a-z]{1,2}:\d{1,3}$/.test(k) && !(W[k] && W[k].w)) { W[k] = Object.assign({}, W[k], { w: 1, t: 0 }); ch = 1; } }); if (ch) lsSet(VW_LS, W); }   // {مفتاح: {t: آخر ثانية, w: 1 = شافه كامل تقريباً}}
   let VID = null;
   // 👨‍🏫 مقاطع المدرسين اللي ما لها يوتيوب (داخل الموقع لكل المشتركين): مين المدرس، وصفحته وقسمها، ورابط قواعد الدرس في مذكرة التأسيس
   const TK = { af: { t: 1, page: 'abdullah', tab: 'f', head: _T('🧱 تأسيس اللفظي'), wb: n => '#wb-tv@' + TV_PAGE[n] },
@@ -1424,7 +1442,7 @@
     tm: { t: 2, page: 'talal', tab: 't', sv: 'v', head: _T('🏋️ تدريب اللفظي') } };
   function vidList(k) {
     if (k === 'af') return ABD.found.map(n => ({ key: 'af:' + n, h: 'af' + n, n, label: PART_AR[n], dur: '' }));   // 🧱 تأسيس عبدالله الشمراني
-    if (k === 'at') return Array.from({ length: ABD.models }, (_, i) => ({ key: 'at:' + (i + 1), h: 'at' + (i + 1), n: i + 1, label: vLabel('v', i + 1), dur: '' }));   // 🏋️ تدريبه على النماذج
+    if (k === 'at') return ABD_P.map(x => ({ key: 'at:' + x.n, h: 'at' + x.n, n: x.n, m: x.m, p: x.p, of: x.of, q0: x.q0, sl: abdPart(x.s), label: vLabel('v', x.m) + ' · ' + abdPart(x.s), dur: '' }));   // 🏋️ تدريبه على النماذج: جزء جزء (v136)
     if (k === 'sf') return QR_L.map((x, i) => ({ key: 'sf:' + (i + 1), h: 'sf' + (i + 1), n: i + 1, label: qrName(i + 1), dur: '' }));   // 🧱 تأسيس سلمان الفرج (قواعد الكمي)
     if (k === 'ss') return QR_S.map((x, i) => ({ key: 'ss:' + (i + 1), h: 'ss' + (i + 1), n: i + 1, label: qsName(i + 1), dur: '' }));   // 🧱 الوحدة 0: مهارات قبل التأسيس
     if (k === 'ts') return QR_S.map((x, i) => ({ key: 'ts:' + (i + 1), h: 'ts' + (i + 1), n: i + 1, label: qsName(i + 1), dur: '' }));   // 👨‍🏫 طلال: الوحدة 0
@@ -1439,7 +1457,7 @@
   function vidStop() { if (!VID) return; clearInterval(VID.sv); document.removeEventListener('fullscreenchange', VID.fs); try { VID.v.pause(); VID.v.removeAttribute('src'); VID.v.load(); } catch (e) {} VID = null; }
   async function renderWatch(h) {
     vidStop();
-    const hm = /^(af|at|sf|ss|ts|tf|tb|tq|tm|q|v)(\d{1,2})$/.exec(h) || [], k = hm[1], n = +hm[2], X = TK[k], fd = !!(X && X.tab === 'f'), L = k ? vidList(k) : [], cur = L.find(x => x.n === n);
+    const hm = /^(af|at|sf|ss|ts|tf|tb|tq|tm|q|v)(\d{1,3})$/.exec(h) || [], k = hm[1], n = +hm[2], X = TK[k], fd = !!(X && X.tab === 'f'), L = k ? vidList(k) : [], cur = L.find(x => x.n === n);
     if (!cur) { location.replace('#sharh'); return; }
     // اسم المقطع: التأسيس = اسم الدرس · تدريب عبدالله = «تدريب النموذج 3» · سلمان = «شرح القسم 3»
     const what = fd ? esc(cur.label) : X ? _T`تدريب ${esc(cur.label)}` : _T`شرح ${esc(cur.label)}`;
@@ -1452,18 +1470,19 @@
     const hasQ = (k === 'af' || k === 'tb') && !isFree();   // 📝 الدرس له اختبار (دروس تأسيس اللفظي)
     const hasW = /^(ss|sf|ts|tf)$/.test(k) && !isFree() && !!(auth && auth.wbk) && !noFound();   // 📚 v123: اختبار كلمات درس تأسيس الكمي (بعد ما يشوفه، أو لو المقطع ما نزل)
     const solve = fd ? (hasQ ? _T`<a class="btn sm gold" href="#fq-${n}">📝 اختبر فهمك</a>` : '') + _T`<a class="btn sm${hasQ ? ' ghost' : ''}" href="${X.wb(n)}">📘 قواعد الدرس</a><a class="btn sm ghost" href="${tpH}">🧱 دروس التأسيس</a>`
+      : k === 'at' ? _T`<a class="btn sm" href="#v${cur.m}${cur.q0 ? '@' + cur.q0 : ''}">✍️ حل أسئلة الجزء</a><a class="btn sm ghost" href="${tpH}">🏋️ التدريب</a>`   // 🏋️ v136: يفتح النموذج على أول سؤال في هالجزء
       : X ? _T`<a class="btn sm" href="#${X.sv}${n}">✍️ حل ${vLabel(X.sv, n)}</a><a class="btn sm ghost" href="${tpH}">🏋️ التدريب</a>` : _T`<a class="btn sm" href="#${k}${n}">✍️ حل ${vLabel(k, n)}</a>`;
-    const teach = TEACHERS[X ? X.t : 0].name, sub = fd ? (k === 'ss' || k === 'ts' ? _T`المهارة ${n} من ${L.length}` : _T`الدرس ${n} من ${L.length}`) : X ? _T`${n} من ${L.length}` : `<bdi dir="ltr">${esc(cur.dur || '')}</bdi>`;
+    const teach = TEACHERS[X ? X.t : 0].name, sub = fd ? (k === 'ss' || k === 'ts' ? _T`المهارة ${n} من ${L.length}` : _T`الدرس ${n} من ${L.length}`) : k === 'at' ? _T`الجزء ${cur.p} من ${cur.of}` : X ? _T`${n} من ${L.length}` : `<bdi dir="ltr">${esc(cur.dur || '')}</bdi>`;
     const cmOk = !isFree() && !(fd && noFound());   // 💬 التعليقات: لكل مشترك يقدر يفتح المقطع (والفريق)
     // 🆓 الزائر (يوصل هنا لشرح القسم 1 بس): اللي بعده مقفل = زر يفتح نافذة الاشتراك وهو بمكانه (مو رابط يطلّعه للرئيسية)
     const fr = isFree(), lockd = key => fr && !freeVid(key), lockW = kk => kk === 'q' ? _T('شرح أقسام الكمي') : _T('شرح نماذج اللفظي');
     const ok2 = k === 'q' ? 'v' : 'q', o2 = ok2 + ':1', o2t = k === 'q' ? _T('📖 مقاطع اللفظي') : _T('📐 مقاطع الكمي');
-    const head = X ? _T`<h2 class="h2">${X.head}</h2><span class="wvhl"><a class="lnk2" href="${tpH}">👨‍🏫 صفحة المدرس</a><a class="lnk2" href="#sharh">👨‍🏫 المدرسين</a></span>`
+    const head = X ? _T`<h2 class="h2">${X.head}${k === 'at' ? ' · ' + vLabel('v', cur.m) : ''}</h2><span class="wvhl"><a class="lnk2" href="${tpH}">👨‍🏫 صفحة المدرس</a><a class="lnk2" href="#sharh">👨‍🏫 المدرسين</a></span>`
       : _T`<h2 class="h2">${k === 'q' ? _T('📐 مقاطع الكمي') : _T('📖 مقاطع اللفظي')}</h2><span class="wvhl">${lockd(o2) ? `<button type="button" class="lnk2" data-lock="${lockW(ok2)}">${o2t} 🔒</button>` : `<a class="lnk2" href="#watch-${ok2}1">${o2t}</a>`}<a class="lnk2" href="#sharh-salman/t">👨‍🏫 صفحة المدرس</a></span>`;
     const nav = (x, t) => lockd(x.key) ? `<button type="button" class="btn sm ghost" data-lock="${lockW(k)}" title="${esc(x.label)}">${t.replace(/\s*[‹›]\s*/g, '')} 🔒</button>` : `<a class="btn sm ghost" href="#watch-${x.h}" title="${esc(x.label)}">${t}</a>`;
     const li = x => { const w = W[x.key] && W[x.key].w;
       if (lockd(x.key)) return _T`<button type="button" class="wvi lock" data-lock="${lockW(k)}"><b>${esc(x.label)}</b><small>🔒 للمشتركين</small></button>`;
-      return `<a class="wvi${x === cur ? ' on' : ''}${w ? ' ok' : ''}" href="#watch-${x.h}"${x === cur ? ' aria-current="page"' : ''}><b>${fd ? x.n + '. ' : ''}${esc(x.label)}</b><small>${w ? _T('✓ شاهدته') : !fr && !vidHas(x.key) ? _T('⏳ قريباً') : X ? _T('لم تشاهده') : esc(x.dur || '')}</small></a>`; };
+      return `<a class="wvi${x === cur ? ' on' : ''}${w ? ' ok' : ''}" href="#watch-${x.h}"${x === cur ? ' aria-current="page"' : ''}><b>${fd ? x.n + '. ' : x.sl ? x.p + '. ' : ''}${esc(x.sl || x.label)}</b><small>${w ? _T('✓ شاهدته') : !fr && !vidHas(x.key) ? _T('⏳ قريباً') : X ? _T('لم تشاهده') : esc(x.dur || '')}</small></a>`; };
     app.innerHTML = topbar(_T`<span class="ttl">🎬 ${what}</span><span class="sp"></span>`, _T`<a class="ib" href="#" title="الرئيسية">→</a>`) +
       _T`<main class="wrap watch">
         <div class="wvbox" id="wvbox"><video id="wvv" playsinline controls preload="metadata" controlslist="nodownload nofullscreen noremoteplayback" disablepictureinpicture disableremoteplayback></video>
@@ -1475,7 +1494,7 @@
         ${hasW ? wdLesCard(k, n, !!(W[cur.key] && W[cur.key].w)) : ''}
         ${cmOk ? cmBox() : ''}
         <div class="wvhead">${head}</div>
-        <div class="wvlist">${L.map(li).join('')}</div>
+        <div class="wvlist">${(k === 'at' ? L.filter(x => x.m === cur.m) : L).map(li).join('')}</div>
       </main>`;
     bindCtl(); window.scrollTo({ top: 0 }); if (cmOk) cmInit(cur.key);
     if (fr) { bindSub(app); app.querySelectorAll('[data-lock]').forEach(b => b.addEventListener('click', () => { try { $('#wvv').pause(); } catch (e) {} })); }   // 🆓 نافذة الاشتراك فوق المقطع: نوقّفه
@@ -1721,14 +1740,16 @@
         + _T`<h3 class="tsub">📐 الكمي <small>14 قسم</small></h3>` + `<div class="wvlist tpmods">${Array.from({ length: 14 }, (_, i) => it('tq', 'q', i + 1)).join('')}</div>`
         + _T`<h3 class="tsub">📖 اللفظي <small>14 نموذج + الأسئلة الجديدة</small></h3>` + `<div class="wvlist tpmods">${Array.from({ length: 15 }, (_, i) => it('tm', 'v', i + 1)).join('')}</div>`;
     } else {
-      const tUp = Array.from({ length: ABD.models }, (_, i) => 'at:' + (i + 1)).filter(vidHas).length;
-      const mod = n => { const key = 'at:' + n, w = seen(key), lab = vLabel('v', n);
+      // 🏋️ v136: كل نموذج أجزاء (بنفس سكربتات الشرح)، ولكل جزء مقطعه
+      const tUp = ABD_P.filter(x => vidHas('at:' + x.n)).length;
+      const prt = x => { const key = 'at:' + x.n, w = seen(key), lab = x.p + '. ' + abdPart(x.s);
         if (free) return _T`<button type="button" class="wvi lock" data-lock="تدريب اللفظي"><b>${lab}</b><small>🔒 للمشتركين</small></button>`;
         if (!vidHas(key) && !adm) return _T`<div class="wvi dis" aria-disabled="true"><b>${lab}</b><small>⏳ قريباً</small></div>`;
-        return _T`<a class="wvi${w ? ' ok' : ''}" href="#watch-at${n}"><b>${lab}</b><small>${w ? _T('✓ شاهدته') : _T('▶ شاهد التدريب')}</small></a>`; };
+        return _T`<a class="wvi${w ? ' ok' : ''}" href="#watch-at${x.n}"><b>${lab}</b><small>${w ? _T('✓ شاهدته') : _T('▶ شاهد التدريب')}</small></a>`; };
+      const mod = n => { const ps = ABD_P.filter(x => x.m === n); return `<h3 class="tsub">${vLabel('v', n)} <small>${abdN(ps.length)}</small></h3><div class="wvlist tpmods">${ps.map(prt).join('')}</div>`; };
       tN = EN ? enN(ABD.models, 'model', 'models') : ABD.models + ' نموذج';   // i18n:skip
       tPane = (!tUp && !adm ? _T`<div class="tpsoon"><b>⏳ التدريب ينزل قريباً</b><span>تدريب الأستاذ عبدالله على النماذج الـ14. لين ينزل، شرح النماذج موجود عند <a href="#sharh-salman/t">سلمان الفرج</a>.</span></div>` : '')
-        + `<div class="wvlist tpmods">${Array.from({ length: ABD.models }, (_, i) => mod(i + 1)).join('')}</div>`;
+        + Array.from({ length: ABD.models }, (_, i) => mod(i + 1)).join('');
     }
     // القسم: من الرابط (/f أو /t) · وإلا آخر واحد فتحه · وإلا التأسيس (سلمان: التدريب لين ينزل تأسيسه)
     const last = lsGet(C.ls, ''); let tab = tabHint || (pkl ? 't' : last === 'f' || last === 't' ? last : id === 'salman' && !fUp ? 't' : 'f');   // 📦 باقة «التدريب»: يفتح على التدريب
@@ -5748,7 +5769,7 @@
   // ---------- 📊 التقرير الشامل للطالب (المالك): كل اللي يبين هل ذاكر فعلاً ----------
   const RP_TYPE = { yt: '▶️ مشترك يوتيوب', free: '🎁 اشتراك مجاني', bank: '🏦 تحويل بنكي', pay: '💳 دفع من الموقع' };
   const rpSet = id => id === 'qall' ? 'الشامل كمي' : id === 'vall' ? 'الشامل لفظي' : id === 'v15' ? 'الأسئلة الجديدة' : /^q\d+$/.test(id) ? 'القسم ' + id.slice(1) : /^v\d+$/.test(id) ? 'النموذج ' + id.slice(1) : id;
-  const rpVid = k => { const m = /^([a-z]+):(.+)$/.exec(k || ''); if (!m) return k; if (m[1] === 'sf') return 'تأسيس الكمي: ' + (QR_L[+m[2] - 1] || [k])[0]; if (m[1] === 'ss') return 'تأسيس الكمي: ' + (QR_S[+m[2] - 1] || [k])[0]; if (m[1] === 'ts' || m[1] === 'tf') return 'طلال · تأسيس الكمي: ' + ((m[1] === 'ts' ? QR_S : QR_L)[+m[2] - 1] || [k])[0]; if (m[1] === 'tb') return 'طلال · تأسيس اللفظي: ' + (PART_AR[+m[2]] || k); if (m[1] === 'tq') return 'طلال · تدريب الكمي: القسم ' + m[2]; if (m[1] === 'tm') return 'طلال · تدريب اللفظي: ' + vLabel('v', +m[2]); if (m[1] === 'af') return 'تأسيس اللفظي: ' + (PART_AR[+m[2]] || k); if (m[1] === 'at') return 'تدريب عبدالله: النموذج ' + m[2];
+  const rpVid = k => { const m = /^([a-z]+):(.+)$/.exec(k || ''); if (!m) return k; if (m[1] === 'sf') return 'تأسيس الكمي: ' + (QR_L[+m[2] - 1] || [k])[0]; if (m[1] === 'ss') return 'تأسيس الكمي: ' + (QR_S[+m[2] - 1] || [k])[0]; if (m[1] === 'ts' || m[1] === 'tf') return 'طلال · تأسيس الكمي: ' + ((m[1] === 'ts' ? QR_S : QR_L)[+m[2] - 1] || [k])[0]; if (m[1] === 'tb') return 'طلال · تأسيس اللفظي: ' + (PART_AR[+m[2]] || k); if (m[1] === 'tq') return 'طلال · تدريب الكمي: القسم ' + m[2]; if (m[1] === 'tm') return 'طلال · تدريب اللفظي: ' + vLabel('v', +m[2]); if (m[1] === 'af') return 'تأسيس اللفظي: ' + (PART_AR[+m[2]] || k); if (m[1] === 'at') { const x = abdOf(m[2]); return x ? 'تدريب عبدالله: النموذج ' + x.m + ' · ' + abdPart(x.s, 1) : 'تدريب عبدالله: ' + m[2]; }
     return m[2] === 'rules' ? (m[1] === 'q' ? 'قواعد الكمي' : 'قواعد اللفظي') : k === 'v:15' ? 'الأسئلة الجديدة' : (m[1] === 'q' ? 'القسم ' : 'النموذج ') + m[2]; };
   const rpDur = x => { x = Math.max(0, Math.round(x || 0)); const h = Math.floor(x / 3600), m = Math.round(x % 3600 / 60); return h ? h + ' س' + (m ? ' ' + m + ' د' : '') : m ? m + ' د' : x ? 'أقل من دقيقة' : '—'; };
   const rpN = (n, one, two, few, many) => n === 1 ? one : n === 2 ? two : n >= 3 && n <= 10 ? n + ' ' + few : n + ' ' + many;
@@ -7347,14 +7368,15 @@ ${waBox()}
   // المجموعات بالترتيب: سلمان الفرج — تأسيس الكمي (مهارات الوحدة 0 ss + الدروس sf) · تدريب الكمي q · تدريب اللفظي v | عبدالله الشمراني — تأسيس اللفظي af · التدريب على النماذج at
   const VUP_G = { ss: '🧱 سلمان الفرج · التأسيس: الوحدة 0 (مهارات قبل التأسيس)', sf: '🧱 سلمان الفرج · التأسيس (قواعد الكمي)', q: '📐 سلمان الفرج · تدريب الكمي', v: '📖 سلمان الفرج · تدريب اللفظي', af: '🧱 عبدالله الشمراني · التأسيس', at: '🏋️ عبدالله الشمراني · التدريب (النماذج)',
     ts: '🧱 طلال وايل · تأسيس الكمي: الوحدة 0 (مهارات قبل التأسيس)', tf: '🧱 طلال وايل · تأسيس الكمي (قواعد الكمي)', tb: '🧱 طلال وايل · تأسيس اللفظي', tq: '📐 طلال وايل · تدريب الكمي', tm: '📖 طلال وايل · تدريب اللفظي' };
-  const VUP_GT = { ss: '🧱 التأسيس · مهارات قبل التأسيس', sf: '🧱 التأسيس · دروس قواعد الكمي', q: '📐 التدريب · أقسام الكمي', v: '📖 التدريب · نماذج اللفظي', af: '🧱 التأسيس · دروس اللفظي', at: '🏋️ التدريب · النماذج',
+  const VUP_GT = { ss: '🧱 التأسيس · مهارات قبل التأسيس', sf: '🧱 التأسيس · دروس قواعد الكمي', q: '📐 التدريب · أقسام الكمي', v: '📖 التدريب · نماذج اللفظي', af: '🧱 التأسيس · دروس اللفظي', at: '🏋️ التدريب',
     ts: '🧱 التأسيس · مهارات قبل التأسيس', tf: '🧱 التأسيس · دروس قواعد الكمي', tb: '🧱 التأسيس · دروس اللفظي', tq: '📐 التدريب · أقسام الكمي', tm: '📖 التدريب · نماذج اللفظي' };   // «🎬 مقاطعي» (بدون اسم المدرس)
   const VUP_O = { ss: 0, sf: 10, q: 100, v: 200, af: 300, at: 400, ts: 500, tf: 510, tb: 600, tq: 700, tm: 800 };
-  const vupLabel = (g, n) => g === 'ss' || g === 'ts' ? 'المهارة ' + n + '. ' + QR_S[n - 1][0] : g === 'sf' || g === 'tf' ? n + '. ' + QR_L[n - 1][0] : g === 'af' || g === 'tb' ? n + '. ' + PART_AR[n] : (g === 'v' || g === 'tm') && n === 15 ? 'الأسئلة الجديدة' : (g === 'q' || g === 'tq' ? 'القسم ' : 'النموذج ') + n;
+  const vupLabel = (g, n) => g === 'at' ? (abdOf(n) ? abdOf(n).p + '. ' + abdPart(abdOf(n).s, 1) : 'at:' + n) : g === 'ss' || g === 'ts' ? 'المهارة ' + n + '. ' + QR_S[n - 1][0] : g === 'sf' || g === 'tf' ? n + '. ' + QR_L[n - 1][0] : g === 'af' || g === 'tb' ? n + '. ' + PART_AR[n] : (g === 'v' || g === 'tm') && n === 15 ? 'الأسئلة الجديدة' : (g === 'q' || g === 'tq' ? 'القسم ' : 'النموذج ') + n;
   function vupSlots(V) { const M = (V && V.map) || {}, objs = (V && V.objects) || [];
     return Object.keys(M).map(k => { const f = M[k], o = objs.find(x => x.key === f), m = /^([a-z]+):(\d+)$/.exec(k);
       if (!m || VUP_O[m[1]] == null) return null;
-      return { k, f, g: m[1], label: vupLabel(m[1], +m[2]), size: o ? o.size : 0, ord: VUP_O[m[1]] + +m[2] }; }).filter(Boolean).sort((a, b) => a.ord - b.ord); }
+      const at = m[1] === 'at' ? abdOf(m[2]) : null;   // 🏋️ v136: تدريب عبدالله جزء جزء، وعنوان لكل نموذج
+      return { k, f, g: m[1], sg: at ? 'at' + at.m : m[1], label: vupLabel(m[1], +m[2]), size: o ? o.size : 0, ord: VUP_O[m[1]] + (at ? +m[2] / 1000 : +m[2]) }; }).filter(Boolean).sort((a, b) => a.ord - b.ord); }
   // نعرف المقطع من اسم الملف: Lesson 7 (تأسيس الكمي) / Section 3 / Model 7 / Extra Questions… — teach = المدرس في «🎬 مقاطعي»؛ عند المالك «عبدالله/الشمراني» في الاسم = مقاطع عبدالله
   const VUP_AF = [[/analog|تناظر/, 1], [/sentence|completion|إكمال|اكمال|الجمل/, 2], [/contextual|context|سياق|الخطأ|الخطا/, 3], [/reading|comprehension|استيعاب|المقروء|مقروء/, 4]];
   function vupGuess(name, teach) { const n = name.toLowerCase().replace(/[_\-–|｜⧸/]+/g, ' ');
@@ -7367,8 +7389,10 @@ ${waBox()}
       m = /(?:model|نموذج)\s*0?(\d{1,2})\b/.exec(n); if (m && +m[1] >= 1 && +m[1] <= 14) return 'talal/m' + m[1].padStart(2, '0') + '.mp4';
       for (const [re, i] of VUP_AF) if (re.test(n)) return 'talal/b' + i + '.mp4';
       return ''; }
-    if (abd) {   // 👨‍🏫 عبدالله: Model 3 = تدريبه على النموذج · Analogy… = دروس التأسيس
-      m = /(?:model|نموذج)\s*0?(\d{1,2})\b/.exec(n); if (m && +m[1] >= 1 && +m[1] <= 14) return 'shamrani/m' + m[1].padStart(2, '0') + '.mp4';
+    if (abd) {   // 👨‍🏫 عبدالله: «Model 3 Part 2» / «Model 3 - 2» / «النموذج 3 الجزء 2» = تدريبه (v136: جزء جزء) · Analogy… = دروس التأسيس
+      m = /(?:model|نموذج)\s*0?(\d{1,2})\b/.exec(n);
+      if (m && +m[1] >= 1 && +m[1] <= 14) { const pp = /(?:part|جزء|الجزء|p)\s*0?(\d)\b/.exec(n.slice(m.index + m[0].length)) || /^\s+0?(\d)\b/.exec(n.slice(m.index + m[0].length));
+        return pp && abdOf(+m[1] * 10 + +pp[1]) ? 'shamrani/m' + m[1].padStart(2, '0') + '-' + pp[1] + '.mp4' : ''; }
       for (const [re, i] of VUP_AF) if (re.test(n)) return 'shamrani/f' + i + '.mp4';
       return ''; }
     if (/(extra|new)\s*(questions?|15)\b|الأسئلة الجديدة|الاسئلة الجديدة|أسئلة جديدة|اسئلة جديدة|(?:model|نموذج)\s*15\b/.test(n)) return 'v/m15.mp4';
@@ -7394,8 +7418,9 @@ ${waBox()}
         <i class="pg" aria-hidden="true"><span style="width:${run ? Math.round(st.p * 100) : x.size ? 100 : 0}%"></span></i>
         <label class="vfile" title="${x.size ? 'استبدل الملف' : 'اختر ملف المقطع'}">${x.size ? 'تغيير' : 'اختر'}<input type="file" accept="video/mp4,.mp4" hidden data-one="${x.f}"${VUP.busy ? ' disabled' : ''}></label></div>`; };
     const bar = `<div class="vupbar"><label class="btn sm${VUP.busy ? ' dis' : ''}">📁 اختر عدة ملفات<input type="file" accept="video/mp4,.mp4" multiple hidden id="vupmany"${VUP.busy ? ' disabled' : ''}></label><span class="mut${VUP.miss.length && !VUP.busy ? ' vmiss' : ''}" id="vupst">${VUP.busy ? 'جاري الرفع…' : VUP.miss.length ? '⚠️ ما عرفت مقطع: ' + esc(VUP.miss.slice(0, 3).join('، ')) + (VUP.miss.length > 3 ? '…' : '') + '. ارفعه من زر «اختر» حق مقطعه.' : ''}</span></div>`;
-    const grid = `<div class="vupgrid">${S.map((x, i) => (i === 0 || S[i - 1].g !== x.g ? `<h4 class="vgh">${G[x.g]} <small><bdi>${S.filter(y => y.g === x.g && y.size).length}/${S.filter(y => y.g === x.g).length}</bdi></small></h4>` : '') + cell(x)).join('')}</div>`;
-    if (mine) return `<section class="vup mine"><p class="mut">اختر ملفات مقاطعك (MP4)، ونعرف كل ملف من اسمه (${mine === 'salman' ? 'Lesson 3، Section 7، Model 2…' : 'Analogy، Reading، Model 5…'})، أو اختر لكل مقطع ملفه. المقطع يطلع للطلاب أول ما يخلص رفعه، فخلّ الصفحة مفتوحة لين يخلص.</p>${bar}${grid}</section>`;
+    const gh = x => G[x.g] + (x.sg !== x.g ? ' · النموذج ' + x.sg.slice(2) : '');   // 🏋️ تدريب عبدالله: عنوان لكل نموذج
+    const grid = `<div class="vupgrid">${S.map((x, i) => (i === 0 || S[i - 1].sg !== x.sg ? `<h4 class="vgh">${gh(x)} <small><bdi>${S.filter(y => y.sg === x.sg && y.size).length}/${S.filter(y => y.sg === x.sg).length}</bdi></small></h4>` : '') + cell(x)).join('')}</div>`;
+    if (mine) return `<section class="vup mine"><p class="mut">اختر ملفات مقاطعك (MP4)، ونعرف كل ملف من اسمه (${mine === 'salman' ? 'Lesson 3، Section 7، Model 2…' : mine === 'abdullah' ? 'Analogy، Reading، Model 5 Part 2…' : 'Analogy، Reading، Model 5…'})، أو اختر لكل مقطع ملفه. المقطع يطلع للطلاب أول ما يخلص رفعه، فخلّ الصفحة مفتوحة لين يخلص.</p>${bar}${grid}</section>`;
     return `<details class="vup" open><summary>⬆️ رفع المقاطع للموقع <small><bdi>${up}/${S.length}</bdi></small></summary>${vupTeachSet(V)}
       <p class="mut">اختر ملفات المقاطع (MP4) من جهازك، ونعرف كل ملف من اسمه (Lesson 3 = تأسيس الكمي، Section 3، Model 7، Analogy… ومقاطع عبدالله أو طلال لو اسمه في الملف)، أو اختر لكل مقطع ملفه. خلّ الصفحة مفتوحة لين يخلص الرفع.</p>${bar}${grid}</details>`;
   }
