@@ -3,6 +3,14 @@
 Static site on GitHub Pages (q-guide.online). The API is the private repo `nouom01-stack/q-guide-api` (Cloudflare Worker) — see its CLAUDE.md.
 Never put secrets, the question bank, or the private YouTube copy IDs in this public repo.
 
+## 🙈 v137 — Salman Al Faraj hidden from visitors and staff (owner, 26 Nov 2026: «سو اخفاء لمقاطع سلمان الفرج واخفاء له بالموقع بالكامل عند الزوار والمشرفين اما الطلاب المشتركين خلها تكون ظاهرة لهم»)
+- `SAL_HIDE = true` + `salOn()` (top of `p/app.js`) = subscribers (`isSub()`) and the owner (`auth.staff === 'owner'`) see Salman; visitors and every other staff kind (full, view-only, teachers) do not. `salKey(k)` = his video keys `q` / `v` / `ss` / `sf`.
+- Hidden for them: his card on `#sharh` (the hero sentence names «طلال وايل للكمي واللفظي، وعبدالله الشمراني للفظي» instead), `#sharh-salman*` and `#watch-(q|v|ss|sf)N` (the router sends them to `#sharh`), every «شرح القسم / النموذج بالفيديو» link (`ytFor()` returns null: player «الشرح», the link after a wrong answer, the set summary, the plan's «المقطع»), the «لين ينزل… عند سلمان الفرج» sentence on Talal's / Abdullah's practice tab, the advisor page row «الكمي · سلمان الفرج», the chat link `{{sharh-salman}}` (`helpLink`), and the end of the 94 testimonial in `RES()` («الله يسعدك انت و استاذ سلمان ما قصرتو.» — the first two sentences stay). The TikTok results clip always uses the short testimonial (`RES(1)`: it goes public). Landing page `/index.html`: the video line no longer names him and the same testimonial is cut the same way (for everyone).
+- The free Section 1 video for visitors (`FREE_VID = ['q:1']`, v115) is his, so it is no longer free: `freeVid(k)` is false for his keys unless `salOn()`. Section 1's questions stay free. The API refuses the same people (`SAL_HIDE` in `src/vids.js`, cf-98) and leaves his keys out of the staff's `vids`; the advisor's prompt leaves him out for visitors and staff (cf-98).
+- Owner-only places keep his name (uploads «🎬 المقاطع», the student report, teacher linking). No staff account is linked to him now (checked 26 Nov 2026).
+- Undo = `SAL_HIDE = false` here and in the API (and put back the landing page line + testimonial and the advisor / WhatsApp free-video words, see the API notes).
+- Test: `chk_sal.py` (offline harness, visitor / full staff / view-only / subscriber / owner: 42 checks) — kept in the Q-Guide folder `req26/`.
+
 ## 🌐 Two languages (Arabic = original, English)
 - Runtime: `p/i18n.js` (loaded before every script on `/p/` and `/test/`). The language is `localStorage.qg_lang` (`?lang=en` sets it); the EN / ع button is `QGL.btn()`.
   Pages with `<html data-qgdir>` flip `dir` (practice app); `/test/` stays LTR and its Arabic `.ar` blocks turn LTR in English (`exam.css`).

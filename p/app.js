@@ -19,6 +19,9 @@
   let CERR = () => {};   // 🐞 مرسل الأخطاء للمالك (يتعرّف تحت): نستخدمه في try/catch حول الإضافات اللي ما نبيها تكسر الصفحة
   const FREE_SETS = ['q1', 'v1', 'placement'], PRICE = 179, PRICE2 = 279, FREE_GAMES = 3;   // الأسعار الأصلية (140 لين 14 نوفمبر 2026)؛ سعر العرض يجي من الخادم (pk.*.was / until)
   const isSub = () => !!(auth && auth.role !== 'free' && auth.role !== 'admin');   // مشترك في الدورة (طالب)
+  // 🙈 v137 (المالك 26 نوفمبر 2026: «سو اخفاء لمقاطع سلمان الفرج واخفاء له بالموقع بالكامل عند الزوار والمشرفين اما الطلاب المشتركين خلها تكون ظاهرة لهم»):
+  //    سلمان الفرج ومقاطعه (شرح الأقسام والنماذج q / v + تأسيسه ss / sf) يظهرون للمشترك وللمالك بس؛ الزائر والمشرفين ما يشوفون اسمه ولا مقاطعه (والخادم يرفضها لهم: SAL_HIDE في vids.js)
+  const SAL_HIDE = true, salOn = () => !SAL_HIDE || !!(auth && (isSub() || auth.staff === 'owner')), salKey = k => /^(q|v|ss|sf):/.test(k || '');
   const WA = t => 'https://wa.me/966508003683?text=' + encodeURIComponent(t);   // 💬 واتساب الدعم
   // 💳 الاشتراك والتجديد من الموقع بس (اشتراك يوتيوب توقف): الزائر يدفع وتنفتح له الدورة، والمشترك يجدّد ويتمدد اشتراكه شهر من موعد نهايته
   // 💳 الدفع من الموقع (Tap): auth.pay = {on, price, test} من الخادم (للزائر وللمشترك)
@@ -108,11 +111,12 @@
   const vidHas = k => !!(auth && Array.isArray(auth.vids) && auth.vids.indexOf(k) >= 0);
   // 🆓 مقاطع الزائر (v115، المالك 16 نوفمبر 2026: «القسم 1 للمشتركين؟»): شرح القسم 1 مجاني مثل أسئلته (قبل v114 كان يشوفه في يوتيوب) — الخادم يعطيه رابطه (FREE_VIDS في vids.js)
   //    الزائر ما يجيه auth.vids، فما نقول له «قريباً» من عندنا: لو المقطع ما انرفع، صفحة المشاهدة تقولها من رد الخادم
-  const FREE_VID = ['q:1'], freeVid = k => FREE_VID.indexOf(k) >= 0;
+  const FREE_VID = ['q:1'], freeVid = k => FREE_VID.indexOf(k) >= 0 && (!salKey(k) || salOn());   // 🙈 v137: شرح القسم 1 مقطع سلمان، فما عاد مجاني للزائر
   const watchKey = h => { const m = /^watch-([a-z]{1,2})(\d{1,2})$/.exec(h || ''); return m ? m[1] + ':' + +m[2] : ''; };
   const TGT = ' target="_blank" rel="noopener"';
   // شرح سلمان الفرج للقسم / النموذج (q / v): الاسم والمدة من YT (المدة نفسها للمقطع داخل الموقع) والرابط صفحة المشاهدة
-  function ytFor(setId) { const m = /^([qv])(\d{1,2})$/.exec(setId || ''); if (!m) return null; const n = +m[2], raw = YT[m[1]].v[n - 1]; if (!raw) return null;
+  // 🙈 v137: الزائر والمشرفين ما يجيهم رابط مقطع سلمان (salOn)
+  function ytFor(setId) { const m = /^([qv])(\d{1,2})$/.exec(setId || ''); if (!m || !salOn()) return null; const n = +m[2], raw = YT[m[1]].v[n - 1]; if (!raw) return null;
     return { dur: raw.slice(raw.indexOf(':') + 1), label: vLabel(m[1], n), url: '#watch-' + m[1] + n, tgt: '', site: true, soon: !isFree() && !vidHas(m[1] + ':' + n) }; }
   const ytTip = () => _T(' title="يشتغل هنا داخل الموقع"');
   const PLAYSVG = '<svg class="yti" viewBox="0 0 28 20" width="22" height="16" aria-hidden="true"><rect width="28" height="20" rx="5" fill="#2350C4"/><path d="M11 5.5v9l8-4.5z" fill="#fff"/></svg>';
@@ -808,9 +812,10 @@
 
   // ---------- 🏆 نتائج طلابنا (نوفمبر 2026): درجات حقيقية أرسلها طلاب الدورة للمالك — شريط للزائر في الرئيسية + صفحة #results (نفس قسم #results في صفحة الموقع الرئيسية) ----------
   //    الصور في /assets/results/ (rN.jpg = حلقة الدرجة · rN-full.jpg = صفحة النتيجة) بدون أسماء ولا أرقام؛ والكلام كلام الطلاب نفسهم بدون أسمائهم
-  const RES = () => [
+  //    🙈 v137: كلام الطالب الثاني فيه اسم سلمان، فالزائر والمشرفين ومقطع التيك توك (pub) ياخذون أول جملتين من كلامه بس
+  const RES = pub => [
     { n: 97, q: '98.5', v: '95', t: _T('«تخيل مجهود ٤ ايام بس جبت 97، يخي مدري كيف اشكركم. والله اني شفت دورتكم بالصدفة على اليوتيوب، سبحان من ساقني لكم.»'), by: _T('من طلاب الدورة · نوفمبر 2026') },
-    { n: 94, q: '92.7', v: '96.3', t: _T('«والله ما ارضى إلى بال100، وإن شاء الله الدرجه الجايه 100. الله يسعدك انت و استاذ سلمان ما قصرتو.»'), by: _T('من طلاب الدورة · اختبار 2 نوفمبر 2026') },
+    { n: 94, q: '92.7', v: '96.3', t: !pub && salOn() ? _T('«والله ما ارضى إلى بال100، وإن شاء الله الدرجه الجايه 100. الله يسعدك انت و استاذ سلمان ما قصرتو.»') : _T('«والله ما ارضى إلى بال100، وإن شاء الله الدرجه الجايه 100.»'), by: _T('من طلاب الدورة · اختبار 2 نوفمبر 2026') },
     { n: 92, f: 1, q: '89.8', v: '95', t: _T('«الحمدلله جبت ٩٢ وارتفعت درجتي ١٢ درجة عن اختباري الاول بمذاكرة ثلاث اسابيع بس، والله ابدا ما كنت متوقعة اجيب هالدرجة.»'), by: _T('من طالبات الدورة · اختبار 2 نوفمبر 2026') }];
   const resStrip = () => _T`<a class="rstrip" href="#results"><span class="rs-n" aria-hidden="true"><b>97</b><b>94</b><b>92</b></span><span class="rs-t"><b>نتائج طلابنا في اختبار القدرات</b><small>درجات حقيقية أرسلها لنا طلاب الدورة في نوفمبر</small></span><span class="rs-go">شوف النتائج ‹</span></a>`;
   function renderResults() {
@@ -980,6 +985,7 @@
     // 📦 باقته «التدريب» وفتح شي من التأسيس (درس، اختبار درس، مذكرة تأسيس): الرئيسية + نافذة الترقية لباقة «التأسيس والتدريب»
     if (noFound() && foundRoute(h)) { upNm = lockName(h) || _T('التأسيس'); history.replaceState(null, '', location.pathname); h = ''; }
     if (h === 'qall' || h === 'vall' || (!RULES_ON && /^rules(-v)?(\/|$)/.test(h))) { history.replaceState(null, '', location.pathname); return route(); }   // 🗑 الاختبار الشامل وملخص القوانين/القواعد انشالوا: الروابط القديمة ترجع للرئيسية
+    if (!salOn() && /^(sharh-salman(\/[ft])?|watch-(q|v|ss|sf)\d{1,2})$/.test(h)) { history.replaceState(null, '', location.pathname + '#sharh'); h = 'sharh'; }   // 🙈 v137: صفحة سلمان ومقاطعه للمشترك والمالك بس (الزائر والمشرف → المدرسين)
     if (EN) { const adm = /^(admin|studio|cards)/.test(h), H = document.documentElement;   // 🌐 صفحات المشرفين تبقى عربي (يمين ← يسار) حتى لو الواجهة إنجليزي
       H.dir = adm ? 'rtl' : 'ltr'; H.lang = adm ? 'ar' : 'en'; H.classList.toggle('l-en', !adm); H.classList.toggle('l-ar', adm); }
     document.body.classList.toggle('adm-on', auth.role === 'admin' && /^(admin(-|$)|studio$)/.test(h));   // 👑 لوحة الإدارة: صفحة أعرض وقائمة جانبية
@@ -1671,8 +1677,8 @@
       <span class="ttx"><b>${t.name}</b><span>${t.s.length > 1 ? _T('الكمي واللفظي') : SUBJ[t.s[0]]}${t.note ? ' · ' + t.note : ''}</span></span><span class="tst">${t.href ? _T('افتح ‹') : t.on ? _T('✓ موجود') : _T('⏳ قريباً')}</span></${tag}>`; };
     app.innerHTML = topbar(_T`<span class="ttl">👨‍🏫 الشرح والمدرسين</span><span class="sp"></span>`, _T`<a class="ib" href="#" title="الرئيسية">→</a>`) +
       _T`<main class="wrap sharh">
-        <div class="hero"><div><h1>الشرح والمدرسين</h1><p>كل مدرس له صفحة فيها قسمين: 🧱 التأسيس يبدأ معك من القواعد، و🏋️ التدريب يشرح لك الأسئلة. سلمان الفرج للكمي واللفظي، وعبدالله الشمراني للفظي.</p></div></div>
-        <div class="tchs">${TEACHERS.map(tcard).join('')}</div></main>`;
+        <div class="hero"><div><h1>الشرح والمدرسين</h1><p>كل مدرس له صفحة فيها قسمين: 🧱 التأسيس يبدأ معك من القواعد، و🏋️ التدريب يشرح لك الأسئلة. ${salOn() ? _T('سلمان الفرج للكمي واللفظي، وعبدالله الشمراني للفظي.') : _T('طلال وايل للكمي واللفظي، وعبدالله الشمراني للفظي.')}</p></div></div>
+        <div class="tchs">${TEACHERS.filter(t => t.id !== 'salman' || salOn()).map(tcard).join('')}</div></main>`;   // 🙈 v137: بطاقة سلمان للمشترك والمالك بس
     bindCtl(); window.scrollTo({ top: 0 });
   }
   // 👨‍🏫 صفحة المدرس (سلمان الفرج · عبدالله الشمراني): قسمين — 🧱 التأسيس (دروس داخل الموقع لكل المشتركين) و🏋️ التدريب
@@ -1736,7 +1742,7 @@
         if (!vidHas(key) && !adm) return _T`<div class="wvi dis" aria-disabled="true"><b>${lab}</b><small>⏳ قريباً</small></div>`;
         return _T`<a class="wvi${w ? ' ok' : ''}" href="#watch-${k}${n}"><b>${lab}</b><small>${w ? _T('✓ شاهدته') : _T('▶ شاهد التدريب')}</small></a>`; };
       tN = EN ? enN(K.length, 'video', 'videos') : K.length + ' مقطع';   // i18n:skip
-      tPane = (!tUp && !adm ? _T`<div class="tpsoon"><b>⏳ التدريب ينزل قريباً</b><span>تدريب الأستاذ طلال على أقسام الكمي ونماذج اللفظي. لين ينزل، الشرح موجود عند <a href="#sharh-salman/t">سلمان الفرج</a>.</span></div>` : '')
+      tPane = (!tUp && !adm ? _T`<div class="tpsoon"><b>⏳ التدريب ينزل قريباً</b><span>تدريب الأستاذ طلال على أقسام الكمي ونماذج اللفظي.${salOn() ? _T` لين ينزل، الشرح موجود عند <a href="#sharh-salman/t">سلمان الفرج</a>.` : ''}</span></div>` : '')
         + _T`<h3 class="tsub">📐 الكمي <small>14 قسم</small></h3>` + `<div class="wvlist tpmods">${Array.from({ length: 14 }, (_, i) => it('tq', 'q', i + 1)).join('')}</div>`
         + _T`<h3 class="tsub">📖 اللفظي <small>14 نموذج + الأسئلة الجديدة</small></h3>` + `<div class="wvlist tpmods">${Array.from({ length: 15 }, (_, i) => it('tm', 'v', i + 1)).join('')}</div>`;
     } else {
@@ -1748,7 +1754,7 @@
         return _T`<a class="wvi${w ? ' ok' : ''}" href="#watch-at${x.n}"><b>${lab}</b><small>${w ? _T('✓ شاهدته') : _T('▶ شاهد التدريب')}</small></a>`; };
       const mod = n => { const ps = ABD_P.filter(x => x.m === n); return `<h3 class="tsub">${vLabel('v', n)} <small>${abdN(ps.length)}</small></h3><div class="wvlist tpmods">${ps.map(prt).join('')}</div>`; };
       tN = EN ? enN(ABD.models, 'model', 'models') : ABD.models + ' نموذج';   // i18n:skip
-      tPane = (!tUp && !adm ? _T`<div class="tpsoon"><b>⏳ التدريب ينزل قريباً</b><span>تدريب الأستاذ عبدالله على النماذج الـ14. لين ينزل، شرح النماذج موجود عند <a href="#sharh-salman/t">سلمان الفرج</a>.</span></div>` : '')
+      tPane = (!tUp && !adm ? _T`<div class="tpsoon"><b>⏳ التدريب ينزل قريباً</b><span>تدريب الأستاذ عبدالله على النماذج الـ14.${salOn() ? _T` لين ينزل، شرح النماذج موجود عند <a href="#sharh-salman/t">سلمان الفرج</a>.` : ''}</span></div>` : '')
         + Array.from({ length: ABD.models }, (_, i) => mod(i + 1)).join('');
     }
     // القسم: من الرابط (/f أو /t) · وإلا آخر واحد فتحه · وإلا التأسيس (سلمان: التدريب لين ينزل تأسيسه)
@@ -2877,7 +2883,7 @@
         <div class="tpup"><span class="tpup-i" aria-hidden="true">🔒</span><div class="tpup-t"><b>التأسيس ضمن باقة «التأسيس والتدريب»</b><span>باقتك الحين «التدريب». رقّها وتنفتح لك دروس التأسيس واختباراتها ومذكرتا التأسيس.</span></div><button type="button" class="btn gold sm" data-up="التأسيس">⬆️ رقّ باقتك</button></div></section>`
       : `<section class="advf" aria-labelledby="advfh"><div class="advwt"><h2 id="advfh">${_T('🧱 تأسيسك')}</h2><a class="lnk2" href="#sharh">${_T('كل الدروس')}</a></div>
         <h3 class="advfh3">${_T('اللفظي · عبدالله الشمراني')}</h3><div class="advls">${[1, 2, 3, 4].map(fl).join('')}</div>
-        <a class="advsf" href="#sharh-salman/f"><span aria-hidden="true">📐</span><span class="advlx"><b>${_T('الكمي · سلمان الفرج')}</b><small>${_T`شاهدت ${sfSeen} من ${sfKeys.length} درس`}</small></span><i class="pg" aria-hidden="true"><span style="width:${Math.round(sfSeen * 100 / sfKeys.length)}%"></span></i></a></section>`}
+        ${salOn() ? `<a class="advsf" href="#sharh-salman/f"><span aria-hidden="true">📐</span><span class="advlx"><b>${_T('الكمي · سلمان الفرج')}</b><small>${_T`شاهدت ${sfSeen} من ${sfKeys.length} درس`}</small></span><i class="pg" aria-hidden="true"><span style="width:${Math.round(sfSeen * 100 / sfKeys.length)}%"></span></i></a>` : ''}</section>`}
       <section class="advqs" aria-labelledby="advqh"><h2 id="advqh">💬 اسأل مرشدك</h2><div class="advqc">${asks.map(q => `<button type="button" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div></section>`;
     $('#advask').onclick = () => { if (window.QGAI) QGAI.help(); };
     W.querySelectorAll('.advqc [data-q]').forEach(b => b.onclick = () => { if (window.QGAI) QGAI.ask(b.dataset.q); });
@@ -3875,6 +3881,7 @@
     if (!RULES_ON && /^rules/.test(tok)) return '';   // ملخص القوانين/القواعد انشال: الرمز ينشال من الرد
     if (noFound() && /^(wb-t[qv]|fq-[1-4])$/.test(tok)) return '';   // 📦 باقته «التدريب»: روابط التأسيس ما تنحط له
     if (tok === 'invite' && !(isSub() && auth.ref > 0)) return '';   // 🎁 رابط الدعوة للمشترك بس (والبرنامج شغّال)
+    if (tok === 'sharh-salman' && !salOn()) return '';   // 🙈 v137: صفحة سلمان للمشترك والمالك بس
     let m; const a = (ic, t, h) => `<a class="qgai-lk" href="${h}"><span aria-hidden="true">${ic}</span>${t}</a>`;
     if (HELP_PAGES[tok]) return a(...HELP_PAGES[tok]);
     if ((m = /^([qv])(\d{1,2})$/.exec(tok)) && +m[2] >= 1 && +m[2] <= (m[1] === 'v' ? 15 : 14)) return a(m[1] === 'q' ? '📘' : '📗', SET_NAME(tok), '#' + tok);
@@ -4931,7 +4938,7 @@
   // القائمة لكل نوع · مقطع التحدي: الكمي اللي فيه رسمة أول (والفخ الحقيقي قبل) · اللفظي الكلمات السهلة أول · التجميعات: اللي تكرر فعلاً أول (ترتيب البيانات)
   function stList(kind, data, chm) {
     if (kind === 'c') { const vm = new Map(data.verbal.map(x => [x.n, x])); return (data.comp || []).map(c => Object.assign({}, c, { items: c.v.map(v => vm.get(v)).filter(Boolean) })).filter(c => c.items.length === 3); }
-    if (kind === 'r') return RES().map((r, i) => ({ n: i + 1, sc: r.n, q: r.q, v: r.v, t: r.t, by: r.by, fem: !!r.f }));
+    if (kind === 'r') return RES(1).map((r, i) => ({ n: i + 1, sc: r.n, q: r.q, v: r.v, t: r.t, by: r.by, fem: !!r.f }));
     if (kind === 'f') { const C = stList('c', data); return [{ n: 1, items: C.length ? C[0].items.slice(0, 2) : [], count: C.filter(c => c.rp).length * 3 }]; }
     const L = data[kind === 'v' ? 'verbal' : 'quant'].slice(); if (!chm) return L;
     const rk = kind === 'v' ? x => (x.ch && x.ch.e) || 2 : x => { const c = x.ch || {}; return c.f && c.tr ? 0 : c.f ? 1 : c.tr ? 2 : 3; };
@@ -5872,7 +5879,7 @@
     W.innerHTML = `<div class="stf">
       <div class="sintro"><div><b>👑 مالك</b><span>كل الصلاحيات + إضافة المشرفين وحذفهم. (إيميلات الشيت الأساسية)</span></div><div><b>🛡 مشرف كامل</b><span>يشوف كل الطلاب ونتائجهم ومهاراتهم، ويحظر ويطرد ويصفّر النتائج ويعدّل الأسماء والصور.</span></div><div><b>👁 متابعة فقط</b><span>يشوف الطلاب ونتائجهم ومهاراتهم بدون أي تعديل — مناسب للمرشد الأكاديمي.</span></div></div>
       ${owner ? `<form class="sadd" id="sadd" autocomplete="off"><h3>➕ إضافة مشرف جديد</h3>
-        <div class="sgrid"><label><span>إيميل Google للمشرف *</span><input id="s_em" type="email" class="ltr" placeholder="name@gmail.com" required></label><label><span>الاسم</span><input id="s_nm" placeholder="مثال: سلمان الفرج"></label><label class="wide"><span>ملاحظة (اختياري)</span><input id="s_nt" placeholder="مثال: مرشد الطلاب · مرشدة الطالبات · مدرّس الكمي"></label></div>
+        <div class="sgrid"><label><span>إيميل Google للمشرف *</span><input id="s_em" type="email" class="ltr" placeholder="name@gmail.com" required></label><label><span>الاسم</span><input id="s_nm" placeholder="مثال: محمد العتيبي"></label><label class="wide"><span>ملاحظة (اختياري)</span><input id="s_nt" placeholder="مثال: مرشد الطلاب · مرشدة الطالبات · مدرّس الكمي"></label></div>
         <div class="sroles"><label class="ropt"><input type="radio" name="s_rl" value="admin" checked><span><b>🛡 مشرف كامل</b><small>يقدر يحظر ويطرد ويصفّر</small></span></label><label class="ropt"><input type="radio" name="s_rl" value="viewer"><span><b>👁 متابعة فقط</b><small>عرض بدون تعديل</small></span></label></div>
         <div class="acts"><button class="btn gold" type="submit" id="s_go">إضافة المشرف</button><span class="mut" style="font-size:13px">يدخل الموقع بنفس إيميل Google ويظهر له زر 👑 الإدارة خلال دقيقة. المشرفون ما يظهرون في لوحة الصدارة.</span></div></form>`
         : `<div class="sum" style="padding:12px 16px">🔒 إضافة المشرفين وحذفهم متاحة للمالك فقط.</div>`}
