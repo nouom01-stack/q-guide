@@ -23,6 +23,13 @@
   //    سلمان الفرج ومقاطعه (شرح الأقسام والنماذج q / v + تأسيسه ss / sf) يظهرون للمشترك وللمالك بس؛ الزائر والمشرفين ما يشوفون اسمه ولا مقاطعه (والخادم يرفضها لهم: SAL_HIDE في vids.js)
   const SAL_HIDE = true, salOn = () => !SAL_HIDE || !!(auth && (isSub() || auth.staff === 'owner')), salKey = k => /^(q|v|ss|sf):/.test(k || '');
   const WA = t => 'https://wa.me/966508003683?text=' + encodeURIComponent(t);   // 💬 واتساب الدعم
+  // 📱 v140 تطبيق Google Play (Trusted Web Activity، طلب المالك 26 نوفمبر 2026): التطبيق للمذاكرة بس وما فيه أي شراء —
+  //    ما فيه أسعار ولا باقات ولا دفع (تاب / سلة) ولا تفعيل برقم الطلب ولا تذكير بالتجديد ولا ترقية ولا «ادعُ صديقك» ولا واتساب (بوت الدعم يرسل أسعار)،
+  //    و«app» ينرسل مع كل طلب للخادم (المرشد ما يذكر أسعار، والتنبيهات تنكتب بدون تجديد). التطبيق يفتح على /p/?app=android (أو referrer android-app://)
+  //    والوضع يبقى طول الجلسة في sessionStorage: كروم يشارك التخزين بين التطبيق والمتصفح، فلو انحفظ في localStorage انقفل الدفع في المتصفح بعد.
+  const APP = (() => { try { const q = new URLSearchParams(location.search).get('app'); if (q === 'android' || /^android-app:\/\//.test(document.referrer || '')) sessionStorage.setItem('qg_app', 'android'); return sessionStorage.getItem('qg_app') === 'android' ? 'android' : ''; } catch (e) { return ''; } })();
+  if (APP) document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#fhsw'); if (!b) return; e.preventDefault(); QGDlg.confirm(_T('تطلع من هذا الحساب وتدخل بالإيميل اللي اشتركت فيه؟'), { ok: _T('خروج') }).then(ok => { if (ok) logout('', true); }); });
+  if (APP) { document.documentElement.classList.add('qgapp'); try { const u = new URL(location.href); if (u.searchParams.has('app')) { u.searchParams.delete('app'); history.replaceState(null, '', u.pathname + u.search + u.hash); } } catch (e) {} }
   // 💳 الاشتراك والتجديد من الموقع بس (اشتراك يوتيوب توقف): الزائر يدفع وتنفتح له الدورة، والمشترك يجدّد ويتمدد اشتراكه شهر من موعد نهايته
   // 💳 الدفع من الموقع (Tap): auth.pay = {on, price, test} من الخادم (للزائر وللمشترك)
   const PAY_SS = 'qg_tap';   // رقم العملية اللي رجع منها الطالب من صفحة الدفع (لين نتحقق منها)
@@ -182,6 +189,7 @@
   function bumpFs(d) { let f = lsGet(LS.fs, 1); f = Math.min(1.4, Math.max(.85, +(f + d).toFixed(2))); lsSet(LS.fs, f); applyFs(); }
   async function api(body) {
     if (!window.QG.API || window.QG.API.indexOf('__') === 0) throw new Error('API not configured');
+    if (APP && body && !body.app) body = Object.assign({ app: APP }, body);   // 📱 الخادم يعرف إنه من تطبيق الجوال (المرشد والتنبيهات بدون أسعار)
     const r = await fetch(window.QG.API, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, redirect: 'follow' });
     const j = await r.json(); if (EN && j && typeof j.msg === 'string') j.msg = _T(j.msg);   // 🌐 رسائل الخادم بالإنجليزي
     return j;
@@ -471,7 +479,30 @@
   //    up = ترقية: مشترك باقته «التدريب» ضغط شي من التأسيس (upDlg) — نفس نافذة التجديد و«التأسيس والتدريب» مختارة
   const upDlg = what => subDlg(what || _T('التأسيس'), '', 1, 'full', 1);
   function bindUp(root) { (root || document).querySelectorAll('[data-up]').forEach(b => b.onclick = e => { e.preventDefault(); upDlg(b.dataset.up ? _T(b.dataset.up) : ''); }); }
+  // 📱 التطبيق: بدل نافذة الاشتراك — نافذة صغيرة تقول إن الشي للمشتركين، بدون سعر ولا باقة ولا دفع ولا رابط ولا «اشترك»
+  function appLock(what, up) {
+    document.querySelectorAll('.subdlg').forEach(x => x.remove());
+    const ov = document.createElement('div'); ov.className = 'qgdlg subdlg apl'; ov.setAttribute('dir', EN ? 'ltr' : 'rtl');
+    const ended = isFree() && auth && auth.ended, upg = !!up && isSub();
+    const head = upg ? _T('ضمن باقة «التأسيس والتدريب»') : _T('للمشتركين في الدورة');
+    const body = upg ? _T('باقتك الحين «التدريب»: فيها كل الأقسام والنماذج والاختبارات المحاكية.')
+      : ended ? _T('انتهت مدة اشتراكك، وحسابك الحين مجاني: القسم 1 والنموذج 1 والاختبار المحاكي 1 والساحة مفتوحة لك.')
+      : _T('لو عندك اشتراك في الدورة، سجّل دخولك بنفس الإيميل اللي اشتركت فيه وينفتح لك كل شي.');
+    ov.innerHTML = _T`<div class="qgdlg-box sub-box apl-box" role="dialog" aria-modal="true" aria-labelledby="aplh">
+      <button class="sub-x" type="button" aria-label="إغلاق">✕</button>
+      <p class="apl-i" aria-hidden="true">🔒</p><h3 id="aplh">${what ? `<span class="apl-w">${esc(what)}</span>` : ''}${head}</h3><p class="apl-t">${body}</p>
+      <div class="apl-a">${isFree() && !ended ? _T('<button type="button" class="btn ghost" id="aplsw">↪ أدخل بإيميل ثاني</button>') : ''}<button type="button" class="btn gold" id="aplok">تمام</button></div></div>`;
+    document.body.appendChild(ov); requestAnimationFrame(() => ov.classList.add('in'));
+    const close = () => { ov.remove(); document.removeEventListener('keydown', onK); };
+    const onK = e => { if (e.key === 'Escape') close(); };
+    ov._qgClose = close; document.addEventListener('keydown', onK);
+    ov.addEventListener('click', e => { if (e.target === ov) close(); });
+    ov.querySelector('.sub-x').onclick = close; ov.querySelector('#aplok').onclick = close;
+    const sw = ov.querySelector('#aplsw'); if (sw) sw.onclick = async () => { close(); if (await QGDlg.confirm(_T('تطلع من هذا الحساب وتدخل بإيميل ثاني؟'), { ok: _T('خروج') })) logout('', true); };
+    ov.querySelector('#aplok').focus({ preventScroll: true });
+  }
   function subDlg(what, from, stay, pkg0, up) {
+    if (APP) return appLock(what, up);   // 📱 تطبيق الجوال: ما فيه شراء
     const renew = isSub();
     if (isFree() && window.QGT) QGT.ev('sub', what || from || 'زر الاشتراك');   // 👀 فتح نافذة الاشتراك (وش اللي فتحها)
     document.querySelectorAll('.subdlg').forEach(x => x.remove());
@@ -742,7 +773,7 @@
   // ⏰ اشتراكه قرب يخلص (أو خلص وما جدّد): شريط فوق الرئيسية فيه زر التجديد — متى يطلع يحدده المالك (auth.renew.nag من الخادم)
   function renewBar() { try { return renewBar0(); } catch (e) { CERR('renewBar: ' + (e && e.message)); return ''; } }
   function renewBar0() {
-    const R = auth && auth.renew, left = renewLeft(); if (!isSub() || !R || !R.nag || left == null) return '';
+    const R = auth && auth.renew, left = renewLeft(); if (APP || !isSub() || !R || !R.nag || left == null) return '';   // 📱 التطبيق: ما فيه تذكير بالتجديد
     const over = left < 0;
     return _T`<section class="rnw${over ? ' over' : ''}" aria-label="تجديد الاشتراك"><span class="rnw-i" aria-hidden="true">${over ? '⛔' : '⏰'}</span>
       <div class="rnw-t"><b>${over ? _T('انتهت مدة اشتراكك') : left === 0 ? _T('اشتراكك ينتهي اليوم') : _T`اشتراكك ينتهي بعد ${dLabel(left)}`}</b><span>${over ? (R.auto ? _T('جدّده الحين عشان ما ينقفل حسابك.') : _T('جدّده الحين عشان تكمّل مذاكرتك بدون انقطاع.')) : _T('جدّده الحين ويضاف الشهر على تاريخ انتهاء اشتراكك، فما يضيع عليك ولا يوم.')}</span></div>
@@ -750,6 +781,10 @@
   }
   function freeHero() {
     const lv = lsGet(LVL_LS, null);
+    if (APP) return _T`<section class="fhero" aria-label="الحساب المجاني">
+      <div class="fh-t">${auth.ended ? _T`<h2>⛔ انتهت مدة اشتراكك في الدورة</h2><p>حسابك الحين مجاني: تقدر تحل القسم 1 والنموذج 1 والاختبار المحاكي 1، وتلعب ${FREE_GAMES} مباريات كل يوم في الساحة 1v1.</p>` : _T`<h2>أنت على الحساب المجاني</h2><p>جرّب القسم 1 والنموذج 1 والاختبار المحاكي 1 وتحديد المستوى، والعب ${FREE_GAMES} مباريات كل يوم في الساحة 1v1.</p><p class="fh-app">عندك اشتراك في الدورة؟ سجّل دخولك بنفس الإيميل اللي اشتركت فيه.</p>`}</div>
+      <div class="fh-a">${auth.ended ? '' : _T('<button type="button" class="btn gold" id="fhsw">↪ أدخل بإيميل الاشتراك</button>')}${lv ? '' : _T('<a class="btn ghost" href="#level">🧭 اعرف مستواك أول</a>')}</div>
+    </section>`;   // 📱 التطبيق: بدون «اشترك» ولا سعر ولا ضمان ولا دعوة
     return _T`<section class="fhero" aria-label="الحساب المجاني">
       <div class="fh-t">${invLine('fh-inv')}${auth.ended ? _T`<h2>⛔ انتهى اشتراكك في الدورة</h2><p>حسابك الحين مجاني: تقدر تحل القسم 1 والنموذج 1 والاختبار المحاكي 1، وتلعب ${FREE_GAMES} مباريات كل يوم في الساحة 1v1. جدّد اشتراكك وترجع لك الدورة.</p>` : _T`<h2>أنت على الحساب المجاني</h2><p>جرّب القسم 1 والنموذج 1 والاختبار المحاكي 1 وتحديد المستوى، والعب ${FREE_GAMES} مباريات كل يوم في الساحة 1v1. اشترك وتنفتح لك الدورة.</p>`}<p class="fh-g"><b>🛡 ضمان الدرجة:</b> حل كل أسئلة الأقسام والنماذج، وإذا جبت أقل من 90 نرجّع لك اشتراكك. <a href="/terms/#refund" target="_blank" rel="noopener">الشروط</a></p></div>
       <div class="fh-a"><button type="button" class="btn gold" data-sub>${auth.ended ? _T('جدّد اشتراكك') : _T('اشترك في الدورة')} <small>${subFrom()}</small></button>${lv ? '' : _T('<a class="btn ghost" href="#level">🧭 اعرف مستواك أول</a>')}</div>
@@ -764,7 +799,7 @@
   const cap1 = s => EN ? s.charAt(0).toUpperCase() + s.slice(1) : s;
   const refShare = (url, d) => EN ? `I'm preparing for the English GAT with Q-Guide: every section and model question is explained on video, plus 17 mock tests. Subscribe with my link and get ${refDays(d)} free on top of your subscription:\n${url}`
     : `أذاكر القدرات الإنجليزي في Q-Guide: كل أسئلة الأقسام والنماذج مشروحة بالفيديو، و17 اختبار محاكي. اشترك من رابطي وتاخذ ${refDays(d)} مجاناً فوق اشتراكك:\n${url}`;   // i18n:skip
-  const invLine = cls => { const I = auth && auth.inv; if (!I || !isFree()) return ''; const d = refDays(I.d || 7);
+  const invLine = cls => { const I = auth && auth.inv; if (APP || !I || !isFree()) return ''; const d = refDays(I.d || 7);
     return `<p class="${cls}">${I.n ? _T`🎁 دعوة من <b>${esc(I.n)}</b>: اشترك وتاخذ ${d} مجاناً فوق اشتراكك.` : _T`🎁 جاتك دعوة من صديقك: اشترك وتاخذ ${d} مجاناً فوق اشتراكك.`}</p>`; };
   let refBusy = false;
   async function refSend() {
@@ -778,9 +813,10 @@
     } catch (e) {} finally { refBusy = false; }
   }
   // شريط المشترك في الرئيسية (تحت بطاقة المرشد): يفتح صفحة رابطه
-  const invStrip = () => (!auth || isFree() || auth.role === 'admin' || !(auth.ref > 0) || lsGet(INVX_LS, 0) > Date.now()) ? '' :
+  const invStrip = () => (APP || !auth || isFree() || auth.role === 'admin' || !(auth.ref > 0) || lsGet(INVX_LS, 0) > Date.now()) ? '' :
     _T`<div class="istrip"><a class="ist-a" href="#invite"><span class="ist-i" aria-hidden="true">🎁</span><span class="ist-t"><b>ادعُ صديقك</b><small>${_T`إذا اشترك من رابطك، تاخذون الاثنين ${refDays(auth.ref)} مجاناً.`}</small></span><span class="ist-go">رابطك ‹</span></a><button type="button" class="ist-x" id="istx" title="إخفاء" aria-label="إخفاء">✕</button></div>`;
   async function renderInvite() {
+    if (APP) { history.replaceState(null, '', location.pathname); return renderHome(); }   // 📱 التطبيق: ما فيه «ادعُ صديقك»
     document.title = _T('ادعُ صديقك | Q-Guide');
     app.innerHTML = topbar(_T`<span class="ttl">🎁 ادعُ صديقك</span><span class="sp"></span>`, _T`<a class="ib" href="#me" title="ملفي">→</a>`) + '<main class="wrap invp"><div class="center" style="padding:60px 0"><div class="spin" style="margin:0 auto"></div></div></main>';
     bindCtl();
@@ -851,7 +887,7 @@
   const payTried = () => { if (!isFree()) return; const t = lsGet(PAYTRY_LS, null) || {}; t.t = Date.now(); t.n = (t.n || 0) + 1; lsSet(PAYTRY_LS, t); };   // ضغط «ادفع»: لو رجع وما اشترك تذكّره الرئيسية
   const whyMark = k => { const w = lsGet(WHY_LS, {}); w[k] = Date.now(); lsSet(WHY_LS, w); };
   const subPrice = () => (sallaOn() && auth.salla.price) || (payOn() && auth.pay.price) || PRICE;
-  const subFrom = () => (pkTwo() ? _T`من ${subPrice()} ريال` : _T`${subPrice()} ريال`);   // 📦 على الأزرار: أقل سعر (باقة «التدريب»)
+  const subFrom = () => APP ? '' : (pkTwo() ? _T`من ${subPrice()} ريال` : _T`${subPrice()} ريال`);   // 📦 على الأزرار: أقل سعر (باقة «التدريب»)
   // الرد على كل سبب: كلام قصير صادق + أزرار تحل اللي وقّفه
   function whyReply(stage, code) {
     const price = subPrice(), pay = ['pay', stage === 'pay' ? _T('💳 جرّب الدفع مرة ثانية') : stage === 'renew' ? _T('↻ جدّد اشتراكك') : _T('💳 اشترك الحين')], wa = ['wa', _T('💬 كلّمنا على واتساب')];
@@ -877,6 +913,7 @@
   }
   // 🔗 رابط دفع يقدر يدفع منه غيره (ولي أمره): صفحة دفعه الخاصة في سلة لو متاحة (يتفعّل على حسابه لحاله)، وإلا رابط المنتج
   async function payShare(url, pkg) {
+    if (APP) return;
     const P1 = pkList().find(x => x.k === (pkg || pkSel())), P = P1 && P1.url ? P1 : pkList()[0];   // 📦 رابط الباقة اللي اختارها (لو لها رابط منتج)
     if (!url) { let r = null; try { r = auth.salla && auth.salla.link ? await api({ op: 'salla_go', session: auth.session, pkg: P.k, ua: navigator.userAgent.slice(0, 120) }) : null; } catch (e) {}
       url = r && r.ok && /^https:\/\/[^\s"'<>]+$/.test(r.url || '') ? r.url : ''; }
@@ -889,6 +926,7 @@
   }
   // خانة الأسباب (تنحط في بطاقة الرئيسية، أو نافذة الدفع، أو الشريط اللي يطلع بعد إغلاق نافذة الاشتراك)
   function whyBox(stage, host, o) {
+    if (APP) return;   // 📱 التطبيق: ما نسأل «وش وقّفك عن الاشتراك»
     const W = WHY()[stage]; if (!W || !host) return; o = o || {};
     host.innerHTML = `<div class="whyb"><p class="whyb-h">${W[0]}<small>${_T('جوابك يساعدنا نخدمك أحسن')}</small></p><div class="whyb-c" role="group" aria-label="${esc(W[0])}">${W[1].map(([k, ic, t]) => `<button type="button" class="whyc" data-c="${k}" aria-pressed="false"><span aria-hidden="true">${ic}</span>${t}</button>`).join('')}</div><div class="whyb-r" role="status" aria-live="polite"></div></div>`;
     const R = host.querySelector('.whyb-r');
@@ -930,7 +968,7 @@
   }
   // 🔓 الرئيسية: ضغط «ادفع» وما اكتمل اشتراكه → بطاقة ترجّعه للدفع وتسأله وش وقّفه (تختفي لو جاوب أو سكّرها، وترجع لو ضغط «ادفع» مرة ثانية)
   function payNudge() {
-    if (!isFree() || !(sallaOn() || payOn()) || payPending()) return '';
+    if (APP || !isFree() || !(sallaOn() || payOn()) || payPending()) return '';
     const t = lsGet(PAYTRY_LS, null), w = lsGet(WHY_LS, {}); if (!t || !t.t) return '';
     const age = Date.now() - t.t; if (age < 3 * 60e3 || age > 21 * 864e5 || (w.pay || 0) >= t.t || (w.payx || 0) >= t.t) return '';
     return _T`<section class="pnd" id="pnd" aria-label="إكمال الاشتراك"><button type="button" class="pnd-x" aria-label="إخفاء">✕</button>
@@ -945,6 +983,7 @@
   }
   // سكّر نافذة الاشتراك بدون ما يضغط شي: شريط صغير تحت يسأله (مرة كل 3 أيام · من ثاني مرة يفتحها، أو من أول مرة لو جاء من زر «اشترك الآن» أو اشتراكه منتهي)
   function whyDlgMaybe(join) {
+    if (APP) return;
     try {
       if (!isFree()) return; const w = lsGet(WHY_LS, {}); w.n = (w.n || 0) + 1; lsSet(WHY_LS, w);
       const stage = auth.ended ? 'renew' : 'dlg', t = lsGet(PAYTRY_LS, null);
@@ -954,6 +993,7 @@
     } catch (e) { CERR('why: ' + (e && e.message)); }
   }
   function whySheet(stage) {
+    if (APP) return;
     document.querySelectorAll('.whys').forEach(x => x.remove());
     const s = document.createElement('div'); s.className = 'whys'; s.setAttribute('role', 'dialog'); s.setAttribute('aria-label', _T('سؤال سريع')); s.dir = EN ? 'ltr' : 'rtl';
     s.innerHTML = `<button type="button" class="whys-x" aria-label="${_T('إغلاق')}">✕</button><div class="whys-b"></div>`;
@@ -983,7 +1023,7 @@
     if (jn || js) { try { sessionStorage.removeItem('qg_join'); } catch (e) {}
       joinPk = (jn && jn[1]) || (js === 'train' || js === 'full' ? js : '');
       if (isSub()) { history.replaceState(null, '', location.pathname + '#me'); h = 'me'; }
-      else { history.replaceState(null, '', location.pathname); h = ''; joinDlg = isFree(); } }
+      else { history.replaceState(null, '', location.pathname); h = ''; joinDlg = isFree() && !APP; } }
     // 📦 باقته «التدريب» وفتح شي من التأسيس (درس، اختبار درس، مذكرة تأسيس): الرئيسية + نافذة الترقية لباقة «التأسيس والتدريب»
     if (noFound() && foundRoute(h)) { upNm = lockName(h) || _T('التأسيس'); history.replaceState(null, '', location.pathname); h = ''; }
     if (h === 'qall' || h === 'vall' || (!RULES_ON && /^rules(-v)?(\/|$)/.test(h))) { history.replaceState(null, '', location.pathname); return route(); }   // 🗑 الاختبار الشامل وملخص القوانين/القواعد انشالوا: الروابط القديمة ترجع للرئيسية
@@ -4090,7 +4130,7 @@
   function helpLink(tok) {
     if (!RULES_ON && /^rules/.test(tok)) return '';   // ملخص القوانين/القواعد انشال: الرمز ينشال من الرد
     if (noFound() && /^(wb-t[qv]|fq-[1-4])$/.test(tok)) return '';   // 📦 باقته «التدريب»: روابط التأسيس ما تنحط له
-    if (tok === 'invite' && !(isSub() && auth.ref > 0)) return '';   // 🎁 رابط الدعوة للمشترك بس (والبرنامج شغّال)
+    if (tok === 'invite' && (APP || !(isSub() && auth.ref > 0))) return '';   // 🎁 رابط الدعوة للمشترك بس (والبرنامج شغّال)
     if (tok === 'sharh-salman' && !salOn()) return '';   // 🙈 v137: صفحة سلمان للمشترك والمالك بس
     let m; const a = (ic, t, h) => `<a class="qgai-lk" href="${h}"><span aria-hidden="true">${ic}</span>${t}</a>`;
     if (HELP_PAGES[tok]) return a(...HELP_PAGES[tok]);
@@ -5781,12 +5821,14 @@
     // 📅 الاشتراك: الأيام الباقية بتقويم الرياض + شريط من البداية للنهاية
     let subHtml = '', chip = '';
     if (S.state === 'staff') { chip = S.role === 'owner' ? _T('👑 المالك') : _T('🛡 مشرف'); subHtml = _T`<p class="msubtx">${S.role === 'owner' ? _T('أنت مالك الموقع، ما تحتاج اشتراك.') : _T('حسابك مشرف، ما يحتاج اشتراك.')}</p>`; }
+    else if (S.state === 'free' && APP) { chip = _T('🆓 حساب مجاني'); subHtml = _T`<p class="msubtx">حسابك مجاني: تقدر تجرّب القسم 1 والنموذج 1 والاختبار المحاكي 1.</p><p class="msubtx">عندك اشتراك في الدورة؟ سجّل دخولك بنفس الإيميل اللي اشتركت فيه.</p>`; }   // 📱 التطبيق
+    else if (S.state === 'ended' && APP) { chip = _T('⛔ اشتراك منتهي'); subHtml = _T`<p class="msubtx">انتهت مدة اشتراكك في الدورة، وحسابك الحين مجاني.</p>`; }
     else if (S.state === 'free') { chip = _T('🆓 حساب مجاني'); subHtml = _T`<p class="msubtx">حسابك مجاني: تقدر تجرّب القسم 1 والنموذج 1 والاختبار المحاكي 1. اشترك عشان تنفتح لك الدورة.</p><div class="msubact"><button type="button" class="btn gold" data-sub>⭐ اشترك في الدورة</button></div>`; }
     else if (S.state === 'ended') { chip = _T('⛔ اشتراك منتهي'); subHtml = _T`<p class="msubtx">انتهى اشتراكك في الدورة. جدّده وترجع لك كل الأقسام والنماذج مع تقدّمك.</p><div class="msubact"><button type="button" class="btn gold" data-sub>↻ جدّد اشتراكك</button></div>`; }
     else {
       const L = SUB_LBL[S.t] || SUB_LBL.yt; chip = L[0] + ' ' + L[1];
       // 📦 باقته: «التدريب» (مع زر الترقية لو الباقة الثانية تنباع) · «التأسيس والتدريب» · القديم (بدون باقة) = كل المحتوى
-      const pkRow = S.plan === 'train' ? _T`<div class="mepk"><span class="mepk-i" aria-hidden="true">📦</span><div class="mepk-t"><b>باقتك: التدريب</b><span>كل الأقسام والنماذج والاختبارات المحاكية، بدون التأسيس.</span></div>${pkTwo() ? _T('<button type="button" class="btn sm" data-up="">⬆️ رقّ للتأسيس والتدريب</button>') : ''}</div>`
+      const pkRow = S.plan === 'train' ? _T`<div class="mepk"><span class="mepk-i" aria-hidden="true">📦</span><div class="mepk-t"><b>باقتك: التدريب</b><span>كل الأقسام والنماذج والاختبارات المحاكية، بدون التأسيس.</span></div>${pkTwo() && !APP ? _T('<button type="button" class="btn sm" data-up="">⬆️ رقّ للتأسيس والتدريب</button>') : ''}</div>`
         : S.pkg === 'train' && S.fu ? _T`<div class="mepk"><span class="mepk-i" aria-hidden="true">📦</span><div class="mepk-t"><b>باقتك: التدريب</b><span>التأسيس مفتوح لك لين ${meDay(S.fu)}، وبعدها بدون التأسيس.</span></div></div>`
         : S.pkg === 'full' ? _T`<div class="mepk"><span class="mepk-i" aria-hidden="true">📦</span><div class="mepk-t"><b>باقتك: التأسيس والتدريب</b><span>كل المحتوى مفتوح لك: التأسيس والتدريب والاختبارات المحاكية.</span></div></div>`
         : S.plan ? _T`<div class="mepk"><span class="mepk-i" aria-hidden="true">📦</span><div class="mepk-t"><b>كل المحتوى مفتوح لك</b><span>التأسيس والتدريب والاختبارات المحاكية.</span></div></div>` : '';
@@ -5800,13 +5842,13 @@
           <i class="pg" aria-hidden="true"><span style="width:${pct}%"></span></i>
           <div class="msubm"><span>${S.start ? _T`بدأ ${meDay(S.start)}` : ''}</span><span>${L[0]} ${L[1]}</span></div></div>
           ${pkRow}
-          ${soon ? _T`<div class="msubact"><p>${left < 0 ? _T('جدّد اشتراكك عشان ما ينقفل حسابك.') : _T('اشتراكك قرب يخلص. جدّده عشان تكمّل بدون انقطاع.')}</p><button type="button" class="btn gold" data-sub>↻ جدّد اشتراكك</button></div>`
+          ${APP ? '' : soon ? _T`<div class="msubact"><p>${left < 0 ? _T('جدّد اشتراكك عشان ما ينقفل حسابك.') : _T('اشتراكك قرب يخلص. جدّده عشان تكمّل بدون انقطاع.')}</p><button type="button" class="btn gold" data-sub>↻ جدّد اشتراكك</button></div>`
             : pkTwo() ? _T`<div class="msubact quiet"><p>تبي تمدّد اشتراكك؟ مدة الباقة تنضاف على تاريخ النهاية.</p><button type="button" class="btn sm ghost" data-sub>↻ جدّد من الحين</button></div>`
             : _T`<div class="msubact quiet"><p>تبي تمدّد اشتراكك؟ التجديد يضيف شهر على تاريخ النهاية.</p><button type="button" class="btn sm ghost" data-sub>↻ جدّد من الحين</button></div>`}`;
       } else subHtml = pkRow + _T`<p class="msubtx">✓ اشتراكك فعّال (${L[0]} ${L[1]}).</p>`;
     }
     // 🎁 «ادعُ صديقك»: للمشترك اشتراكه شغّال والبرنامج شغّال
-    const invCard = !['staff', 'free', 'ended'].includes(S.state) && auth.ref > 0 ? _T`<section class="mecard meinv"><a class="meinv-a" href="#invite"><span class="meinv-i" aria-hidden="true">🎁</span><span class="meinv-t"><b>ادعُ صديقك</b><span>${_T`إذا اشترك صديقك من رابطك، تاخذون الاثنين ${refDays(auth.ref)} مجاناً.`}</span></span><span class="meinv-go">رابطك ‹</span></a></section>` : '';
+    const invCard = !APP && !['staff', 'free', 'ended'].includes(S.state) && auth.ref > 0 ? _T`<section class="mecard meinv"><a class="meinv-a" href="#invite"><span class="meinv-i" aria-hidden="true">🎁</span><span class="meinv-t"><b>ادعُ صديقك</b><span>${_T`إذا اشترك صديقك من رابطك، تاخذون الاثنين ${refDays(auth.ref)} مجاناً.`}</span></span><span class="meinv-go">رابطك ‹</span></a></section>` : '';
     // 🖼 الصورة: ارفع صورة · صورة قناتك في يوتيوب · أشكال جاهزة · بدون صورة — تتغيّر على طول
     const cur = P.avatar || '', opt = (u, inner, t, cls) => `<button type="button" class="meopt${cls ? ' ' + cls : ''}${u === cur ? ' on' : ''}" data-u="${esc(u)}" title="${t}" aria-label="${t}" aria-pressed="${u === cur}">${inner}</button>`;
     const avs = `<label class="meopt up" title="${_T('ارفع صورة من جهازك')}"><span aria-hidden="true">📷</span><small>${_T('ارفع صورة')}</small><input type="file" id="me-file" accept="image/*" hidden></label>`
@@ -5829,8 +5871,13 @@
       <section class="mecard" id="me-av" aria-labelledby="me-h3"><div class="mecardh"><h2 id="me-h3">🖼 صورتك</h2><button type="button" class="lnk2" id="me-shuf">🔀 أشكال ثانية</button></div>
         <div class="meavs">${avs}</div>
         <p class="mut menote">اضغط على أي صورة وتتغيّر على طول.</p></section>
-      <section class="mecard mefoot"><a class="btn ghost" href="${waUrl()}"${TGT}>💬 الدعم الفني على واتساب</a><button type="button" class="btn ghost melo" id="me-lo">${LOSVG} تسجيل الخروج</button></section>`;
+      <section class="mecard mefoot"><a class="btn ghost" href="${waUrl()}"${TGT}>💬 الدعم الفني على واتساب</a><button type="button" class="btn ghost melo" id="me-lo">${LOSVG} تسجيل الخروج</button></section>
+      ${S.state === 'staff' ? '' : P.del && P.del.at ? _T`<p class="medel-st">🗑 طلبت حذف حسابك يوم ${meDay(P.del.at)}، وبنحذفه مع بياناته خلال 30 يوم من الطلب. <button type="button" class="lnk" id="me-undel">↩ ألغِ الطلب</button></p>` : _T('<div class="medel"><button type="button" class="lnk" id="me-del">🗑 حذف حسابي</button></div>')}`;
     bindSub(W); bindUp(W);
+    // 🗑 v140 حذف الحساب (Google Play يطلبه داخل التطبيق، ومن رابط q-guide.online/delete/ بعد): طلب ينحفظ عند الخادم ويوصل المالك، ويقدر يلغيه لين ينحذف
+    const dl = $('#me-del'); if (dl) dl.onclick = () => delDlg(P);
+    const ud = $('#me-undel'); if (ud) ud.onclick = async () => { ud.disabled = true;
+      try { const r = await api({ op: 'del_req', session: auth.session, cancel: 1 }); if (!r.ok) { toast(r.msg || _T('تعذّر الإلغاء')); ud.disabled = false; return; } P.del = null; const y = scrollY; meDraw(P); scrollTo({ top: y }); toast(_T('✓ ألغينا طلب حذف حسابك')); } catch (e) { toast(_T('تعذّر الاتصال')); ud.disabled = false; } };
     $('#me-lo').onclick = async () => { if (await QGDlg.confirm(_T('تسجيل الخروج؟'), { ok: _T('خروج') })) logout('', true); };
     // ✏️ الاسم والمدرسة: زر الحفظ يشتغل لما يتغيّر شي
     const nm = $('#me-name'), sc = $('#me-school'), sv = $('#me-save'), stt = $('#me-st');
@@ -5849,6 +5896,30 @@
       const ph = await shrinkImage(f, 160); save({ photo: ph }, _T('✓ تغيّرت صورتك')); };
     $('#me-shuf').onclick = () => { ME.seeds = PRESETS.map(newSeed); const y = scrollY; meDraw(P); scrollTo({ top: y }); };
     const ab = $('.meavb'); if (ab) ab.onclick = e => { e.preventDefault(); $('#me-av').scrollIntoView({ behavior: RM() ? 'auto' : 'smooth', block: 'start' }); };
+  }
+  function delDlg(P) {
+    document.querySelectorAll('.deld').forEach(x => x.remove());
+    const ov = document.createElement('div'); ov.className = 'qgdlg deld'; ov.setAttribute('dir', EN ? 'ltr' : 'rtl');
+    ov.innerHTML = _T`<div class="qgdlg-box" role="dialog" aria-modal="true" aria-labelledby="deldh"><h3 id="deldh">🗑 حذف حسابك</h3>
+      <p>إذا حذفنا حسابك تنمسح بياناتك في Q-Guide وما نقدر نرجّعها:</p>
+      <ul><li>اسمك وصورتك ومدرستك</li><li>تقدّمك ونتائجك ومهاراتك وكلماتك وخطتك</li><li>محادثاتك مع المرشد وتعليقاتك وترتيبك في الساحة ولوحة الصدارة</li></ul>
+      ${isSub() ? _T('<p class="deld-w">⚠️ اشتراكك الحالي ينتهي مع حذف الحساب.</p>') : ''}
+      <p class="mut">نحذفه خلال 30 يوم من طلبك (مثل ما تقول سياسة الخصوصية)، وتقدر تلغي الطلب قبلها من «ملفي». سجلات الدفع (لو دفعت) نحتفظ فيها لأن الأنظمة تطلبها.</p>
+      <label class="deld-c"><input type="checkbox" id="deldc"> فاهم، أبي أحذف حسابي وبياناتي</label>
+      <div class="qgdlg-acts"><button type="button" class="qgdlg-ok danger" id="deldok" disabled>🗑 أرسل طلب الحذف</button><button type="button" class="qgdlg-cancel" id="deldno">إلغاء</button></div></div>`;
+    document.body.appendChild(ov); requestAnimationFrame(() => ov.classList.add('in'));
+    const close = () => { ov.remove(); document.removeEventListener('keydown', onK); };
+    const onK = e => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', onK); ov.addEventListener('click', e => { if (e.target === ov) close(); });
+    const cb = ov.querySelector('#deldc'), ok = ov.querySelector('#deldok');
+    cb.onchange = () => { ok.disabled = !cb.checked; };
+    ov.querySelector('#deldno').onclick = close;
+    ok.onclick = async () => { ok.disabled = true;
+      try { const r = await api({ op: 'del_req', session: auth.session });
+        if (!r.ok) { toast(r.msg || _T('تعذّر إرسال الطلب')); ok.disabled = false; return; }
+        close(); P.del = { at: r.at || Date.now() }; const y = scrollY; meDraw(P); scrollTo({ top: y }); QGDlg.alert(_T('✓ وصلنا طلبك. بنحذف حسابك وبياناتك خلال 30 يوم.'));
+      } catch (e) { toast(_T('تعذّر الاتصال')); ok.disabled = false; } };
+    cb.focus();
   }
   function shrinkImage(file, size) {
     return new Promise(res => { const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d'); const s = Math.min(img.width, img.height); x.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size); res(c.toDataURL('image/jpeg', .82)); }; img.src = URL.createObjectURL(file); });
@@ -7528,13 +7599,34 @@
       catch (e) { toast(e.message); b.disabled = false; b.textContent = '🔗 اربط البوت'; } };
   }
 
+  // 🗑 v140 طلبات حذف الحساب (Google Play يطلبها) — API acct.js: adm_del_list · adm_del_do {email, dry}
+  const DEL_ST = { wait: ['⏳ ينتظر الحذف', 'wait'], done: ['✓ انحذف', 'done'], cancel: ['↩ ألغاه', 'cancel'] };
+  function delBox() {
+    const D = SET.del; if (!D) return '<section class="setc"><h2>🗑 طلبات حذف الحساب</h2><p class="mut setd">تعذّر تحميل الطلبات. حدّث الصفحة.</p></section>';
+    const rows = D.rows || [];
+    return `<section class="setc" aria-labelledby="setdel"><h2 id="setdel">🗑 طلبات حذف الحساب${D.wait ? ` <span class="delb">${D.wait}</span>` : ''}</h2>
+        <p class="mut setd">الطالب يطلب الحذف من «ملفي» (في الموقع أو تطبيق الجوال) أو من صفحة q-guide.online/delete/، ويوصلك تنبيه. احذف بياناته خلال 30 يوم من طلبه (مثل سياسة الخصوصية): «احذف بياناته» يحذف حسابه وتقدّمه ونتائجه ومحادثاته وتعليقاته وجلساته، وسجلات الدفع تبقى. لو اسمه في شيت التسجيل، احذفه من الشيت بعد عشان ما يرجع.</p>
+        ${rows.length ? `<ul class="dels">${rows.map(r => { const S = DEL_ST[r.st] || [r.st, '']; return `<li class="${S[1]}"><span class="delw"><b>${esc(r.name || r.email.split('@')[0])}</b><small dir="ltr">${esc(r.email)}</small></span>
+          <span class="delm"><small>طلبه ${fmtD(r.at)} · ${r.src === 'android' ? '📱 من التطبيق' : '🌐 من الموقع'}</small><span class="delst">${S[0]}${r.st === 'done' && r.done_at ? ' ' + fmtD(r.done_at) + (r.n ? ` (${r.n} صف)` : '') : ''}</span></span>
+          ${r.st === 'wait' ? `<button type="button" class="btn sm dng" data-del="${esc(r.email)}">🗑 احذف بياناته</button>` : ''}</li>`; }).join('')}</ul>` : '<p class="mut ohempty">ما فيه طلبات حذف للحين.</p>'}
+      </section>`;
+  }
+  function delBind(repaint, auditReload) {
+    document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { const em = b.dataset.del; b.disabled = true;
+      try { const d = await admCall({ op: 'adm_del_do', email: em, dry: 1 }), R = d.rows || {}, n = Object.values(R).reduce((a, x) => a + x, 0);
+        const ok = await QGDlg.confirm(`تحذف حساب ${em} وكل بياناته نهائياً؟
+${n} صف في ${Object.keys(R).length} جدول (حسابه، تقدّمه، نتائجه، محادثاته، تعليقاته، جلساته…). ما ترجع بعد الحذف، وسجلات الدفع تبقى.`, { ok: 'احذف نهائياً', danger: true });
+        if (!ok) { b.disabled = false; return; }
+        const r = await admCall({ op: 'adm_del_do', email: em }); SET.del = await admCall({ op: 'adm_del_list' }); await auditReload(); toast(`🗑 حذفنا حسابه وبياناته (${r.n || 0} صف)`); repaint(); }
+      catch (e) { toast(e.message); b.disabled = false; } });
+  }
   async function renderSettings() {
     document.title = 'الإعدادات والسجل | Q-Guide';
     const top = () => { app.innerHTML = admTop('settings'); bindCtl(); $('#admref').onclick = () => { SET.cfg = null; renderSettings(); }; };
     top();
     try { await admLoadStaff(); if (!isOwner()) { location.hash = '#admin'; return; }
-      const [c, a, e, ep, rf, tg, wa] = await Promise.all([admCall({ op: 'adm_cfg' }), admCall({ op: 'adm_audit', kind: SET.ak }), admCall({ op: 'adm_errs' }), ownPushEp(), admCall({ op: 'adm_ref' }).catch(() => null), admCall({ op: 'adm_tg' }).catch(() => null), admCall({ op: 'adm_wa' }).catch(() => null)]);
-      SET.cfg = c; SET.audit = a.rows || []; SET.errs = e.rows || []; SET.ep = ep; SET.life = Object.assign({}, c.life, { types: (c.life.types || []).slice() }); SET.ref = rf; SET.rf = rf ? { on: rf.on, days: rf.days } : null; SET.tg = tg; SET.wa = wa; }
+      const [c, a, e, ep, rf, tg, wa, dl] = await Promise.all([admCall({ op: 'adm_cfg' }), admCall({ op: 'adm_audit', kind: SET.ak }), admCall({ op: 'adm_errs' }), ownPushEp(), admCall({ op: 'adm_ref' }).catch(() => null), admCall({ op: 'adm_tg' }).catch(() => null), admCall({ op: 'adm_wa' }).catch(() => null), admCall({ op: 'adm_del_list' }).catch(() => null)]);
+      SET.cfg = c; SET.audit = a.rows || []; SET.errs = e.rows || []; SET.ep = ep; SET.life = Object.assign({}, c.life, { types: (c.life.types || []).slice() }); SET.ref = rf; SET.rf = rf ? { on: rf.on, days: rf.days } : null; SET.tg = tg; SET.wa = wa; SET.del = dl; }
     catch (e) { const a = $('#adm'); if (a) a.innerHTML = `<div class="sum">تعذّر التحميل: ${esc(e.message)}</div>`; return; }
     if (location.hash !== '#admin-settings') return;
     top(); paintSettings();
@@ -7562,6 +7654,7 @@
         </div>
         <div class="setact"><button type="button" class="btn sm" id="lf-save"${same ? ' disabled' : ''}>حفظ</button><span class="mut" id="lf-st">${same ? (sv.on ? `شغّال: ينتهي الاشتراك بعد ${sv.grace ? arDays(sv.grace) + ' من' : ''} نهاية المدة.` : 'الإنهاء التلقائي مطفي: أنت تقرر من «الاشتراكات».') : 'فيه تغييرات ما انحفظت'}</span></div></section>
 
+${delBox()}
 ${refBox()}
 ${tgBox()}
 ${waBox()}
@@ -7605,7 +7698,7 @@ ${waBox()}
       try { for (let i = 0; i < 12; i++) { b.textContent = '⏳ ينسخ…' + (r && r.run && r.run.files ? ' ' + r.run.files + ' ملف' : ''); r = await admCall({ op: 'adm_backup_now' }); if (!r.backup || !r.backup.run) break; }
         SET.cfg = r; ADM.home = null; await auditReload(); toast(r.backup && r.backup.done ? '💾 خلص النسخ الاحتياطي' : 'النسخ بدأ وبيكمل لحاله'); repaint(); }
       catch (e) { toast('تعذّر النسخ: ' + e.message); b.disabled = false; b.textContent = 'انسخ الحين'; } };
-    refBind(repaint, auditReload); tgBind(repaint, auditReload); waBind(repaint);
+    delBind(repaint, auditReload); refBind(repaint, auditReload); tgBind(repaint, auditReload); waBind(repaint);
     W.querySelectorAll('[data-ak]').forEach(b => b.onclick = async () => { SET.ak = b.dataset.ak; try { SET.audit = (await admCall({ op: 'adm_audit', kind: SET.ak })).rows || []; } catch (e) {} repaint(); });
     $('#au-q').oninput = e => { SET.aq = e.target.value; const pos = e.target.selectionStart; repaint(); const i = $('#au-q'); i.focus(); i.setSelectionRange(pos, pos); };
     const ec = $('#er-clear'); if (ec) ec.onclick = async () => { if (!await QGDlg.confirm('تمسح سجل الأخطاء؟', { ok: 'مسح', danger: true })) return; try { await admCall({ op: 'adm_err_clear' }); SET.errs = []; ADM.home = null; await auditReload(); toast('انمسح السجل'); repaint(); } catch (e) { toast(e.message); } };
@@ -8300,7 +8393,7 @@ ${waBox()}
     } else if (AR.st === 'connecting' || AR.st === 'joining') {
       el.innerHTML = `<div class="ar-srch"><div class="spin"></div><div><b>${AR.st === 'joining' ? _T('ندخلك لتحدي صاحبك…') : _T('نتصل بالساحة…')}</b></div></div>`;
     } else if (isFree() && AR.left === 0) {   // 🆓 خلصت مبارياته المجانية اليوم
-      el.innerHTML = _T`<div class="ar-cap"><b>خلصت مبارياتك المجانية اليوم</b><span>ترجع لك ${FREE_GAMES} مباريات بكرة. اشترك في الدورة والعب بدون حد، بكل أسئلة الاختبارات المحاكية.</span>
+      el.innerHTML = _T`<div class="ar-cap"><b>خلصت مبارياتك المجانية اليوم</b><span>${APP ? _T`ترجع لك ${FREE_GAMES} مباريات بكرة.` : _T`ترجع لك ${FREE_GAMES} مباريات بكرة. اشترك في الدورة والعب بدون حد، بكل أسئلة الاختبارات المحاكية.`}</span>
         <div class="ar-acts"><button class="rz-go" data-sub>⭐ اشترك والعب بدون حد</button></div></div>`;
       bindSub(el);
     } else {

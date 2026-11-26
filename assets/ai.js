@@ -22,7 +22,10 @@
   const leftTxt = n => window.QGL && QGL.en ? (n <= 0 ? 'No explanations left today' : n === 1 ? '1 explanation left today' : n + ' explanations left today')   // i18n:skip
     : n <= 0 ? 'خلص رصيد الشرح لليوم' : n === 1 ? 'باقي لك شرح واحد اليوم' : n === 2 ? 'باقي لك شرحين اليوم' : `باقي لك ${n} ${n <= 10 ? 'شروحات' : 'شرح'} اليوم`;   // i18n:skip
 
+  // 📱 v140 تطبيق Google Play: الخادم يعرف إن الطلب من التطبيق (المرشد ما يذكر أسعار ولا دفع) — نفس علامة p/app.js (sessionStorage qg_app)
+  const APP = (() => { try { return sessionStorage.getItem('qg_app') === 'android' ? 'android' : ''; } catch (e) { return ''; } })();
   async function post(body) {
+    if (APP && body && !body.app) body = Object.assign({ app: APP }, body);
     const r = await fetch(CFG.api, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'text/plain;charset=utf-8' } });
     return r.json();
   }
@@ -144,7 +147,7 @@
   // رسالة وحدة (مشتركة بين الوضعين)
   function rm(m, i, help) {
     if (m.r === 'u') return `<div class="qgai-m u"><div class="qgai-tx" dir="auto">${esc(m.t)}</div></div>`;
-    if (m.r === 'lim') return `<div class="qgai-lim"><span class="qgai-li" aria-hidden="true">🔒</span><b>${m.free ? _T('خلصت شروحاتك المجانية اليوم') : _T('خلص رصيد اليوم')}</b><p>${esc(m.t)}</p>${m.free && CFG.onSub ? _T('<button type="button" class="qgai-sub">اشترك في الدورة</button>') : ''}</div>`;
+    if (m.r === 'lim') return `<div class="qgai-lim"><span class="qgai-li" aria-hidden="true">🔒</span><b>${m.free ? _T('خلصت شروحاتك المجانية اليوم') : _T('خلص رصيد اليوم')}</b><p>${esc(m.t)}</p>${m.free && CFG.onSub && !APP ? _T('<button type="button" class="qgai-sub">اشترك في الدورة</button>') : ''}</div>`;
     if (m.r === 'e') return `<div class="qgai-m e"><span>${esc(m.t)}</span>${m.retry ? _T`<button type="button" class="qgai-rt" data-i="${i}">حاول مرة ثانية</button>` : ''}</div>`;
     const typing = m.live && !m.t;
     return `<div class="qgai-m a${m.live ? ' live' : ''}">${help && m.first ? `<div class="qgh-lead">${SPARK}<span>${_T('الشرح')}</span></div>` : ''}${typing ? _T('<div class="qgai-ty"><span class="qgai-dots"><i></i><i></i><i></i></span>المساعد يكتب الشرح…</div>') : `<div class="qgai-tx" dir="${m.lg === 'en' ? 'ltr' : 'rtl'}" lang="${m.lg === 'en' ? 'en' : 'ar'}">${render(m.t)}</div>`}${m.did && m.did.length ? `<div class="qgh-did">${m.did.map(d => `<span>${d}</span>`).join('')}</div>` : ''}${!m.live && m.id ? `<div class="qgai-ma">${m.flag ? _T('<span class="qgai-fl ok">✓ وصل بلاغك، بنراجع الشرح</span>') : _T`<button type="button" class="qgai-fl" data-i="${i}">🚩 الشرح فيه غلط؟</button>`}</div>` : ''}</div>`;
@@ -287,8 +290,8 @@
     try {
       const isChat = C.help && ref === 'chat', P = isChat && CFG.help.profile ? CFG.help.profile() : null;
       const r = await fetch(CFG.api.replace(/\/?$/, '/') + 'ai', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(isChat ? { session: CFG.session(), chat: 1, msgs: hist, cid: C.cid, lang: am.lg, ctx: Object.assign({ task: P ? P.task : '', next: P ? P.next : '', lag: P ? P.lag || 0 : 0 }, C.cx || {}) }
-          : { session: CFG.session(), ref, pick: C.pick, msgs: hist.length > 0 ? hist : [], cid: C.cid, lang: am.lg }) });
+        body: JSON.stringify(isChat ? { session: CFG.session(), app: APP || undefined, chat: 1, msgs: hist, cid: C.cid, lang: am.lg, ctx: Object.assign({ task: P ? P.task : '', next: P ? P.next : '', lag: P ? P.lag || 0 : 0 }, C.cx || {}) }
+          : { session: CFG.session(), app: APP || undefined, ref, pick: C.pick, msgs: hist.length > 0 ? hist : [], cid: C.cid, lang: am.lg }) });
       if (!/event-stream/.test(r.headers.get('content-type') || '')) {
         const j = await r.json().catch(() => ({ msg: _T('صار خطأ، حاول مرة ثانية.') })); if (j && typeof j.msg === 'string') j.msg = _T(j.msg);   // 🌐
         const i = C.msgs.indexOf(am); if (i >= 0) C.msgs.splice(i, 1);

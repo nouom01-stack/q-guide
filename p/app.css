@@ -4243,3 +4243,38 @@ a.xa-dkb:hover .go{filter:brightness(1.12)}
   .xa-dkb .ic{width:40px;height:40px;font-size:1.3em}
   .xa-dkb .go{flex-basis:100%;text-align:center}
 }
+
+/* 📱 v140 تطبيق Google Play (Trusted Web Activity، html.qgapp من p/app.js): ما فيه أي شراء داخل التطبيق —
+   أزرار «اشترك / جدّد» ومربعات الترقية والتجديد والدعوة تختفي؛ البطاقات المقفلة تبقى (تفتح نافذة «للمشتركين» appLock) */
+html.qgapp [data-sub]:not(.fd-it),html.qgapp .s-sub,html.qgapp .tpup,html.qgapp .wbc.lk .ac [data-up],html.qgapp .rnw,html.qgapp .istrip,html.qgapp .fh-inv,html.qgapp .sub-inv,html.qgapp .meinv{display:none!important}
+.qgdlg-box.apl-box,html.l-en .subdlg .qgdlg-box.apl-box{text-align:center;max-width:420px;padding:26px 20px 20px}
+.apl-box .apl-i{font-size:40px;line-height:1;margin:2px 0 10px}
+.apl-box h3{margin:0 0 8px}
+.apl-box .apl-w{display:block;font-family:"Tajawal",sans-serif;font-size:calc(14px * var(--fs));font-weight:700;color:var(--mut);margin-bottom:4px}
+.apl-box .apl-t{margin:0 auto;max-width:38ch;color:var(--mut);font-size:calc(15px * var(--fs));line-height:1.75}
+.apl-box .apl-a{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+.apl-box .apl-a .btn{min-width:96px}
+.fh-t p.fh-app{margin-top:8px;font-weight:700;color:var(--ink2)}
+/* 🗑 حذف الحساب (ملفي) */
+.medel{display:flex;justify-content:center;margin-top:2px}
+.medel .lnk{color:var(--mut);font-size:calc(13.5px * var(--fs));padding:6px 10px;border-radius:10px}
+.medel .lnk:hover{color:#C23B3B;background:color-mix(in srgb,#D64545 8%,transparent)}
+.medel-st{margin:0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,#D64545 7%,var(--card));border:1px solid color-mix(in srgb,#D64545 25%,transparent);font-size:calc(14px * var(--fs));line-height:1.7;text-align:center}
+.deld .qgdlg-box{max-width:460px}
+.deld ul{margin:0 0 12px;padding-inline-start:20px;color:var(--ink);font-size:calc(14.5px * var(--fs));line-height:1.8}
+.deld .deld-w{margin:0 0 12px;padding:9px 12px;border-radius:12px;background:var(--warnbg,#FFF4E0);color:var(--ink);font-size:calc(14px * var(--fs));line-height:1.7}
+.deld label.deld-c{display:flex;gap:8px;align-items:flex-start;margin:0 0 14px;font-size:calc(14.5px * var(--fs));font-weight:700;cursor:pointer}
+.deld label.deld-c input{width:18px;height:18px;margin-top:3px;flex:none}
+.deld .qgdlg-ok[disabled]{opacity:.45;cursor:not-allowed}
+/* 🗑 v140 «طلبات حذف الحساب» (الإعدادات، المالك) */
+.delb{display:inline-block;min-width:22px;padding:0 7px;border-radius:999px;background:#D64545;color:#fff;font-size:.72em;line-height:22px;text-align:center;vertical-align:middle}
+.dels{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.dels li{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.dels li.wait{border-color:color-mix(in srgb,#D64545 40%,var(--line));background:color-mix(in srgb,#D64545 5%,var(--card))}
+.dels li.done,.dels li.cancel{opacity:.75}
+.dels .delw{display:flex;flex-direction:column;min-width:0;flex:1 1 200px}
+.dels .delw small{color:var(--mut);overflow:hidden;text-overflow:ellipsis}
+.dels .delm{display:flex;flex-direction:column;gap:2px;flex:1 1 180px}
+.dels .delm small{color:var(--mut)}
+.dels .delst{font-weight:700;font-size:.92em}
+.btn.dng{background:#D64545;color:#fff;border-color:#D64545}

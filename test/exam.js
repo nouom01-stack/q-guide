@@ -30,6 +30,7 @@
   let auth = null, manifest = null, cryptoKey = null, state = null; const cache = {};
   // 🆓 الزائر (حساب مجاني): الاختبار المحاكي 1 فقط، والباقي يفتح نافذة الاشتراك في منصة التدريب
   const isFree = () => !!(auth && auth.role === 'free'), FREE_TESTS = ['t1'], SUB_URL = '/p/#sub';
+  const APP = (() => { try { return sessionStorage.getItem('qg_app') === 'android'; } catch (e) { return false; } })();   // 📱 v140 تطبيق Google Play: ما فيه «اشترك»
   const EN_ = !!(window.QGL && QGL.en), TT = t => EN_ ? t.en || t.title : t.title;   // 🌐 عنوان الاختبار بلغة الواجهة
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
@@ -122,7 +123,7 @@
   let lobbySeq = 0, lobbyJump = 0;
   function paintLobby(stale) {
     const cards = manifest.map(t => {
-      if (isFree() && FREE_TESTS.indexOf(t.id) < 0) return _T`<div class="tcard lk" id="tc-${t.id}"><div style="display:flex;justify-content:space-between;align-items:center"><span class="t">${esc(TT(t))}</span><span class="pill lock" title="للمشتركين في الدورة">🔒</span></div>${EN_ ? '' : `<div class="mut" style="font-size:13px">${esc(t.en)}</div>`}<div class="meta">4 أقسام × 24 سؤال · 25 دقيقة لكل قسم</div><div style="margin-top:auto"><a class="btn ghost" href="${SUB_URL}-${t.id}">اشترك وافتحه</a></div></div>`;
+      if (isFree() && FREE_TESTS.indexOf(t.id) < 0) return _T`<div class="tcard lk" id="tc-${t.id}"><div style="display:flex;justify-content:space-between;align-items:center"><span class="t">${esc(TT(t))}</span><span class="pill lock" title="للمشتركين في الدورة">🔒</span></div>${EN_ ? '' : `<div class="mut" style="font-size:13px">${esc(t.en)}</div>`}<div class="meta">4 أقسام × 24 سؤال · 25 دقيقة لكل قسم</div><div style="margin-top:auto">${APP ? _T('<span class="pill lock">🔒 للمشتركين</span>') : _T`<a class="btn ghost" href="${SUB_URL}-${t.id}">اشترك وافتحه</a>`}</div></div>`;
       const s = state[t.id] || { status: 'none' };
       let body, act;
       if (s.status === 'done') { const fn = s.first && s.attempts > 1 ? _T`<div class="meta">⭐ المحسوب في لوحة الصدارة: المحاولة الأولى ${s.first.pct}% (${s.first.total}/96)</div>` : ''; body = _T`<div class="score">${s.pct}%<small> · ${s.total}/96</small></div><div class="meta">لفظي ${s.vpct}% · كمي ${s.qpct}% · المحاولة ${s.attempt || 1}</div>${fn}`; act = _T`<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" data-rev="${t.id}">مراجعة الإجابات</button><button class="btn" data-retake="${t.id}">🔁 إعادة الاختبار</button></div>`; }
@@ -135,7 +136,7 @@
     app.innerHTML = header() + _T`<div class="page ar">
       <div class="card"><h1>الاختبارات المحاكية</h1><p class="mut" style="margin:0">محاكاة كاملة لاختبار قياس (قدرات إنجليزي) المحوسب: كل اختبار 4 أقسام، في كل قسم 24 سؤالاً مختلطاً (لفظي ثم كمي) ومدته 25 دقيقة. المؤقت يعمل من الخادم، ولا يمكن الرجوع لقسم انتهى. <b>المحاولات غير محدودة</b>${isFree() ? '.' : _T('، لكن <b>أول محاولة فقط</b> هي التي تُحسب في لوحة الصدارة — فادخلها وأنت مستعد.')}</p>
       <p style="margin:10px 0 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a class="btn ghost sm" href="/p/">← منصة التدريب</a>${isFree() ? '' : _T('<a class="btn ghost sm" href="/p/#board-exam">🏆 لوحة الصدارة</a>')}${stale ? _T('<span class="mut" style="font-size:12.5px">⟳ جارٍ التحديث…</span>') : ''}</p></div>
-      ${isFree() ? _T`<div class="freeb"><div><b>أنت على الحساب المجاني</b><span>الاختبار المحاكي 1 مفتوح لك كامل. الاختبارات الـ 16 الباقية، مع أقسام الدورة كلها، للمشتركين.</span></div><a class="btn gold" href="${SUB_URL}">اشترك في الدورة</a></div>` : ''}
+      ${isFree() ? _T`<div class="freeb"><div><b>أنت على الحساب المجاني</b><span>الاختبار المحاكي 1 مفتوح لك كامل. الاختبارات الـ 16 الباقية، مع أقسام الدورة كلها، للمشتركين.</span></div>${APP ? '' : _T`<a class="btn gold" href="${SUB_URL}">اشترك في الدورة</a>`}</div>` : ''}
       <div class="tests">${cards}</div></div>`;
     document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => startFlow(b.dataset.go));
     document.querySelectorAll('[data-rev]').forEach(b => b.onclick = () => renderReview(b.dataset.rev));
