@@ -651,6 +651,7 @@ body.rec-on{overflow:hidden;background:#0B1530}
 @keyframes trpop{from{opacity:0;transform:translateY(-.35em) scale(.6)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.tk-trb{animation:none}}
 .rp-hint{margin-top:9px;font-size:calc(12.5px * var(--fs));line-height:1.65;color:var(--mut)}
+.rp-ortip{color:#8A5300;background:#FFF6E2;border:1px solid #F2D49C;border-radius:10px;padding:7px 10px}.rp-ortip[hidden]{display:none}[data-theme=dark] .rp-ortip{color:#F6CD7A;background:#2E2614;border-color:#5C4A22}
 /* 🎙️ الشرح التلقائي: «القلم» يكتب ويرسم على البطاقة (طبقة SVG فوق السؤال وتحت الترجمات وكتابتك) + شريط السكربت + شاشة التسجيل */
 .tk-hand{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;overflow:visible;mix-blend-mode:multiply}
 .tk-hand path{stroke-linecap:round;stroke-linejoin:round}
@@ -738,6 +739,9 @@ body.rec-on{overflow:hidden;background:#0B1530}
 .tk.land .tk-qv{margin:auto 0;padding:2cqmin 0 3cqmin;font-size:8.4cqmin}
 .tk.land .tk-qi{flex:1 1 auto;max-height:none;align-items:center;padding:1cqmin 0 3.5cqmin}
 .tk.land .tk-opts.one{gap:2cqmin}.tk.land .tk-opts.one .tk-o{padding:1.4cqmin 3cqmin}
+/* 🖼 v137: الكمي بالعرض — الخيارات أصغر شوي عشان الرسمة تاخذ طول أكثر (المقاس نفسه يحسبه stFitImg) */
+.tk.land.q .tk-panel{padding-top:7cqmin}.tk.land.q .tk-qi{padding:.5cqmin 0 2.5cqmin}
+.tk.land.q .tk-opts{gap:1.8cqmin}.tk.land.q .tk-o{padding:1.3cqmin 2.2cqmin;gap:2cqmin;border-radius:3cqmin}.tk.land.q .tk-l{width:6.2cqmin;height:6.2cqmin;font-size:4cqmin}.tk.land.q .tk-t{font-size:4.6cqmin}
 .tk.land .tk-sol{position:absolute;left:calc(100% + 4.5cqmin);top:13.8cqmin;bottom:0;width:70cqmin;min-height:0;margin:0;background-color:#fff;border-color:#fff;border-radius:6cqmin}
 .tk.land .tk-sol span{top:2.2cqmin;right:4.2cqmin}
 /* 📞 آخر سطر في السكربت: بطاقة رقم الواتساب فوق كل شي في البطاقة (.tk.cta) */
@@ -2095,9 +2099,56 @@ button.fd-it:focus-visible{outline:2px solid var(--royal);outline-offset:2px}
 .wvmsg[hidden]{display:none}
 .wvm{color:#E7EBF5;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;font-size:calc(15px * var(--fs));line-height:1.7}
 .wvm .btn{display:inline-flex;align-items:center;gap:8px}
-.wvfs{position:absolute;z-index:4;top:10px;inset-inline-end:10px;width:38px;height:38px;border-radius:10px;background:rgba(5,7,13,.55);color:#fff;display:flex;align-items:center;justify-content:center;opacity:.85;transition:opacity .15s,background .15s}
-.wvfs:hover,.wvfs:focus-visible{opacity:1;background:rgba(5,7,13,.8)}
-.wvfs[hidden]{display:none}
+/* 🎬 v137 مشغّل المقاطع — أزرارنا بدل أزرار المتصفح (طلب طالب، 26 نوفمبر 2026): مرتبة مثل يوتيوب ومن اليسار لليمين بكل اللغات */
+.vpc{position:absolute;inset:0;z-index:2;direction:ltr;color:#fff;-webkit-tap-highlight-color:transparent}
+.vpc[hidden]{display:none}
+.vp-hit{position:absolute;inset:0;cursor:pointer}
+.vpc.hide{cursor:none}.vpc.hide .vp-hit{cursor:none}
+.vp-grad{position:absolute;left:0;right:0;bottom:0;height:128px;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.74));pointer-events:none;transition:opacity .25s}
+.vp-bar{position:absolute;left:0;right:0;bottom:0;padding:0 12px 6px;transition:opacity .25s}
+.vpc.hide .vp-bar,.vpc.hide .vp-grad{opacity:0;pointer-events:none}
+.vp-prog{position:relative;height:20px;display:flex;align-items:center;cursor:pointer;touch-action:none;outline:none}
+.vp-track{position:relative;flex:1;height:4px;border-radius:4px;background:rgba(255,255,255,.3);transition:height .12s}
+.vp-prog:hover .vp-track,.vp-prog.drag .vp-track,.vp-prog:focus-visible .vp-track{height:7px}
+.vp-buf{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(255,255,255,.42);border-radius:inherit}
+.vp-cur{position:absolute;left:0;top:0;bottom:0;width:0;background:#F5B83D;border-radius:inherit}
+.vp-knob{position:absolute;top:50%;left:0;width:15px;height:15px;margin:-7.5px 0 0 -7.5px;border-radius:50%;background:#F5B83D;box-shadow:0 0 0 3px rgba(245,184,61,.25);transform:scale(0);transition:transform .12s}
+.vp-prog:hover .vp-knob,.vp-prog.drag .vp-knob,.vp-prog:focus-visible .vp-knob{transform:scale(1)}
+.vp-tip{position:absolute;bottom:24px;left:0;transform:translateX(-50%);background:rgba(8,12,26,.92);padding:3px 8px;border-radius:7px;font-size:12.5px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none;display:none}
+.vp-prog:hover .vp-tip,.vp-prog.drag .vp-tip{display:block}
+.vp-row{display:flex;align-items:center;gap:2px;height:46px}
+.vp-b{flex:none;width:42px;height:42px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;color:#fff;background:none;border:0;padding:0;cursor:pointer;transition:background .12s}
+.vp-b:hover,.vp-b:focus-visible{background:rgba(255,255,255,.16)}
+.vp-b:focus-visible,.vp-prog:focus-visible,.vp-big:focus-visible{outline:2px solid #F5B83D;outline-offset:1px}
+.vp-b svg{width:25px;height:25px;fill:currentColor;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))}
+.vp-time{flex:none;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;padding:0 8px;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.vp-sp{flex:1}
+.vp-vol{display:flex;align-items:center}
+.vp-volr{width:0;opacity:0;margin:0;transition:width .15s,opacity .15s;accent-color:#F5B83D;cursor:pointer}
+.vp-vol:hover .vp-volr,.vp-volr:focus-visible{width:74px;opacity:1;margin:0 6px 0 2px}
+.vp-rate{width:auto;min-width:48px;padding:0 9px;font:800 14.5px/1 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.02em}
+.vp-menu{position:absolute;right:58px;bottom:58px;z-index:3;background:rgba(12,18,38,.96);border-radius:14px;padding:6px;display:flex;flex-direction:column;min-width:110px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.vp-menu[hidden]{display:none}
+.vp-menu button{background:none;border:0;color:#fff;font:700 14px/1.2 inherit;font-family:inherit;padding:8px 12px;border-radius:9px;text-align:left;cursor:pointer}
+.vp-menu button:hover{background:rgba(255,255,255,.1)}.vp-menu button.on{color:#F5B83D}.vp-menu button.on:before{content:"✓ "}
+.vp-big{position:absolute;left:50%;top:50%;width:76px;height:76px;margin:-38px 0 0 -38px;border-radius:50%;background:rgba(14,36,88,.82);border:2px solid rgba(255,255,255,.28);display:flex;align-items:center;justify-content:center;color:#fff;cursor:pointer;padding:0;transition:opacity .2s,transform .2s;box-shadow:0 8px 26px rgba(0,0,0,.35)}
+.vp-big svg{width:36px;height:36px;fill:currentColor}
+.vp-big:hover{background:rgba(35,80,196,.92)}
+.vpc.playing .vp-big{opacity:0;transform:scale(.85);pointer-events:none}
+.vpc.playing.shown:not(.hide) .vp-big{opacity:1;transform:none;pointer-events:auto}
+.vpc:not(.ready) .vp-big{opacity:.55}
+.vp-fx{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) scale(.9);background:rgba(8,12,26,.72);color:#fff;font-weight:800;font-size:17px;padding:10px 16px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;white-space:nowrap;direction:ltr}
+.vp-fx.l{left:22%}.vp-fx.r{left:78%}
+.vp-fx.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.vp-spin{position:absolute;left:50%;top:50%;margin:-22px 0 0 -22px;display:none;pointer-events:none}
+.vpc.wait .vp-spin{display:block}.vpc.wait .vp-big{opacity:0}
+.vp-keys{margin:10px 4px 0;font-size:calc(13px * var(--fs));color:var(--mut);line-height:1.7}
+.vp-keys b{display:inline-block;min-width:22px;padding:0 6px;margin:0 2px;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;background:var(--card);color:var(--ink);font:800 12px/1.7 system-ui,-apple-system,"Segoe UI",sans-serif;text-align:center;direction:ltr;unicode-bidi:isolate}
+.vp-keys[hidden]{display:none}
+@media (hover:none),(pointer:coarse){.vp-keys{display:none}.vp-vol .vp-volr{display:none}}
+@media (max-width:560px){.vp-bar{padding:0 6px 3px}.vp-row{height:42px;gap:0}.vp-b{width:38px;height:38px}.vp-b svg{width:23px;height:23px}.vp-time{font-size:12.5px;padding:0 4px}.vp-rate{min-width:40px;padding:0 6px;font-size:13px}.vp-big{width:64px;height:64px;margin:-32px 0 0 -32px}.vp-big svg{width:30px;height:30px}.vp-menu{right:44px;bottom:50px}}
+@media (max-width:380px){.vp-vol{display:none}}
+.wvbox.fs .vp-bar,.wvbox:fullscreen .vp-bar{padding:0 22px 14px}.wvbox.fs .vp-row,.wvbox:fullscreen .vp-row{height:54px}.wvbox.fs .vp-b,.wvbox:fullscreen .vp-b{width:50px;height:50px}.wvbox.fs .vp-b svg,.wvbox:fullscreen .vp-b svg{width:29px;height:29px}.wvbox.fs .vp-time,.wvbox:fullscreen .vp-time{font-size:16px}
 .wvbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:14px 2px 0}
 .wvt{display:flex;flex-direction:column;min-width:0}.wvt b{font-size:calc(19px * var(--fs));color:var(--navy2)}.wvt .mut{font-size:calc(13.5px * var(--fs))}
 .wvact{display:flex;gap:8px;flex-wrap:wrap}
@@ -3881,6 +3932,11 @@ button.vsb:focus-visible{outline:2px solid var(--royal);outline-offset:1px}
 .lvmini{flex:1;min-width:90px;max-width:220px;height:8px;border-radius:99px;background:var(--dotbg);overflow:hidden}
 .lvmini i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--gold),var(--gold3))}
 .lvm{z-index:90}
+/* 🎁 v137 شهر هدية: نافذة الطالب + سؤال المالك قبل «＋ شهر» */
+.gmm{z-index:91}.gmw-b{padding:12px 24px;gap:4px}.gmw-b span{font-weight:700;font-size:calc(14px * var(--fs))}.gmw-b b{font-size:calc(26px * var(--fs))}
+.gmq-t{margin:6px 0 12px}.gmq-c{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid #F2D49C;border-radius:14px;background:#FFF8E8;cursor:pointer;margin-bottom:14px}
+.gmq-c input{margin-top:3px;width:18px;height:18px;accent-color:#C98A12;flex:none}.gmq-c span{display:grid;gap:3px}.gmq-c b{color:var(--ink2)}.gmq-c small{color:var(--mut);line-height:1.6}
+[data-theme=dark] .gmq-c{background:#2E2614;border-color:#5C4A22}
 .modal .m.lvw{max-width:400px;text-align:center;display:grid;gap:10px;justify-items:center;padding:26px 22px 22px}
 .lvw-e{font-size:52px;line-height:1;animation:lvpop .6s ease-out}
 .lvw h3{margin:0;font-family:var(--disp);font-size:calc(24px * var(--fs));color:var(--ink2)}

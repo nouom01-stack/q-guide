@@ -432,6 +432,7 @@
     try {
       const r = await api({ op: 'me', session: auth.session });
       if (r && r.ok && r.session && auth) { auth.session = r.session; auth.exp = r.exp || auth.exp; lsSet(LS.auth, auth); }
+      if (r && r.ok && r.gm && auth && auth.role !== 'admin') setTimeout(() => gmShow(r.gm), 700);   // 🎁 v137: شهر هدية من المالك
       if (r && r.ok && auth && r.wbk && r.wbk !== auth.wbk) { auth.wbk = r.wbk; cryptoKey2 = null; lsSet(LS.auth, auth); }   // 🔑 مفتاح المذكرات الجديدة   // 🔑 الدخول الدائم (v116): الخادم يجدّد الجلسة مرة باليوم، فما يطلع أبداً ما دام يفتح الموقع
       if (r && !r.ok && r.error === 'upgraded') { if (!((await sallaPoll()) || {}).paid) logout(esc(r.msg || _T('تم تفعيل اشتراكك، سجّل دخولك من جديد.')), false, 1); }   // 🎉 الزائر اشترك (لو من سلة: نبدّل جلسته على طول)
       else if (r && !r.ok && (r.error === 'kicked' || r.error === 'session')) logout(esc(r.msg || _T('انتهت الجلسة، سجّل دخولك من جديد.')));
@@ -1460,7 +1461,104 @@
     YT[k].v.forEach((raw, i) => L.push({ key: k + ':' + (i + 1), h: k + (i + 1), n: i + 1, label: vLabel(k, i + 1), dur: raw.slice(raw.indexOf(':') + 1) }));
     return L;
   }
-  function vidStop() { if (!VID) return; clearInterval(VID.sv); document.removeEventListener('fullscreenchange', VID.fs); try { VID.v.pause(); VID.v.removeAttribute('src'); VID.v.load(); } catch (e) {} VID = null; }
+  function vidStop() { if (!VID) return; clearInterval(VID.sv); document.removeEventListener('fullscreenchange', VID.fs); document.removeEventListener('webkitfullscreenchange', VID.fs); if (VID.ui) VID.ui.destroy(); try { VID.v.pause(); VID.v.removeAttribute('src'); VID.v.load(); } catch (e) {} VID = null; }
+  // ---------- 🎬 v137 مشغّل المقاطع: أزرار مرتبة وواضحة مثل يوتيوب (طلب طالب أرسله المالك، 26 نوفمبر 2026: «مافي زر تكبير وتصغير زي اليوتيوب
+  //    حرف F وتخطي خمس ثواني بالاسهم وتوقيف المقطع K ورتبها وخليها واضحه») ----------
+  // الشريط تحت: مكان المقطع (اضغط أو اسحب) · تشغيل/إيقاف · رجوع 5 ث · تقديم 5 ث · الصوت · الوقت · السرعة · ملء الشاشة (ترتيبها من اليسار مثل يوتيوب)
+  // الكيبورد بمكان الحرف (e.code، فيشتغل والكيبورد عربي): K أو المسافة = تشغيل/إيقاف · ← → = 5 ثواني · J / L = 10 ثواني · F = ملء الشاشة · M = كتم
+  // الماوس: ضغطة على المقطع = تشغيل/إيقاف، ضغطتين = ملء الشاشة · اللمس: ضغطة = تظهر الأزرار أو تختفي، ضغطتين على الطرف = 5 ثواني
+  // آيفون: ملء الشاشة = مشغّل الآيفون نفسه (ما يسمح بغيره) · الاختيارات (الصوت والسرعة) تنحفظ في qg_vp
+  const VP_RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
+  const VP_I = {
+    play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4.2" height="14" rx="1.2"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.2"/></svg>',
+    back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.5 3.2V1L7 4.6l4.5 3.6V6a7 7 0 1 1-7 7H2.2a9.3 9.3 0 1 0 9.3-9.8z"/><text x="12.3" y="16.6" text-anchor="middle" font-size="8" font-weight="800" font-family="Arial,sans-serif">5</text></svg>',
+    fwd: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.5 3.2V1L17 4.6l-4.5 3.6V6a7 7 0 1 0 7 7h2.3a9.3 9.3 0 1 1-9.3-9.8z"/><text x="11.7" y="16.6" text-anchor="middle" font-size="8" font-weight="800" font-family="Arial,sans-serif">5</text></svg>',
+    vol: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.2v5.6h3.8l4.9 4V5.2l-4.9 4z"/><path d="M15.4 8.6a4.8 4.8 0 0 1 0 6.8M17.9 6.1a8.3 8.3 0 0 1 0 11.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    mute: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.2v5.6h3.8l4.9 4V5.2l-4.9 4z"/><path d="M15.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    fs: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    fsx: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    again: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V2L7.5 5.6 12 9.2V7a5.5 5.5 0 1 1-5.5 5.5H4.3A7.7 7.7 0 1 0 12 5z"/></svg>' };
+  const vpT = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, '0'); return h ? h + ':' + String(m).padStart(2, '0') + ':' + x : m + ':' + x; };
+  function vpBuild(box, v, fsToggle, fsOn) {
+    const C = box.querySelector('#vpc'), K = document.getElementById('vpkeys'); if (!C) return null;
+    const lbl = { play: _T('تشغيل (K)'), pause: _T('إيقاف (K)'), back: _T('رجوع 5 ثواني (←)'), fwd: _T('تقديم 5 ثواني (→)'), mute: _T('كتم الصوت (M)'), unmute: _T('رجّع الصوت (M)'), fs: _T('ملء الشاشة (F)'), fsx: _T('خروج من ملء الشاشة (F)'), rate: _T('سرعة التشغيل') };
+    C.innerHTML = `<div class="vp-hit"></div><div class="vp-fx" aria-hidden="true"></div><div class="vp-spin" aria-hidden="true"><div class="spin"></div></div>
+      <button type="button" class="vp-big" aria-label="${lbl.play}">${VP_I.play}</button><div class="vp-grad" aria-hidden="true"></div>
+      <div class="vp-bar"><div class="vp-prog" role="slider" tabindex="0" aria-label="${_T('مكان المقطع')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="vp-track"><div class="vp-buf"></div><div class="vp-cur"></div><div class="vp-knob"></div></div><div class="vp-tip"></div></div>
+        <div class="vp-row"><button type="button" class="vp-b vp-play" title="${lbl.play}" aria-label="${lbl.play}">${VP_I.play}</button>
+          <button type="button" class="vp-b vp-back" title="${lbl.back}" aria-label="${lbl.back}">${VP_I.back}</button><button type="button" class="vp-b vp-fwd" title="${lbl.fwd}" aria-label="${lbl.fwd}">${VP_I.fwd}</button>
+          <span class="vp-vol"><button type="button" class="vp-b vp-mute" title="${lbl.mute}" aria-label="${lbl.mute}">${VP_I.vol}</button><input class="vp-volr" type="range" min="0" max="1" step="0.05" aria-label="${_T('مستوى الصوت')}"></span>
+          <span class="vp-time"><span class="vp-now">0:00</span> / <span class="vp-dur">0:00</span></span><span class="vp-sp"></span>
+          <button type="button" class="vp-b vp-rate" title="${lbl.rate}" aria-label="${lbl.rate}" aria-haspopup="true" aria-expanded="false">1×</button>
+          <button type="button" class="vp-b vp-fs" title="${lbl.fs}" aria-label="${lbl.fs}">${VP_I.fs}</button></div>
+        <div class="vp-menu" role="menu" hidden>${VP_RATES.map(r => `<button type="button" role="menuitemradio" data-r="${r}">${r === 1 ? _T('عادي') : r + '×'}</button>`).join('')}</div></div>`;
+    C.hidden = false; if (K) K.hidden = false;
+    const $c = s => C.querySelector(s), big = $c('.vp-big'), pb = $c('.vp-play'), mb = $c('.vp-mute'), vr = $c('.vp-volr'), fb = $c('.vp-fs'), rb = $c('.vp-rate'), menu = $c('.vp-menu'), prog = $c('.vp-prog'), track = $c('.vp-track'),
+      cur = $c('.vp-cur'), buf = $c('.vp-buf'), knob = $c('.vp-knob'), tip = $c('.vp-tip'), now = $c('.vp-now'), dur = $c('.vp-dur'), fx = $c('.vp-fx'), hit = $c('.vp-hit');
+    let hideT = 0, fxT = 0, tapT = 0, lastTap = 0, shownAt = 0, drag = false, dead = false;
+    const set = (b, i, l) => { b.innerHTML = VP_I[i]; b.title = l; b.setAttribute('aria-label', l); };
+    const menuOff = () => { menu.hidden = true; rb.setAttribute('aria-expanded', 'false'); };
+    // الأزرار تختفي بعد 2.5 ثانية بدون حركة وهو شغّال، وتبقى ظاهرة وهو واقف
+    const show = () => { C.classList.remove('hide'); clearTimeout(hideT); hideT = setTimeout(() => { if (!v.paused && menu.hidden && !drag) C.classList.add('hide'); }, 2500); };
+    const paint = () => { const p = !v.paused && !v.ended, i = v.ended ? 'again' : p ? 'pause' : 'play'; C.classList.toggle('playing', p); set(pb, i, p ? lbl.pause : lbl.play); big.innerHTML = VP_I[i]; big.setAttribute('aria-label', p ? lbl.pause : lbl.play); };
+    const time = () => { const d = v.duration && isFinite(v.duration) ? v.duration : 0, t = v.currentTime || 0, f = d ? Math.min(1, t / d) : 0;
+      cur.style.width = (f * 100) + '%'; knob.style.left = (f * 100) + '%'; now.textContent = vpT(t); dur.textContent = vpT(d);
+      prog.setAttribute('aria-valuenow', Math.round(f * 100)); prog.setAttribute('aria-valuetext', vpT(t) + ' / ' + vpT(d));
+      try { let e = 0; for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= t + .5) e = Math.max(e, v.buffered.end(i)); buf.style.width = (d ? Math.min(100, e * 100 / d) : 0) + '%'; } catch (e) {} };
+    const vol = () => { const m = v.muted || v.volume === 0; set(mb, m ? 'mute' : 'vol', m ? lbl.unmute : lbl.mute); vr.value = v.muted ? 0 : v.volume; };
+    const rate = () => { rb.textContent = (v.playbackRate === 1 ? '1' : v.playbackRate) + '×'; menu.querySelectorAll('[data-r]').forEach(b => { const on = +b.dataset.r === v.playbackRate; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }); };
+    const fsP = () => { const on = fsOn(); set(fb, on ? 'fsx' : 'fs', on ? lbl.fsx : lbl.fs); C.classList.toggle('isfs', on);
+      if (on && screen.orientation && screen.orientation.lock && matchMedia('(pointer: coarse)').matches) screen.orientation.lock('landscape').catch(() => {}); };   // الجوال: ملء الشاشة بالعرض
+    const flash = (txt, side) => { fx.textContent = txt; fx.className = 'vp-fx on ' + (side || 'c'); clearTimeout(fxT); fxT = setTimeout(() => { fx.className = 'vp-fx ' + (side || 'c'); }, 650); };
+    const toggle = () => { if (v.paused || v.ended) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } else v.pause(); show(); };
+    const seek = s => { if (!v.duration || !isFinite(v.duration)) return; v.currentTime = Math.max(0, Math.min(v.duration - .2, (v.currentTime || 0) + s)); time(); show(); flash((s < 0 ? '⏪ ' : '⏩ ') + Math.abs(s) + ' ' + _T('ث'), s < 0 ? 'l' : 'r'); };
+    const mute = () => { v.muted = !v.muted; if (!v.muted && v.volume === 0) v.volume = .6; vol(); show(); flash(v.muted ? '🔇' : '🔊'); };
+    const P = lsGet('qg_vp', {}); if (P.v != null) v.volume = Math.max(0, Math.min(1, +P.v || 0)); if (P.m) v.muted = true; if (VP_RATES.indexOf(+P.r) >= 0) v.playbackRate = v.defaultPlaybackRate = +P.r;
+    const save = () => lsSet('qg_vp', { v: v.volume, m: v.muted ? 1 : 0, r: v.playbackRate });
+    // مكان المقطع: اضغط أو اسحب على الشريط
+    const at = e => { const r = track.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / (r.width || 1))); };
+    const tipAt = e => { const f = at(e), r = track.getBoundingClientRect(); tip.textContent = vpT(f * (v.duration || 0)); tip.style.left = (f * r.width + r.left - prog.getBoundingClientRect().left) + 'px'; };
+    prog.addEventListener('pointerdown', e => { if (!v.duration) return; drag = true; prog.classList.add('drag'); try { prog.setPointerCapture(e.pointerId); } catch (x) {} v.currentTime = at(e) * v.duration; tipAt(e); time(); show(); e.preventDefault(); });
+    prog.addEventListener('pointermove', e => { tipAt(e); if (drag && v.duration) { v.currentTime = at(e) * v.duration; time(); } });
+    const up = () => { if (!drag) return; drag = false; prog.classList.remove('drag'); show(); };
+    prog.addEventListener('pointerup', up); prog.addEventListener('pointercancel', up);
+    // الضغط على المقطع نفسه
+    hit.addEventListener('click', () => { if (C.dataset.touch === '1') return; if (!menu.hidden) return menuOff(); toggle(); });
+    hit.addEventListener('dblclick', e => { if (C.dataset.touch === '1') return; e.preventDefault(); fsToggle(); });
+    hit.addEventListener('pointerup', e => { if (e.pointerType !== 'touch') { C.dataset.touch = ''; return; } C.dataset.touch = '1'; if (!menu.hidden) return menuOff();
+      const r = hit.getBoundingClientRect(), x = (e.clientX - r.left) / (r.width || 1), side = x < .38 ? -1 : x > .62 ? 1 : 0, t = Date.now();
+      if (side && t - lastTap < 320) { clearTimeout(tapT); lastTap = 0; seek(5 * side); return; }   // ضغطتين على الطرف = 5 ثواني
+      lastTap = t; clearTimeout(tapT);
+      tapT = setTimeout(() => { if (C.classList.contains('hide') || !C.classList.contains('shown')) { shownAt = Date.now(); C.classList.add('shown'); show(); } else { C.classList.remove('shown'); if (!v.paused) C.classList.add('hide'); } }, side ? 320 : 0); });
+    // اللمسة اللي أظهرت الأزرار ما تضغط الزر اللي طلع تحت إصبعه (زر التشغيل بالنص كان يوقّف المقطع)
+    C.addEventListener('click', e => { if (Date.now() - shownAt < 450 && !e.target.closest('.vp-hit')) { e.stopPropagation(); e.preventDefault(); } }, true);
+    C.addEventListener('pointermove', e => { if (e.pointerType !== 'touch') show(); });
+    C.addEventListener('mouseleave', () => { if (!v.paused && menu.hidden && !drag) { clearTimeout(hideT); C.classList.add('hide'); } });
+    big.onclick = toggle; pb.onclick = toggle; $c('.vp-back').onclick = () => seek(-5); $c('.vp-fwd').onclick = () => seek(5); mb.onclick = mute; fb.onclick = () => { fsToggle(); show(); };
+    vr.oninput = () => { v.volume = +vr.value; v.muted = v.volume === 0; vol(); save(); show(); };
+    rb.onclick = e => { e.stopPropagation(); menu.hidden = !menu.hidden; rb.setAttribute('aria-expanded', String(!menu.hidden)); show(); };
+    menu.onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; v.playbackRate = v.defaultPlaybackRate = +b.dataset.r; rate(); save(); menuOff(); flash(rb.textContent); show(); };
+    const ev = { play: () => { paint(); show(); }, pause: () => { paint(); show(); }, ended: () => { paint(); C.classList.remove('hide'); }, timeupdate: time, progress: time, durationchange: time,
+      loadedmetadata: () => { time(); C.classList.add('ready'); }, volumechange: vol, ratechange: rate,
+      waiting: () => C.classList.add('wait'), playing: () => C.classList.remove('wait'), canplay: () => C.classList.remove('wait'), seeked: () => C.classList.remove('wait') };
+    Object.keys(ev).forEach(k => v.addEventListener(k, ev[k]));
+    // الكيبورد — ما يشتغل وهو يكتب (تعليق، بحث…) ولا ونافذة مفتوحة فوق الصفحة
+    const key = e => {
+      if (dead || e.ctrlKey || e.metaKey || e.altKey || !box.isConnected) return;
+      const t = e.target, tag = (t && t.tagName) || ''; if (t && (t.isContentEditable || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT')) return;
+      if (document.querySelector('body > .modal, dialog[open]')) return;
+      const c = e.code || '';
+      if (c === 'KeyK' || (c === 'Space' && tag !== 'BUTTON' && tag !== 'A')) { e.preventDefault(); toggle(); flash(v.paused ? '❚❚' : '▶'); }
+      else if (c === 'ArrowLeft' || c === 'ArrowRight') { e.preventDefault(); seek(c === 'ArrowLeft' ? -5 : 5); }
+      else if (c === 'KeyJ' || c === 'KeyL') { e.preventDefault(); seek(c === 'KeyJ' ? -10 : 10); }
+      else if (c === 'KeyF') { e.preventDefault(); fsToggle(); }
+      else if (c === 'KeyM') { e.preventDefault(); mute(); }
+    };
+    document.addEventListener('keydown', key);
+    paint(); time(); vol(); rate(); fsP();
+    return { fs: fsP, destroy: () => { dead = true; document.removeEventListener('keydown', key); clearTimeout(hideT); clearTimeout(fxT); clearTimeout(tapT); Object.keys(ev).forEach(k => v.removeEventListener(k, ev[k])); } };
+  }
   async function renderWatch(h) {
     vidStop();
     const hm = /^(af|at|sf|ss|ts|tf|tb|tq|tm|q|v)(\d{1,3})$/.exec(h) || [], k = hm[1], n = +hm[2], X = TK[k], fd = !!(X && X.tab === 'f'), L = k ? vidList(k) : [], cur = L.find(x => x.n === n);
@@ -1491,9 +1589,10 @@
       return `<a class="wvi${x === cur ? ' on' : ''}${w ? ' ok' : ''}" href="#watch-${x.h}"${x === cur ? ' aria-current="page"' : ''}><b>${fd ? x.n + '. ' : x.sl ? x.p + '. ' : ''}${esc(x.sl || x.label)}</b><small>${w ? _T('✓ شاهدته') : !fr && !vidHas(x.key) ? _T('⏳ قريباً') : X ? _T('لم تشاهده') : esc(x.dur || '')}</small></a>`; };
     app.innerHTML = topbar(_T`<span class="ttl">🎬 ${what}</span><span class="sp"></span>`, _T`<a class="ib" href="#" title="الرئيسية">→</a>`) +
       _T`<main class="wrap watch">
-        <div class="wvbox" id="wvbox"><video id="wvv" playsinline controls preload="metadata" controlslist="nodownload nofullscreen noremoteplayback" disablepictureinpicture disableremoteplayback></video>
-          <div class="wvmsg" id="wvmsg"><div class="spin"></div></div>
-          <button type="button" class="wvfs" id="wvfs" title="ملء الشاشة" aria-label="ملء الشاشة"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
+        <div class="wvbox" id="wvbox"><video id="wvv" playsinline preload="metadata" controlslist="nodownload noremoteplayback" disablepictureinpicture disableremoteplayback></video>
+          <div class="vpc" id="vpc" hidden></div>
+          <div class="wvmsg" id="wvmsg"><div class="spin"></div></div></div>
+        <p class="vp-keys" id="vpkeys" hidden><span aria-hidden="true">⌨️</span> ${_T('اختصارات المقطع:')} <b>K</b> ${_T('تشغيل وإيقاف')} · <b>← →</b> ${_T('خمس ثواني')} · <b>F</b> ${_T('ملء الشاشة')} · <b>M</b> ${_T('كتم الصوت')}</p>
         <div class="wvbar"><div class="wvt"><b>${what}</b><span class="mut"><span class="wvteach">👨‍🏫 ${teach}</span> · ${sub}</span></div>
           <div class="wvact">${solve}${prev ? nav(prev, _T('‹ السابق')) : ''}${next ? nav(next, _T('التالي ›')) : ''}</div></div>
         ${hasQ ? _T`<a class="wvq" id="wvq" href="#fq-${n}"${W[cur.key] && W[cur.key].w ? '' : ' hidden'}><span class="wvqi" aria-hidden="true">📝</span><span class="wvqx"><b>خلّصت الدرس؟ اختبر فهمك</b><small>12 سؤال قصير، وبعد كل سؤال شرحه والقاعدة اللي تخصه</small></span><span class="wvqg" aria-hidden="true">${EN ? '›' : '‹'}</span></a>` : ''}
@@ -1507,9 +1606,10 @@
     const box = $('#wvbox'), v = $('#wvv'), msg = $('#wvmsg');
     const say = (t, link) => { msg.innerHTML = `<div class="wvm">${t}${link || ''}</div>`; msg.hidden = false; };
     // ما انرفع للموقع للحين: «قريباً» لكل أحد (المقاطع داخل الموقع بس، ما فيه يوتيوب)
-    const soon = t => { say(t); $('#wvfs').hidden = true; const lq = $('#wvlq'); if (lq) lq.hidden = false; };   // 📚 الدرس ما نزل: اختبار كلماته ينفتح
-    if (X && isFree()) { say(fd ? _T('مقاطع التأسيس للمشتركين في الدورة.') : _T('مقاطع التدريب للمشتركين في الدورة.')); $('#wvfs').hidden = true; return; }
-    if (!X && !(vidSub() || auth.role === 'admin' || freeVid(cur.key))) { say(_T('مقاطع الشرح للمشتركين في الدورة.')); $('#wvfs').hidden = true; return; }
+    const vpOff = () => { const c = $('#vpc'), k = $('#vpkeys'); if (c) c.hidden = true; if (k) k.hidden = true; };   // 🎬 ما فيه مقطع يشتغل: أزرار المشغّل تختفي
+    const soon = t => { say(t); vpOff(); const lq = $('#wvlq'); if (lq) lq.hidden = false; };   // 📚 الدرس ما نزل: اختبار كلماته ينفتح
+    if (X && isFree()) { say(fd ? _T('مقاطع التأسيس للمشتركين في الدورة.') : _T('مقاطع التدريب للمشتركين في الدورة.')); vpOff(); return; }
+    if (!X && !(vidSub() || auth.role === 'admin' || freeVid(cur.key))) { say(_T('مقاطع الشرح للمشتركين في الدورة.')); vpOff(); return; }
     VID = { v, key: cur.key, sv: 0, fs: null, tries: 0 };
     box.oncontextmenu = e => { e.preventDefault(); return false; };
     // v116 (طلب المالك 19 نوفمبر 2026: «حركة الحقوق بالمقاطع شيلها»): ما فيه إيميل ولا رقم يتحرّك فوق المقطع
@@ -1517,8 +1617,8 @@
     const fsOn = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
     const fsToggle = () => { if (fsOn()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
       const f = box.requestFullscreen || box.webkitRequestFullscreen; if (f) { const p = f.call(box); if (p && p.catch) p.catch(() => { if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); }); } else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); };
-    $('#wvfs').onclick = fsToggle; v.ondblclick = e => { e.preventDefault(); fsToggle(); };
-    VID.fs = () => box.classList.toggle('fs', fsOn()); document.addEventListener('fullscreenchange', VID.fs);
+    VID.ui = vpBuild(box, v, fsToggle, fsOn);   // 🎬 v137: أزرار المشغّل والاختصارات
+    VID.fs = () => { box.classList.toggle('fs', fsOn()); if (VID && VID.ui) VID.ui.fs(); }; document.addEventListener('fullscreenchange', VID.fs); document.addEventListener('webkitfullscreenchange', VID.fs);
     // التقدّم: نكمّل من آخر مكان، و«شاهدته» لما يوصل 90%
     const st = () => { const A = lsGet(VW_LS, {}); return A[cur.key] || {}; };
     const put = o => { const A = lsGet(VW_LS, {}); A[cur.key] = Object.assign(A[cur.key] || {}, o); lsSet(VW_LS, A); };
@@ -2751,6 +2851,28 @@
     const V2 = wdLvl(D, wdP()); setTimeout(() => lvUpDlg(V2), 400); return V2;
   }
   // 🎉 «أحسنت! وصلت إلى مستوى جديد»
+  // 🎁 v137 شهر هدية من المالك («＋ شهر» + «🎁 هدية مجانية»): نافذة «جاك شهر مجاناً» مرة لكل هدية (me → gm = {n, until, at}); «شكراً» = gift_seen
+  //    والتنبيه نفسه يوصل جواله من الخادم لو مفعّل التنبيهات (الموقع أو التطبيق المثبّت)
+  let GM_ON = 0;
+  function gmShow(G) {
+    if (!G || !G.at || !G.until || GM_ON === G.at || lsGet('qg_gm', 0) === G.at || document.querySelector('.gmm')) return;
+    if (document.querySelector('.obm, .advm, .lvm, body > .modal')) { setTimeout(() => gmShow(G), 4000); return; }   // بعد ما يسكّر النافذة اللي قدامه
+    GM_ON = G.at;
+    const n = Math.max(1, Math.round(+G.n) || 1), nm = firstName(auth && (auth.display || auth.name));
+    const tt = EN ? (n === 1 ? 'You got a free month!' : 'You got ' + n + ' free months!') : n === 1 ? 'جاك شهر مجاناً!' : n === 2 ? 'جاك شهرين مجاناً!' : 'جاتك ' + n + ' شهور مجاناً!';   // i18n:skip
+    const day = new Date(G.until).toLocaleDateString(EN ? 'en-GB' : 'ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Riyadh' });
+    const box = document.createElement('div'); box.className = 'modal gmm';
+    box.innerHTML = `<div class="m lvw gmw" role="dialog" aria-modal="true" aria-labelledby="gmh"><div class="lvw-e" aria-hidden="true">🎁</div>
+      <h3 id="gmh">${esc(tt)}</h3><p>${nm ? _T`تمديد هدية لك يا ${esc(nm)} من Q-Guide 💙` : _T('تمديد هدية لك من Q-Guide 💙')}</p>
+      <div class="lvw-b gmw-b"><span>${_T('اشتراكك صار ينتهي في')}</span><b>${esc(day)}</b></div>
+      <div class="acts c"><button type="button" class="btn gold" id="gmok">${_T('شكراً، يلا نكمّل ▶')}</button></div></div>`;
+    document.body.appendChild(box);
+    const onK = e => { if (e.key === 'Escape') close(); };
+    const close = () => { box.remove(); document.removeEventListener('keydown', onK); lsSet('qg_gm', G.at); if (auth) api({ op: 'gift_seen', session: auth.session, at: G.at }).catch(() => {}); };
+    document.addEventListener('keydown', onK); box.onclick = e => { if (e.target === box) close(); };
+    const ok = box.querySelector('#gmok'); ok.onclick = close; ok.focus();
+    if (!RM()) { burst(box.querySelector('.gmw-b')); confetti(); }
+  }
   function lvUpDlg(V) {
     if (!V || document.querySelector('.lvm')) return;
     if (document.querySelector('.obm, .advm')) { setTimeout(() => lvUpDlg(V), 4000); return; }   // بعد ما يسكّر النافذة اللي قدامه
@@ -4613,8 +4735,8 @@
   function stCard(kind, it, n, land) {
     const itAr = it.ar || {};
     const opts = it.opts.map((o, i) => `<div class="tk-o" data-i="${i}"><span class="tk-l">${STL[i]}</span><span class="tk-t">${stTr(o, (itAr.o || [])[i])}</span></div>`).join('');
-    const q = kind === 'v' ? `<div class="tk-kind">Analogy · التناظر اللفظي</div><div class="tk-qv">${stTr(it.q, itAr.q)}</div>` : `<div class="tk-kind">Quant · القسم الكمي</div><div class="tk-qi"><img src="${it.img}" alt=""></div>`;
-    return { hasTw: /class="tw"/.test(q + opts), html: `<div class="tk${land ? ' land' : ''}" id="tk">
+    const q = kind === 'v' ? `<div class="tk-kind">Analogy · التناظر اللفظي</div><div class="tk-qv">${stTr(it.q, itAr.q)}</div>` : `<div class="tk-kind">Quant · القسم الكمي</div><div class="tk-qi"><img src="${it.img}" alt=""${it.w > 0 && it.h > 0 ? ` data-ar="${(it.w / it.h).toFixed(4)}"` : ''}></div>`;
+    return { hasTw: /class="tw"/.test(q + opts), html: `<div class="tk${land ? ' land' : ''}${kind === 'v' ? '' : ' q'}" id="tk">
         <div class="tk-top"><span class="tk-brand"><img src="/assets/logo.png" alt=""><b>${ST_SITE}</b></span></div>
         <div class="tk-panel"><span class="tk-badge">Q ${n}</span>${q}<div class="tk-opts ${it.opts.some(o => o.length > 13) ? 'one' : ''}">${opts}</div>
           <div class="tk-sol"><span>الحل</span></div></div>
@@ -4623,7 +4745,21 @@
   }
   // 📏 سؤال التناظر على سطر واحد (طلب المالك 15 نوفمبر: «ليه الكلمات تحت بعض؟»): لو ما دخل يصغر خطه بوحدة cqmin
   // (فيبقى نفس الشكل بكل الأحجام وبالشاشتين) لين يدخل، وأقل شي 55 % من حجمه — بعدها بس ينكسر السطر
+  // 🖼 v137 (المالك 26 نوفمبر 2026: «الرسمة جاية بعيدة مرا والسؤال مو واضح بالاستوديو حق التيك توك»): صورة السؤال الكمي (فيها السؤال والرسمة)
+  //    تكبر لين تعبّي مكانها — قبل كانت بمقاسها الأصلي، فالصورة الصغيرة والبطاقة الكبيرة يطلع فيها السؤال صغير وبعيد. المقاس بوحدة cqmin
+  //    عشان يثبت بكل الأحجام وبالشاشتين (صفحة التصوير وشاشة التسجيل) · بالطول: نفس الحد القديم (46% من البطاقة البيضاء) عشان «الحل» يبقى له مكانه
+  function stFitImg(tk) {
+    const box = tk && tk.querySelector('.tk-qi'), im = box && box.querySelector('img'); if (!im) return;
+    const ar = +im.dataset.ar || (im.naturalWidth && im.naturalHeight ? im.naturalWidth / im.naturalHeight : 0), u = Math.min(tk.clientWidth, tk.clientHeight) / 100; if (!ar || !u) return;
+    im.style.width = im.style.height = '0px';   // المكان الفاضي بدون الصورة
+    const cs = getComputedStyle(box), px = k => parseFloat(cs[k]) || 0, P = tk.querySelector('.tk-panel'), ps = getComputedStyle(P);
+    const w = box.clientWidth - px('paddingLeft') - px('paddingRight');
+    const h = (tk.classList.contains('land') ? box.clientHeight : (P.clientHeight - parseFloat(ps.paddingTop) - parseFloat(ps.paddingBottom)) * .46) - px('paddingTop') - px('paddingBottom');
+    const iw = Math.max(0, Math.min(w, h * ar)), ih = iw / ar;
+    im.style.width = (iw / u).toFixed(2) + 'cqmin'; im.style.height = (ih / u).toFixed(2) + 'cqmin';
+  }
   function stFitQ(tk) {
+    stFitImg(tk);
     const q = tk && tk.querySelector('.tk-qv'); if (!q) return;
     q.style.fontSize = ''; q.classList.add('one');
     const u = Math.min(tk.clientWidth, tk.clientHeight) / 100, need = q.scrollWidth, have = q.clientWidth;
@@ -5304,7 +5440,8 @@
         ${saySec}
         ${(kind === 'q' || kind === 'v') && isOwner() ? '<div class="rp-sec rp-rv" id="rprv"></div>' : ''}
         ${CHM ? '' : `<div class="rp-sec"><div class="rp-lbl">🖼 شكل البطاقة</div>
-          <div class="seg rp-or" role="group" aria-label="شكل البطاقة"><button type="button" data-or="0" class="${ST.land ? '' : 'on'}" aria-pressed="${!ST.land}">▯ بالطول</button><button type="button" data-or="1" class="${ST.land ? 'on' : ''}" aria-pressed="${ST.land}">▭ بالعرض</button></div></div>`}
+          <div class="seg rp-or" role="group" aria-label="شكل البطاقة"><button type="button" data-or="0" class="${ST.land ? '' : 'on'}" aria-pressed="${!ST.land}">▯ بالطول</button><button type="button" data-or="1" class="${ST.land ? 'on' : ''}" aria-pressed="${ST.land}">▭ بالعرض</button></div>
+          <div class="rp-hint rp-ortip" id="rortip"${ST.land ? '' : ' hidden'}>📱 تيك توك بالطول: المقطع اللي بالعرض يطلع شريط صغير في نص شاشة الجوال، والرسمة والسؤال يصغرون مرة. للتيك توك رجّعه «▯ بالطول» وصوّر شاشة التسجيل بالطول.</div></div>`}
         <div class="rp-sec rp-acts${NOANS ? ' one' : ''}">${NOANS ? '' : '<button class="btn" id="rrev">✅ كشف الإجابة</button>'}<button class="btn ghost" id="rhide" title="البطاقة بالنص والأدوات على اليمين واليسار">🎥 وضع التصوير</button></div>
         <div class="rp-sec rp-stt"><div class="rp-lbl">🎬 حالة السؤال</div>
           <div class="stst" id="rstt" role="group" aria-label="حالة السؤال">${ST_ST.map(([s, ic, t]) => `<button type="button" data-st="${s}" aria-pressed="false"><i aria-hidden="true">${ic}</i>${t}</button>`).join('')}</div>
@@ -5348,10 +5485,10 @@
       if (CHM) return;   // مقطع التحدي دايم بالطول (9:16)
       on = !!on; if (ST.land === on) return; ST.land = on; lsSet('qg_stland', on ? 1 : 0);
       const had = ST.pen.getStrokes().length; ST.pen.setKey(null, []);
-      tk.classList.toggle('land', on); stFitQ(tk);
+      tk.classList.toggle('land', on); stFitQ(tk); const ot = $('#rortip'); if (ot) ot.hidden = !on;   // 📱 v137: تنبيه تيك توك
       rec.querySelectorAll('[data-or]').forEach(b => { const v = b.dataset.or === '1' ? on : !on; b.classList.toggle('on', v); b.setAttribute('aria-pressed', v); });
       const l = $('#lland'); l.classList.toggle('on', on); l.setAttribute('aria-pressed', on);
-      cast(); toast((on ? 'البطاقة صارت بالعرض' : 'البطاقة رجعت بالطول') + (had ? ' · انمسحت كتابتك لأن أماكن الأسئلة تغيّرت' : ''));
+      cast(); toast((on ? 'البطاقة صارت بالعرض (للتيك توك خلّها بالطول)' : 'البطاقة رجعت بالطول') + (had ? ' · انمسحت كتابتك لأن أماكن الأسئلة تغيّرت' : ''));
     };
     // الضغط على الأدوات ما ياخذ التركيز من النص اللي ينكتب (عشان اللون والحجم يتغيّرون عليه)
     rec.querySelectorAll('[data-tool],[data-col],[data-w],#rundo,#rclr,#lundo,#lclr,#mtxt,#mundo,#mclr,[data-or],#lland').forEach(b => b.addEventListener('pointerdown', e => e.preventDefault()));
@@ -5650,8 +5787,24 @@
   // (الكمبيوتر: تحت التاريخ · الجوال: سطر كامل تحت الصف فيه التاريخ والزرين)
   const subOverBtns = x => subOver(x) ? `<span class="sdx"><button type="button" class="sxm" data-sxm="${esc(x.email)}" title="تمديد اشتراكه شهر من اليوم">＋ شهر</button><button type="button" class="sxe" data-sxe="${esc(x.email)}" title="تأكيد إنهاء اشتراكه">⛔ إنهاء</button></span>` : '';
   // «+ شهر» من موعد النهاية (أو من اليوم لو خلص)
+  // 🎁 v137 (المالك 26 نوفمبر 2026: «لما اعطي احد شهر مجاناً خل يجيه اشعار بالتطبيق والموقع انه جاه شهر مجاناً تمديد هدية»): يسأل أول —
+  //    «🎁 هدية مجانية» (معلّمة من البداية) = تنبيه على أجهزته اللي مفعّل فيها التنبيهات + نافذة «جاك شهر مجاناً» أول ما يفتح الموقع أو التطبيق (API cf-99)
   async function subAddMonth(x, name) {
-    try { const r = await admCall({ op: 'adm_sub_dates', email: x.email, add: 1 }); x.start = r.start; x.until = r.until; toast(`📅 ${name}: صار ينتهي ${admDay(r.until, 1)}`); return r; } catch (e) { toast('ما انحفظ: ' + e.message); return null; }
+    const gift = await new Promise(res => {
+      const md = document.createElement('div'); md.className = 'modal'; md.innerHTML = `<div class="m sdlg gmq" role="dialog" aria-modal="true" aria-labelledby="gmqh"><h3 id="gmqh">＋ شهر لـ${esc(name)}</h3>
+        <p class="mut gmq-t">ينضاف شهر على موعد نهاية اشتراكه، ولو خلص من اليوم.</p>
+        <label class="gmq-c"><input type="checkbox" id="gmq_g" checked><span><b>🎁 هدية مجانية</b><small>يوصله إشعار في الموقع والتطبيق إنه جاه شهر مجاناً تمديد هدية.</small></span></label>
+        <div class="acts"><button type="button" class="btn sm" id="gmq_ok">＋ أضف الشهر</button><button type="button" class="btn sm ghost" id="gmq_x">إلغاء</button></div></div>`;
+      document.body.appendChild(md); const done = v => { md.remove(); res(v); };
+      md.onclick = e => { if (e.target === md) done(null); }; md.querySelector('#gmq_x').onclick = () => done(null);
+      md.onkeydown = e => { if (e.key === 'Escape') done(null); };
+      md.querySelector('#gmq_ok').onclick = () => done(md.querySelector('#gmq_g').checked ? 1 : 0);
+      setTimeout(() => md.querySelector('#gmq_ok').focus(), 30);
+    });
+    if (gift == null) return null;
+    try { const r = await admCall({ op: 'adm_sub_dates', email: x.email, add: 1, gift }); x.start = r.start; x.until = r.until; const g = r.gift;
+      toast(`📅 ${name}: صار ينتهي ${admDay(r.until, 1)}` + (!gift ? '' : !g ? ' · ما انسجل إشعار الهدية' : g.sent ? ' · 🎁 وصله إشعار الهدية' : ' · 🎁 يشوف الهدية أول ما يفتح الموقع'));
+      return r; } catch (e) { toast('ما انحفظ: ' + e.message); return null; }
   }
   // تعديل البداية والنهاية (النهاية الافتراضية = نفس يوم البداية بعد شهر)
   function subDatesDlg(x, name) {
