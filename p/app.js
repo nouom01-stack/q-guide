@@ -27,7 +27,12 @@
   //    ما فيه أسعار ولا باقات ولا دفع (تاب / سلة) ولا تفعيل برقم الطلب ولا تذكير بالتجديد ولا ترقية ولا «ادعُ صديقك» ولا واتساب (بوت الدعم يرسل أسعار)،
   //    و«app» ينرسل مع كل طلب للخادم (المرشد ما يذكر أسعار، والتنبيهات تنكتب بدون تجديد). التطبيق يفتح على /p/?app=android (أو referrer android-app://)
   //    والوضع يبقى طول الجلسة في sessionStorage: كروم يشارك التخزين بين التطبيق والمتصفح، فلو انحفظ في localStorage انقفل الدفع في المتصفح بعد.
-  const APP = (() => { try { const q = new URLSearchParams(location.search).get('app'); if (q === 'android' || /^android-app:\/\//.test(document.referrer || '')) sessionStorage.setItem('qg_app', 'android'); return sessionStorage.getItem('qg_app') === 'android' ? 'android' : ''; } catch (e) { return ''; } })();
+  //    v141: أول ما ينفتح التطبيق على الجهاز نحفظ qg_app_dev، وبعدها أي فتح بملء الشاشة (display-mode standalone = التطبيق، مو تبويب كروم) = وضع التطبيق
+  //    حتى بدون ?app= (مثلاً ضغط تنبيه والتطبيق مقفل). تبويب كروم العادي ما يتأثر.
+  const APP = (() => { try { const q = new URLSearchParams(location.search).get('app');
+    if (q === 'android' || /^android-app:\/\//.test(document.referrer || '')) { sessionStorage.setItem('qg_app', 'android'); localStorage.setItem('qg_app_dev', 'android'); }
+    else if (!sessionStorage.getItem('qg_app') && localStorage.getItem('qg_app_dev') === 'android' && window.matchMedia && matchMedia('(display-mode: standalone)').matches) sessionStorage.setItem('qg_app', 'android');
+    return sessionStorage.getItem('qg_app') === 'android' ? 'android' : ''; } catch (e) { return ''; } })();
   if (APP) document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#fhsw'); if (!b) return; e.preventDefault(); QGDlg.confirm(_T('تطلع من هذا الحساب وتدخل بالإيميل اللي اشتركت فيه؟'), { ok: _T('خروج') }).then(ok => { if (ok) logout('', true); }); });
   if (APP) { document.documentElement.classList.add('qgapp'); try { const u = new URL(location.href); if (u.searchParams.has('app')) { u.searchParams.delete('app'); history.replaceState(null, '', u.pathname + u.search + u.hash); } } catch (e) {} }
   // 💳 الاشتراك والتجديد من الموقع بس (اشتراك يوتيوب توقف): الزائر يدفع وتنفتح له الدورة، والمشترك يجدّد ويتمدد اشتراكه شهر من موعد نهايته
