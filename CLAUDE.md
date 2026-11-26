@@ -224,6 +224,7 @@ Everything about the explanation scripts of the two training workbooks and the v
 
 ## 🎬 Studio scripts from the API + his script review (v133)
 - `stData()` merges `adm_xa {f: 'st-say'}` (any staff) into the cards' `say`: a written script changed after his notes shows without re-encrypting `studio.bin` (builder: the Q-Guide folder's `tiktok_scripts/library.json` → `explain/tools/publish_files.mjs` → the API's `xa/st-say.json`).
+- 🇬🇧 Since 26 Nov 2026 (owner: «في شروحات التيك خله يقول السؤال بالأنجليزي اول بالسكربت»; published through `explain/tools/publish.py`, build `2026-11-26 20:11:59`, no site change): line 0 of every quant script = the hook · the English question in spoken form (symbols and units as words) · «يعني:» · the Arabic, then the 3 s to think. The English comes from the private bank (`tiktok_scripts/en_say.py`, `quant/en.json`); `tiktok_scripts/tools/studio_check.py` 544 / 544 after the change.
 - Owner: the card's panel has «📝 مراجعة سكربت الشرح» (`#rprv`, `stRevPaint`: state, my reply, «✓ أعتمد السكربت», a note box + «✍️ أرسل الملاحظة»; key `st:<kind><n>` in `xa_rev`, `ST.rv` from `stRev()`); the list in the «✍️ شرح» template has the strip `.strv` with the filter `.rvchips` (`ST.rf`: الكل · ما راجعتها · ملاحظاتك · عدّلتها · معتمدة) and a mark on each tile (`.rvm`); in the «🎯 تحدي» template the strip says the scripts are reviewed in «✍️ شرح» with a button that switches (`#strvgo`). On a phone the panel is the bottom sheet (☰).
 
 ## 👑 Admin panel (Arabic, `i18n:off`) — shell `admTop(tab)`, pages in `ADM_PG` / `ADM_NAV`
