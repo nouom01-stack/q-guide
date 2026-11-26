@@ -2,13 +2,13 @@
 const V = 'qg-v9';
 const STATIC = /\/(p\/data|test\/data|p\/wb|assets)\/.+\.(bin|json|png|jpg|css|js)(\?.*)?$/;
 self.addEventListener('install', e => { self.skipWaiting(); });
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k !== 'qg-meta').map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k !== 'qg-meta' && k !== 'qg-wb').map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
   const req = e.request; if (req.method !== 'GET') return;
   const url = new URL(req.url); if (url.origin !== location.origin) return;
   if (STATIC.test(url.pathname + url.search) && !/manifest\.json|meta\.json|\/p\/data\/xa\.bin$/.test(url.pathname)) {   // فهرس الشروحات يتغيّر بنفس الاسم: دايم من الشبكة
     // محتوى ثابت (مشفّر ومُرقّم): من الكاش أولاً
-    e.respondWith(caches.open(V).then(async c => { const hit = await c.match(req); if (hit) return hit; const res = await fetch(req); if (res.ok) c.put(req, res.clone()); return res; }));
+    e.respondWith(caches.open(V).then(async c => { const hit = await c.match(req) || await caches.match(req, { cacheName: 'qg-wb' }); if (hit) return hit; const res = await fetch(req); if (res.ok) c.put(req, res.clone()); return res; }));
     return;
   }
   // الصفحات والسكربتات: الشبكة أولاً، وإذا انقطعت نرجع للكاش

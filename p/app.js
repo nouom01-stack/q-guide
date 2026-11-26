@@ -418,6 +418,7 @@
   function logout(msg, tellServer, good) {
     if (tellServer && auth && auth.session) { try { api({ op: 'logout', session: auth.session }); } catch (e) {} }
     lsDel(LS.auth); auth = null; cryptoKey = null; cryptoKey2 = null; P = null; document.onkeydown = null; progReset(); homePulled = false;
+    try { if (window.caches) caches.delete('qg-wb'); } catch (e) {}   // 📥 v138: المذكرات المحفوظة في الجهاز لحسابه بس
     try { window.google && google.accounts.id.disableAutoSelect(); } catch (e) {}
     if (msg) { location.hash = ''; renderLogin(msg, good); } else route();
   }
@@ -1384,32 +1385,117 @@
     const found = !!WB_T[kind], VA = kind === 'va', dirK = VA && solved ? 'vas' : kind;   // 🌐 va = المترجمة: المحلولة منها مذكرة كاملة لحالها (vas، صفحاتها غير)
     const title = found ? WB_T[kind][0] : EN ? (kind === 'q' ? 'Quant workbook' : VA ? 'Verbal workbook (with Arabic)' : 'Verbal workbook') + (solved ? ' (solved)' : '') : (kind === 'q' ? 'مذكرة الكمي' : VA ? 'مذكرة اللفظي المترجمة' : 'مذكرة اللفظي') + (solved ? ' المحلولة' : '');   // i18n:skip
     document.title = title + ' | Q-Guide';
-    let meta; try { meta = await (await fetch('/p/wb/' + dirK + '/meta.json?v=' + WB_V)).json(); } catch (e) { toast(_T('تعذّر تحميل المذكرة')); location.hash = ''; return; }
+    let meta; const mu = '/p/wb/' + dirK + '/meta.json?v=' + WB_V;
+    try { meta = await (await fetch(mu)).json(); } catch (e) { try { const c = window.caches && await caches.match(mu); meta = c ? await c.json() : null; } catch (x) { meta = null; } }   // 📥 v138: بدون نت = النسخة المحفوظة
+    if (!meta) { toast(_T('تعذّر تحميل المذكرة: تأكد من النت')); location.hash = ''; return; }
     if (meta.key === 2 && !auth.wbk) { try { const r = await api({ op: 'me', session: auth.session }); if (r && r.wbk) { auth.wbk = r.wbk; lsSet(LS.auth, auth); } } catch (e) {} }   // 🔑 مفتاح المذكرات الجديدة (يجي مع الجلسة)
     const lastKey = 'qg_wbpage_' + dirK; let page = Math.min(meta.pages, Math.max(1, startPage || lsGet(lastKey, 1)));
     WB = { kind: dirK, meta, page, cache: {}, pen: null, solved: !!solved && !VA, sp: new Set(meta.sp || []) };
     app.innerHTML = topbar(_T`<span class="ttl wbttl">${found ? WB_T[kind][1] + ' ' : ''}${title}</span>${found ? '' : _T`<a class="chip wbsw${solved ? ' on' : ''}" href="#wb-${kind}${solved ? '' : 's'}" title="${solved ? _T('ارجع للمذكرة بدون حل') : _T('النسخة المحلولة: نفس الصفحات وجنب كل سؤال إجابته')}" aria-label="${solved ? _T('المذكرة بدون حل') : _T('النسخة المحلولة')}">${solved ? '📘' : '📗'}<span class="tx"> ${solved ? _T('بدون حل') : _T('المحلولة')}</span></a>`}<span class="sp"></span>
       <button class="ib" id="pgprev" title="الصفحة السابقة">‹</button><span class="chip cnt" dir="ltr"><input id="pgin" type="number" min="1" max="${meta.pages}" value="${page}" style="width:54px;border:0;background:transparent;color:#fff;font-weight:700;text-align:center;font-size:15px"> / ${meta.pages}</span><button class="ib" id="pgnext" title="الصفحة التالية">›</button>`,
       _T`<a class="ib" href="#" title="الرئيسية">→</a>`) +
-      _T`<main class="wbmain">${solved ? _T('<div class="wbwarn" role="note">⚠️ نسخة محلولة للمساعدة: لا تعتمد عليها 100%، ممكن يكون فيها أخطاء. إذا شكّيت في إجابة راجع شرح المقطع.</div>') : ''}<div class="wbwrap" id="wbwrap"><div class="wbpage" id="wbpage"><div class="center" style="padding:60px 0"><div class="spin" style="margin:0 auto"></div></div></div></div>
-      <div class="wbnav"><button class="btn ghost sm" id="pgprev2">‹ السابقة</button><span class="mut" id="pglabel"></span><button class="btn ghost sm" id="pgnext2">التالية ›</button></div></main>
+      _T`<main class="wbmain">${solved ? _T('<div class="wbwarn" role="note">⚠️ نسخة محلولة للمساعدة: لا تعتمد عليها 100%، ممكن يكون فيها أخطاء. إذا شكّيت في إجابة راجع شرح المقطع.</div>') : ''}<div class="wbview" id="wbview"><div class="wbwrap" id="wbwrap"><div class="wbpage" id="wbpage"><div class="center" style="padding:60px 0"><div class="spin" style="margin:0 auto"></div></div></div></div></div>
+      <div class="wbnav"><button class="btn ghost sm" id="pgprev2">‹ السابقة</button><span class="mut" id="pglabel"></span><button class="btn ghost sm" id="pgnext2">التالية ›</button></div><div class="wboff" id="wboff" hidden></div></main>
+      <div class="wbz" id="wbz" role="group" aria-label="${_T('تكبير الصفحة')}"><button type="button" id="wbzo" title="${_T('تصغير')}" aria-label="${_T('تصغير')}">−</button><button type="button" id="wbzv" title="${_T('ملء العرض')}">100%</button><button type="button" id="wbzi" title="${_T('تكبير')}" aria-label="${_T('تكبير')}">＋</button></div>
       <button class="qgpen-fab" id="penfab" title="القلم">✎</button>`;
     bindCtl();
     const go = n => { n = Math.min(meta.pages, Math.max(1, n)); if (!WB) return; WB.page = n; lsSet(lastKey, n); $('#pgin').value = n; showPage(n); };
     $('#pgprev').onclick = $('#pgprev2').onclick = () => go(WB.page - 1);
     $('#pgnext').onclick = $('#pgnext2').onclick = () => go(WB.page + 1);
     $('#pgin').onchange = () => go(+$('#pgin').value);
-    document.onkeydown = e => { if (!WB || e.target.tagName === 'INPUT') return; if (e.key === 'ArrowLeft') go(WB.page + 1); else if (e.key === 'ArrowRight') go(WB.page - 1); };
+    document.onkeydown = e => { if (!WB || e.target.tagName === 'INPUT' || e.ctrlKey || e.metaKey) return; const k = e.key || '';
+      if (k === 'ArrowLeft') go(WB.page + 1); else if (k === 'ArrowRight') go(WB.page - 1);
+      else if (k === '+' || k === '=') wbZoom((WB.z || 1) * 1.25); else if (k === '-' || k === '_') wbZoom((WB.z || 1) / 1.25); else if (k === '0') wbZoom(1); };   // 🔍 v138
     $('#penfab').onclick = () => { const on = WB.pen.toggle(); $('#penfab').classList.toggle('on', on); $('#penfab').textContent = on ? '✕' : '✎'; };
     WB.pen = QGPen.attach($('#wbwrap'), { storageKey: null, onToggle: on => { $('#penfab').classList.toggle('on', on); $('#penfab').textContent = on ? '✕' : '✎'; } });
+    WB.go = d => go(WB.page + d); wbZoomInit(); wbOffPaint();   // 🔍📥 v138
     showPage(page);
+  }
+  // ---------- 🔍📥 v138 المذكرات على الجوال (المالك 26 نوفمبر 2026: «لما افتح الموقع بالجوال يطلع صغير ولا اقدر ازوم … وعشان برضو اقدر أفتح
+  //    الملف وأراجع منه حتى بدون نت خل فيه ميزة كويسة الطلاب مايسربون ويقدرون يستعملون الملف») ----------
+  // 🔍 التكبير: ＋ / − / النسبة (= ملء العرض) تحت الصفحة، قرصة بإصبعين، ضغطتين = تكبير مكان الضغط أو رجوع لملء العرض، + و − و 0 بالكيبورد.
+  //    الصفحة تكبر داخل إطارها (#wbview يتحرك يمين ويسار، والصفحة تنزل وتطلع عادي)، وكتابة القلم مربوطة بالصفحة فتكبر معها (نقاطها نسبية).
+  //    وهي بحجمها: السحب يمين أو يسار = الصفحة اللي بعدها أو قبلها (نفس اتجاه أسهم الكيبورد).
+  // 📥 بدون نت: «احفظها في جهازك» = كل صفحات المذكرة بنفس ملفاتها المشفّرة في ذاكرة الموقع (cache qg-wb؛ pageBitmap يقرأ منها أول، وsw.js ما يمسحها)،
+  //    فتنفتح بدون نت داخل الموقع أو التطبيق. ما تنقرأ إلا بمفتاح حسابه (في جلسته)، وتنحذف لما يطلع من حسابه — ما فيه ملف ينرسل لأحد.
+  const WBC = 'qg-wb';
+  const wbZMax = () => { const vw = $('#wbview'); return Math.max(1.5, Math.min(3.5, 2600 / ((vw && vw.clientWidth) || 400))); };   // لوحة القلم تكبر مع الصفحة: حد معقول للذاكرة
+  function wbZoom(z, cx, cy) {   // cx / cy = نقطة على الشاشة تبقى مكانها (افتراضياً نص الإطار الظاهر)
+    const vw = $('#wbview'), wr = $('#wbwrap'); if (!vw || !wr || !WB) return;
+    z = Math.max(1, Math.min(wbZMax(), Math.round(z * 100) / 100)); const z0 = WB.z || 1;
+    if (Math.abs(z - z0) < .005) { const v = $('#wbzv'); if (v) v.textContent = Math.round(z * 100) + '%'; return; }
+    const r = vw.getBoundingClientRect(); if (cx == null) { cx = r.left + r.width / 2; cy = Math.max(r.top, 0) + (Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)) / 2; }
+    const ox = vw.scrollLeft + (cx - r.left), oy = cy - r.top;   // مكان النقطة على الصفحة قبل التكبير
+    WB.z = z; wr.style.width = (z * 100) + '%'; vw.classList.toggle('zoomed', z > 1.01);
+    vw.scrollLeft = ox * z / z0 - (cx - r.left);
+    const r2 = vw.getBoundingClientRect(); window.scrollBy(0, (r2.top + oy * z / z0) - cy);
+    const v = $('#wbzv'); if (v) v.textContent = Math.round(z * 100) + '%'; $('#wbzo').disabled = z <= 1.001; $('#wbzi').disabled = z >= wbZMax() - .001;
+    lsSet('qg_wbz', z); clearTimeout(WB.zt); WB.zt = setTimeout(() => { if (WB && WB.pen) WB.pen.resize(); }, 140);
+  }
+  function wbZoomInit() {
+    const vw = $('#wbview'); if (!vw) return; WB.z = 1;
+    $('#wbzi').onclick = () => wbZoom((WB.z || 1) * 1.35); $('#wbzo').onclick = () => wbZoom((WB.z || 1) / 1.35); $('#wbzv').onclick = () => wbZoom(1);
+    $('#wbzo').disabled = true; const z0 = +lsGet('qg_wbz', 1) || 1; if (z0 > 1.01) setTimeout(() => wbZoom(z0), 60);
+    let pin = null, sw = null, tap = 0; const penOn = () => !!(WB && WB.pen && WB.pen.isOn());
+    vw.addEventListener('touchstart', e => {
+      if (penOn()) { pin = sw = null; return; }
+      if (e.touches.length === 2) { const [a, b] = e.touches; pin = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1, z: WB.z || 1 }; sw = null; e.preventDefault(); }
+      else if (e.touches.length === 1) { const t = e.touches[0]; sw = { x: t.clientX, y: t.clientY, t: Date.now() }; }
+    }, { passive: false });
+    vw.addEventListener('touchmove', e => { if (!pin || e.touches.length !== 2) return; const [a, b] = e.touches;
+      wbZoom(pin.z * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pin.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); e.preventDefault(); }, { passive: false });
+    vw.addEventListener('touchend', e => {
+      if (pin) { if (e.touches.length < 2) pin = null; sw = null; return; }
+      if (!sw || penOn() || e.changedTouches.length !== 1) { sw = null; return; }
+      const t = e.changedTouches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y, dt = Date.now() - sw.t; sw = null;
+      if (Math.abs(dx) < 12 && Math.abs(dy) < 12 && dt < 280) {   // ضغطة: الثانية خلال 300 ms = تكبير مكانها أو رجوع لملء العرض
+        const now = Date.now(); if (now - tap < 300) { tap = 0; e.preventDefault(); wbZoom((WB.z || 1) > 1.05 ? 1 : 2.2, t.clientX, t.clientY); } else tap = now; return; }
+      if ((WB.z || 1) <= 1.01 && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.8 && dt < 700) WB.go(dx < 0 ? 1 : -1);   // سحب = الصفحة اللي بعدها / قبلها
+    });
+  }
+  // 📥 بدون نت — رابط كل صفحة نفس اللي يطلبه pageBitmap بالضبط
+  const wbUrl = (dir, n, ver) => `/p/wb/${dir}/${String(n).padStart(3, '0')}.bin${ver ? '?v=' + ver : ''}`;
+  const wbUrls = () => { const { kind, meta } = WB, L = []; for (let n = 1; n <= meta.pages; n++) L.push(WB.solved && WB.sp.has(n) ? wbUrl(kind + 's', n, meta.sv || 1) : wbUrl(kind, n, meta.v || 0)); return L; };
+  async function wbOffCount(L) { try { const c = await caches.open(WBC); const have = new Set((await c.keys()).map(r => { const u = new URL(r.url); return u.pathname + u.search; })); return L.filter(u => have.has(u)).length; } catch (e) { return 0; } }
+  async function wbOffPaint() {
+    const el = $('#wboff'); if (!el || !WB || !window.caches) return; const L = wbUrls(), n = await wbOffCount(L), all = L.length; if (!WB || !el.isConnected) return;
+    el.hidden = false;
+    if (WB.saving) { el.innerHTML = _T`<div class="wbo-t"><b>⏳ نحفظ المذكرة في جهازك…</b><small>${WB.saving.d} من ${all} صفحة</small></div><i class="wbo-p"><span style="width:${Math.round(WB.saving.d * 100 / all)}%"></span></i><button type="button" class="btn ghost sm" id="wbostop">إيقاف</button>`;
+      $('#wbostop').onclick = () => { if (WB && WB.saving) WB.saving.stop = 1; }; return; }
+    if (n >= all) { el.innerHTML = _T`<div class="wbo-t"><b>✓ المذكرة محفوظة في جهازك</b><small>تنفتح بدون نت هنا في الموقع أو التطبيق، وبحسابك بس.</small></div><button type="button" class="btn ghost sm" id="wbodel">🗑 احذفها من الجهاز</button>`;
+      $('#wbodel').onclick = wbOffDel; return; }
+    el.innerHTML = _T`<div class="wbo-t"><b>📥 راجع منها بدون نت</b><small>${n ? _T`محفوظ منها ${n} من ${all} صفحة. كمّل الحفظ وتنفتح كلها بدون نت.` : _T`احفظ صفحاتها الـ${all} في جهازك، وتنفتح بعدها بدون نت هنا في الموقع أو التطبيق. تبقى مشفّرة وما تنفتح إلا بحسابك.`}</small></div><button type="button" class="btn gold sm" id="wbosave">${n ? _T('كمّل الحفظ') : _T('📥 احفظها في جهازك')}</button>`;
+    $('#wbosave').onclick = wbOffSave;
+  }
+  async function wbOffSave() {
+    if (!WB || WB.saving || !window.caches) return; const me = WB, L = wbUrls(); me.saving = { d: 0, stop: 0 }; wbOffPaint();
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}   // نطلب من المتصفح ما يمسحها لحاله
+    let fail = 0;
+    try {
+      const c = await caches.open(WBC), have = new Set((await c.keys()).map(r => { const u = new URL(r.url); return u.pathname + u.search; }));
+      const mu = '/p/wb/' + me.kind + '/meta.json?v=' + WB_V; try { const r = await fetch(mu, { cache: 'no-store' }); if (r.ok) await c.put(mu, r); } catch (e) {}
+      let i = 0; const next = async () => { while (i < L.length && !me.saving.stop) { const u = L[i++];
+        if (!have.has(u)) { try { const r = await fetch(u, { cache: 'no-store' }); if (r.ok) await c.put(u, r); else fail++; } catch (e) { fail++; } }
+        me.saving.d++; if (me.saving.d % 6 === 0 || me.saving.d === L.length) wbOffPaint(); } };
+      await Promise.all([next(), next(), next(), next()]);
+    } catch (e) { fail++; }
+    const stop = me.saving.stop; me.saving = null; if (WB !== me) return; wbOffPaint();
+    toast(stop ? _T('وقّفنا الحفظ. تقدر تكمّله بعدين.') : fail ? _T('ما انحفظت كل الصفحات: تأكد من النت وكمّل الحفظ.') : _T('✓ انحفظت المذكرة في جهازك: تنفتح بدون نت'));
+  }
+  async function wbOffDel() {
+    if (!WB || !window.caches) return; const L = new Set(wbUrls());
+    try { const c = await caches.open(WBC); for (const r of await c.keys()) { const u = new URL(r.url); if (L.has(u.pathname + u.search) || u.pathname === '/p/wb/' + WB.kind + '/meta.json') await c.delete(r); } } catch (e) {}
+    toast(_T('انحذفت المذكرة من جهازك')); wbOffPaint();
   }
   async function pageBitmap(kind, n) {
     const dir = WB.solved && WB.sp.has(n) ? kind + 's' : kind, key = dir + n; if (WB.cache[key]) return WB.cache[key];
     const ver = dir !== kind ? WB.meta.sv || 1 : WB.meta.v || 0;   // v = نسخة المذكرة (لما تنبدّل صفحاتها، ما نقرأ القديمة من كاش المتصفح)
-    const r = await fetch(`/p/wb/${dir}/${String(n).padStart(3, '0')}.bin${ver ? '?v=' + ver : ''}`, { cache: 'force-cache' }); if (!r.ok) throw new Error('page ' + r.status);
+    const u = wbUrl(dir, n, ver); let r = null;
+    try { if (window.caches) r = await caches.match(u); } catch (e) {}   // 📥 v138: محفوظة في جهازه؟ (تنفتح بدون نت)
+    if (!r) { try { r = await fetch(u, { cache: 'force-cache' }); } catch (e) { throw new Error('page net'); } }   // 🐞 v138: النت انقطع غير المفتاح الغلط (قبل كان يطلّعه من حسابه)
+    if (!r.ok) throw new Error('page ' + r.status);
     const buf = new Uint8Array(await r.arrayBuffer()); const k = WB.meta.key === 2 ? await getKey2() : await getKey();
-    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, k, buf.slice(12));
+    let plain; try { plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, k, buf.slice(12)); } catch (e) { throw new Error('bad key'); }
     const bmp = await createImageBitmap(new Blob([plain], { type: 'image/jpeg' }));
     const keys = Object.keys(WB.cache); if (keys.length > 12) delete WB.cache[keys[0]];
     WB.cache[key] = bmp; return bmp;
@@ -1425,7 +1511,9 @@
       WB.pen.setKey('qg_wb_' + kind + (WB.meta.v ? 'v' + WB.meta.v : '') + '_' + n); WB.pen.resize();   // نسخة جديدة من المذكرة = صفحات جديدة، فكتابة القلم القديمة ما تنحط عليها
       window.scrollTo({ top: 0 });
       pageBitmap(kind, Math.min(meta.pages, n + 1)).catch(() => {});
-    } catch (e) { if (String(e.message).indexOf('page') < 0) logout(); el.innerHTML = _T('<div class="center">تعذّر تحميل الصفحة</div>'); }
+    } catch (e) { const m = String((e && e.message) || ''); if (m === 'bad key' && navigator.onLine !== false) return logout();   // المفتاح فعلاً غلط (تغيّر): يدخل من جديد
+      el.innerHTML = m === 'page net' ? _T('<div class="center wbnet">تعذّر تحميل الصفحة: تأكد من النت.<br><small>إذا حفظت المذكرة في جهازك تنفتح بدون نت.</small><br><button type="button" class="btn sm" id="wbretry">↻ جرّب مرة ثانية</button></div>') : _T('<div class="center">تعذّر تحميل الصفحة</div>');
+      const b = $('#wbretry'); if (b) b.onclick = () => showPage(n); }
   }
 
   // ---------- 🎬 مشغّل المقاطع داخل الموقع (المجاني والتحويل) ----------
