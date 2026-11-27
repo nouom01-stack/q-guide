@@ -1,0 +1,3 @@
+[{"relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {"namespace": "android_app", "package_name": "online.qguide.app",
+             "sha256_cert_fingerprints": ["AC:F6:BC:DA:70:74:5E:CB:87:71:BE:1B:3E:95:18:BB:D5:94:B6:88:DC:88:46:79:67:89:6F:9C:63:E1:AD:79"]}}]
