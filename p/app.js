@@ -207,8 +207,8 @@
   // 🔑 v116: المذكرات الجديدة (مذكرة اللفظي المترجمة) مشفّرة بمفتاح ثاني يجي مع جلسة المشترك (auth.wbk من login / me)
   let cryptoKey2 = null;
   async function getKey2() { if (cryptoKey2) return cryptoKey2; cryptoKey2 = await crypto.subtle.importKey('raw', hex2buf(auth.wbk || ''), 'AES-GCM', false, ['decrypt']); return cryptoKey2; }
-  const DATA_V = 3;   // ⬆️ ارفعه كل ما تغيّرت ملفات الأسئلة (حتى ما يبقى الطالب على نسخة قديمة من الكاش)
-  const SET_V = { studio: 8 };   // ملف واحد تغيّر لحاله (استوديو تيك توك: السكربتات المكتوبة) → نرفع رقمه هو بس
+  const DATA_V = 4;   // ⬆️ ارفعه كل ما تغيّرت ملفات الأسئلة (حتى ما يبقى الطالب على نسخة قديمة من الكاش)
+  const SET_V = { studio: 9 };   // ملف واحد تغيّر لحاله (استوديو تيك توك: السكربتات المكتوبة) → نرفع رقمه هو بس
   async function loadSet(id) {
     if (cache[id]) return cache[id];
     if (isFree() && FREE_SETS.indexOf(id) < 0) throw new Error('locked');   // 🔒 للمشتركين
@@ -1427,7 +1427,7 @@
   // solved = 📗 النسخة المحلولة: نفس الصفحات وجنب كل سؤال إجابته (meta.sp = الصفحات اللي فيها أسئلة، والباقي نفس الأصلية)
   // 🧱 مذكرات التأسيس: نفس العارض (القلم، بدون تحميل) لكل المشتركين — tq = قواعد الكمي · tv = قواعد اللفظي (صفحة كل درس من دروس عبدالله الشمراني: TV_PAGE)
   const WB_T = { tq: [_T('تأسيس الكمي'), '📐'], tv: [_T('تأسيس اللفظي'), '📖'] }, TV_PAGE = { 1: 2, 2: 3, 3: 3, 4: 4 };
-  const WB_V = 4;   // ⬆️ ارفعه لو تغيّرت meta.json لأي مذكرة (4 = قواعد الكمي v2: 271 صفحة، فيها الوحدة 0 «مهارات قبل التأسيس»)
+  const WB_V = 5;   // ⬆️ ارفعه لو تغيّرت meta.json لأي مذكرة (4 = قواعد الكمي v2: 271 صفحة، فيها الوحدة 0 «مهارات قبل التأسيس»)
   async function renderWorkbook(kind, solved, startPage) {
     const found = !!WB_T[kind], VA = kind === 'va', dirK = VA && solved ? 'vas' : kind;   // 🌐 va = المترجمة: المحلولة منها مذكرة كاملة لحالها (vas، صفحاتها غير)
     const title = found ? WB_T[kind][0] : EN ? (kind === 'q' ? 'Quant workbook' : VA ? 'Verbal workbook (with Arabic)' : 'Verbal workbook') + (solved ? ' (solved)' : '') : (kind === 'q' ? 'مذكرة الكمي' : VA ? 'مذكرة اللفظي المترجمة' : 'مذكرة اللفظي') + (solved ? ' المحلولة' : '');   // i18n:skip
@@ -3855,7 +3855,7 @@
     out.sort((a, b) => b.s - a.s || ix.K[a.i].len - ix.K[b.i].len);
     return out.slice(0, k || 30);
   }
-  const FIND_V = 1, FD_HI = 1.12, FD_MID = 0.85, FDP_HI = 1.0, FDP_MID = 0.75, WA_NUM = '966508003683';   // FDP: حدود بحث الزوار (معايرة على نفس الأسئلة)
+  const FIND_V = 2, FD_HI = 1.12, FD_MID = 0.85, FDP_HI = 1.0, FDP_MID = 0.75, WA_NUM = '966508003683';   // FDP: حدود بحث الزوار (معايرة على نفس الأسئلة)
   let FD = null, fdOcr = null;
   async function fdLoad() {
     if (FD) return FD;
