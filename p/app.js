@@ -4865,9 +4865,25 @@
   const ST_WA = '050 800 3683';   // رقم الاشتراك بالواتساب (طلب المالك، 15 نوفمبر 2026)
   const ST_PH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const ST_SITE = 'Q-Guide<i>.online</i>';
+  // ➗ v142 (المالك 27 نوفمبر 2026: «كمل على الاستوديو» — مثل العرضين): نصوص البطاقة الكمية تكتب الكسر فوق بعض بنفس رسم الموقع (mx / arFx) —
+  //    خيارات (3/7 ، y²/5 ، 2/9 πr²) · ترجمة السؤال · جمل الربط، و«a ÷ b» فيها كسر بعد (البسط الحد اللي قبلها أو حاصل ضرب، والمقام الحد اللي بعدها؛
+  //    «السعر ÷ العدد» كسر بكلمتين) · تبقى «÷» في القسمة بباقي («17 ÷ 3 = 5 والباقي 2»: الكسر 17/3 مو 5) · نص البنك نفسه ما يتغيّر
+  const ST_TM = '(?:\\([^()]*\\)|(?:[0-9A-Za-zπ√²³°%]|[.,](?=\\d))+)', ST_DV = new RegExp(`(${ST_TM}(?:\\s*×\\s*${ST_TM})*)\\s*÷\\s*(${ST_TM})`, 'g');
+  const stDiv = s => String(s == null ? '' : s).replace(ST_DV, (m, a, b, at, all) => {
+    const post = all.slice(at + m.length), q = /^\s*=\s*(\d+)(?![\d.,])/.exec(post), A = +a.replace(/,/g, ''), B = +b.replace(/,/g, '');
+    if (/÷\s*$/.test(all.slice(0, at)) || /^\s*÷/.test(post)) return m;                                                                        // سلسلة
+    if ((q && Number.isInteger(A) && Number.isInteger(B) && A > 0 && B > 0 && A % B && Math.floor(A / B) === +q[1]) || /^\s*(?:=\s*\d+\s*)?(?:و?الباقي|remainder)/.test(post)) return m;   // بباقي
+    const br = x => /[\s×+−-]/.test(x.trim()) && !/^\(.*\)$/.test(x.trim()) ? '(' + x.trim() + ')' : x.trim(); return br(a) + '/' + br(b); });
+  const ST_FR = /\/|[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]/;
+  function stFx(s) {   // جملة بطاقة: عربي فيه رياضيات (arFx) أو رياضيات/إنجليزي (mx) — والقسمة كسر
+    const W = [], t = stDiv(s).replace(/([؀-ۿ]{2,})\s*÷\s*([؀-ۿ]{2,})/g, (m, a, b) => String.fromCharCode(0xE000 + W.push([a, b]) - 1));
+    const h = /[؀-ۿ]/.test(t) ? arFx(t) : mx(t);
+    return W.length ? h.replace(/[-]/g, c => { const p = W[c.charCodeAt(0) - 0xE000]; return p ? frac(esc(p[0]), esc(p[1])) : c; }) : h;
+  }
+  const stOpt = o => ST_FR.test(o) ? mx(o) : '';   // خيار كمي فيه كسر → مرسوم (وإلا '' = مثل قبل)
   function stCard(kind, it, n, land) {
     const itAr = it.ar || {};
-    const opts = it.opts.map((o, i) => `<div class="tk-o" data-i="${i}"><span class="tk-l">${STL[i]}</span><span class="tk-t">${stTr(o, (itAr.o || [])[i])}</span></div>`).join('');
+    const opts = it.opts.map((o, i) => `<div class="tk-o" data-i="${i}"><span class="tk-l">${STL[i]}</span><span class="tk-t">${(kind !== 'v' && stOpt(o)) || stTr(o, (itAr.o || [])[i])}</span></div>`).join('');
     const q = kind === 'v' ? `<div class="tk-kind">Analogy · التناظر اللفظي</div><div class="tk-qv">${stTr(it.q, itAr.q)}</div>` : `<div class="tk-kind">Quant · القسم الكمي</div><div class="tk-qi"><img src="${it.img}" alt=""${it.w > 0 && it.h > 0 ? ` data-ar="${(it.w / it.h).toFixed(4)}"` : ''}></div>`;
     return { hasTw: /class="tw"/.test(q + opts), html: `<div class="tk${land ? ' land' : ''}${kind === 'v' ? '' : ' q'}" id="tk">
         <div class="tk-top"><span class="tk-brand"><img src="/assets/logo.png" alt=""><b>${ST_SITE}</b></span></div>
@@ -4906,7 +4922,7 @@
   function stFontReady() {
     stFont(); const l = document.getElementById('stfont');
     stFontP = stFontP || new Promise(res => {
-      const go = () => (document.fonts && document.fonts.load ? document.fonts.load('800 40px "Baloo Bhaijaan 2"', 'AZ') : Promise.resolve()).then(res, res);
+      const go = () => (document.fonts && document.fonts.load ? document.fonts.load('800 40px "Baloo Bhaijaan 2"', 'AZ 09 أب') : Promise.resolve()).then(res, res);
       if (l.sheet) go(); else { l.addEventListener('load', go, { once: true }); l.addEventListener('error', () => res(), { once: true }); }
     });
     return Promise.race([stFontP, new Promise(r => setTimeout(r, 2500))]);
@@ -4952,7 +4968,7 @@
   // 🎙️ «الشرح التلقائي» — نفس «عرض شرح قواعد الكمي»: سكربت تقرأه سطر سطر، الكلمة اللي تقولها الحين تنوّر، والقلم يكتب ويرسم على البطاقة بنفس توقيت كلامك.
   // مسافة / Enter / PageDown = السطر الجاي · Backspace / PageUp = اللي قبله · A تلقائي · + − السرعة · S الشريط · W القلم التلقائي · V شاشة التسجيل (البطاقة لحالها في نافذة ثانية)
   // السكربت: it.say (سكربت مكتوب للسؤال، يجي مع ملف الأسئلة المشفّر) وإلا يتولّد من الترجمة والشرح (QGHand.gen) · المحرّك في /p/sthand.js (يتحمّل وقت الحاجة بس)
-  const STH_V = 4;
+  const STH_V = 5;   // ➗ v142: الكسر في صفوف «الحل»
   let stHandP = null;
   const stHandLoad = () => stHandP || (stHandP = new Promise((res, rej) => {
     if (window.QGHand) return res(window.QGHand);
@@ -5214,10 +5230,9 @@
     return L.sort((a, b) => rk(a) - rk(b) || a.n - b.n);
   }
   const stOrder = (kind, data) => stList(kind, data, true);
-  // wrapMath يرمّز النص قبل ما يدوّر الرياضيات فيكسر < و> («x < 0» تطلع «&lt;») — هنا نبدّلهم مؤقتاً بـ ≤ ≥ (ما تجي بنصوص البطاقات) ونرجّعهم بعد اللف
-  const chMath = raw => { const s = String(raw || ''); return /[≤≥]/.test(s) ? wrapMath(s) : wrapMath(s.replace(/</g, '≤').replace(/>/g, '≥')).replace(/≤/g, '&lt;').replace(/≥/g, '&gt;'); };
+  // (chMath = wrapMath لنصوص البطاقة انشال في v142: الترجمة وجمل الربط ترسم الكسر فوق بعض بـ stFx — arFx / mx)
   const CH_CMP = /^(A is greater|B is greater|Equal|Not enough information)$/i;   // خيارات «قارن» الأربعة
-  const chWd = (en, ar) => `<span class="ch-w"><b>${esc(en)}</b>${ar ? `<small>${esc(ar)}</small>` : ''}</span>`;   // الكلمة ومعناها تحتها بالضبط
+  const chWd = (en, ar, h) => `<span class="ch-w"><b>${h || esc(en)}</b>${ar ? `<small>${esc(ar)}</small>` : ''}</span>`;   // الكلمة ومعناها تحتها بالضبط · h = الخيار مرسوم (كسر)
   const chPair = (en, m) => { const a = String(en).split(':').map(s => s.trim()); return a.length === 2 ? chWd(a[0], (m || [])[0]) + '<span class="ch-c">:</span>' + chWd(a[1], (m || [])[1]) : chWd(en, ''); };
   // بطاقة سؤال (data-q = ترتيبه في التجميعة · data-ans = جوابه) + جملة الربط حقته تحت
   function chQCard(kind, it, q, label) {
@@ -5229,12 +5244,12 @@
     }
     // الخيارات: عمودين لما تكون قصيرة، أو خيارات «قارن» الأربعة، أو خيارات سؤال فيه رسمة (3 كلمات بالأكثر: تنزل لسطرين داخل خانتها) — عشان الرسمة تاخذ المكان
     const om = c.om || [], wr = it.opts.every(x => CH_CMP.test(x.trim())) || (!!c.f && it.opts.every(x => x.length <= 24 && x.trim().split(/\s+/).length <= 3)), g2 = wr || it.opts.every(x => x.length <= 12);
-    return `<div class="ch-card${on}" data-q="${q}" data-ans="${it.ans}"${c.f ? ' data-fig="1"' : ''}><div class="ch-kind">${label}</div><div class="ch-img"><img src="${it.img}" alt="" style="--iw:${it.w || 600};aspect-ratio:${it.w || 600}/${it.h || 400}"></div>${c.a ? `<div class="ch-ar">${chMath(c.a)}</div>` : ''}
-      <div class="ch-opts${g2 ? ' g2' : ''}${wr ? ' wr' : ''}">${it.opts.map((op, i) => `<div class="tk-o ch-o" data-i="${i}"><span class="ch-l">${STL[i]}</span><span class="ch-p">${chWd(op, om[i])}</span></div>`).join('')}</div></div>`;
+    return `<div class="ch-card${on}" data-q="${q}" data-ans="${it.ans}"${c.f ? ' data-fig="1"' : ''}><div class="ch-kind">${label}</div><div class="ch-img"><img src="${it.img}" alt="" style="--iw:${it.w || 600};aspect-ratio:${it.w || 600}/${it.h || 400}"></div>${c.a ? `<div class="ch-ar">${stFx(c.a)}</div>` : ''}
+      <div class="ch-opts${g2 ? ' g2' : ''}${wr ? ' wr' : ''}">${it.opts.map((op, i) => `<div class="tk-o ch-o" data-i="${i}"><span class="ch-l">${STL[i]}</span><span class="ch-p">${chWd(op, om[i], stOpt(op))}</span></div>`).join('')}</div></div>`;
   }
   function chLinkHtml(kind, it, q) {   // ما له شرح في الموقع → بدون جملة (.none): يطلع الجواب بالأخضر بس
     const c = it.ch || {}, ARx = /[؀-ۿ]/;
-    const inner = kind === 'v' ? (c.k ? `<span>${esc(c.k)}</span>` : '') : (c.k || []).map(l => ARx.test(l) ? `<span>${chMath(l)}</span>` : `<span dir="ltr">${esc(l)}</span>`).join('');
+    const inner = kind === 'v' ? (c.k ? `<span>${esc(c.k)}</span>` : '') : (c.k || []).map(l => ARx.test(l) ? `<span>${stFx(l)}</span>` : `<span dir="ltr">${stFx(l)}</span>`).join('');   // ➗ الكسر فوق بعض
     return `<span class="ch-link${q ? '' : ' on'}${inner ? '' : ' none'}" data-q="${q}">${inner}</span>`;
   }
   function stChCard(kind, it, n, o) {   // o = { line, day }
@@ -5513,7 +5528,7 @@
           <div class="rp-key">الدرجة: <b>${it.sc}</b> · الكمي ${esc(it.q)} · اللفظي ${esc(it.v)}</div><div class="rp-exp">${esc(it.t)}</div><div class="rp-src">${esc(it.by)} · الصور مقصوصة: بدون اسم ولا رقم ولا صورة شخصية.</div></details>`
       : kind === 'f' ? ''
       : `<details class="rp-sec rp-ans" open><summary>👁 الإجابة والشرح (لك فقط — ما تظهر في البطاقة)</summary>
-          <div class="rp-key">الإجابة: <b class="ltr">${STL[it.ans]}) ${esc(it.opts[it.ans])}</b></div>${ar}
+          <div class="rp-key">الإجابة: <b class="ltr">${STL[it.ans]}) ${(kind === 'q' && stOpt(it.opts[it.ans])) || esc(it.opts[it.ans])}</b></div>${ar}
           ${it.exp ? `<div class="rp-exp">${fmtExp(it.exp)}</div>` : ''}<div class="rp-src">${srcOf(kind, it)}</div></details>`;
     // 🎯 لوحة مقطع التحدي: التشغيل · رقم السلسلة · جملة التحدي · الصوت · سؤال ثاني · شاشة التسجيل — و«📋 قبل النشر»: الوصف الجاهز + قائمة التذكير
     const chk = (lsGet('qg_stchk', null) || {})[key] || 0, lineNow = CHM ? chLine(kind, it, n) : null;

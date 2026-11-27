@@ -554,6 +554,7 @@ body.rec-on{overflow:hidden;background:#0B1530}
 .tk-t{font-size:5cqmin;font-weight:700;color:#17213A;line-height:1.2;min-width:0;word-break:break-word}
 .tk.rev .tk-o:not(.ok){opacity:.45}
 .tk-o.ok{border-color:#1B9E63;background:#E6F6EE;box-shadow:0 0 0 .6cqmin rgba(27,158,99,.18)}.tk-o.ok .tk-l{background:#1B9E63}.tk-o.ok .tk-t:after{content:"  ✓";color:#1B9E63}
+.tk-t .fr{line-height:1.02;margin:-.24em .12em}   /* ➗ v142: كسر في خيار البطاقة (نفس رسم الموقع .fr) يدخل في حشوة الخيار بدل ما يطوّله، فـ«الحل» ما يصغر */
 .tk-sol{position:relative;flex:1;min-height:14cqmin;margin-top:4cqmin;border:.5cqmin dashed #C9D2E3;border-radius:4cqmin;background:repeating-linear-gradient(to bottom,transparent 0,transparent 8.4cqmin,#EEF1F7 8.4cqmin,#EEF1F7 8.7cqmin);background-position:0 7cqmin}
 .tk-sol span{position:absolute;top:1.6cqmin;right:3cqmin;font-size:4cqmin;font-weight:700;color:#9AA4BC;direction:rtl}
 /* لوحة المشرف */

@@ -78,12 +78,107 @@
     L.push({ t: `والجواب… الخيار ${ORD[it.ans]}! جبتها؟ كفو عليك!`, a: [['الخيار', 'ans']] });
     return L;
   }
-  /* سطر الحل المكتوب (رموز) → كلام يتقرأ: ضرب، يساوي، ناقص… */
-  const SAY = [[/≥/g, ' أكبر من أو يساوي '], [/≤/g, ' أصغر من أو يساوي '], [/≠/g, ' لا يساوي '], [/≈/g, ' تقريباً '], [/×/g, ' ضرب '], [/÷/g, ' قسمة '], [/=/g, ' يساوي '],
+  /* سطر الحل المكتوب (رموز) → كلام يتقرأ: ضرب، يساوي، ناقص… · الكسر (a/b ، {N/D} ، ½) ينقرأ «… على …» */
+  const FV = { '½': '1/2', '⅓': '1/3', '⅔': '2/3', '¼': '1/4', '¾': '3/4', '⅕': '1/5', '⅖': '2/5', '⅗': '3/5', '⅘': '4/5', '⅙': '1/6', '⅚': '5/6', '⅛': '1/8', '⅜': '3/8', '⅝': '5/8', '⅞': '7/8' };
+  const SAY = [[/[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]/g, c => ' ' + FV[c] + ' '], [/\\\//g, '/'], [/\^[{(]([^})]*)[})]/g, ' أس $1 '], [/[{}]/g, ' '],
+    [/≥/g, ' أكبر من أو يساوي '], [/≤/g, ' أصغر من أو يساوي '], [/≠/g, ' لا يساوي '], [/≈/g, ' تقريباً '], [/×/g, ' ضرب '], [/÷/g, ' قسمة '], [/=/g, ' يساوي '],
     [/[−–]/g, ' ناقص '], [/(\d|\s)-(?=\s|\d)/g, '$1 ناقص '], [/\+/g, ' زائد '], [/%/g, ' بالمية'], [/²/g, ' تربيع'], [/³/g, ' تكعيب'], [/√/g, ' جذر '], [/π/g, ' باي '],
-    [/>/g, ' أكبر من '], [/</g, ' أصغر من '], [/(\d)\s*\/\s*(\d)/g, '$1 على $2'], [/\^/g, ' أس '], [/\bm²/g, ' متر مربع'], [/\bSR\b/g, ' ريال'], [/\bcm\b/g, ' سم'], [/\bkm\b/g, ' كم'],
+    [/>/g, ' أكبر من '], [/</g, ' أصغر من '], [/(\d)\s*\/\s*(\d)/g, '$1 على $2'], [/([^\s/])\s*\/\s*(?=[^\s/])/g, '$1 على '], [/(^|\s)\/\s*(?=\S)/g, '$1على '], [/\^/g, ' أس '],
+    [/\bm²/g, ' متر مربع'], [/\bSR\b/g, ' ريال'], [/\bcm\b/g, ' سم'], [/\bkm\b/g, ' كم'],
     [/[→⇒]/g, ' يعني '], [/•/g, ' '], [/\bA\b/g, 'إيه'], [/\bB\b/g, 'بي'], [/\bx\b/g, 'إكس'], [/\by\b/g, 'واي'], [/[📝✅❌👉]/gu, '']];
   const spoken = s => { let x = ' ' + String(s || '').replace(/[⁦-⁩]/g, '') + ' '; SAY.forEach(([r, v]) => { x = x.replace(r, v); }); return x.replace(/\s+/g, ' ').trim().replace(/[.،:!؟]+$/, ''); };
+
+  /* ---------- ➗ الكسر في صفوف «الحل» (المالك، 27 نوفمبر 2026: «كمل على الاستوديو» — مثل العرضين: القسمة ما تنكتب «/» ولا «÷»، تنكتب بسط فوق خط ومقام تحته) ----------
+     نفس ترميز العرض (deck/tools/frac.py): a/b بين حدّين = كسر تلقائي (الحد: رقم 12 / 0.5 / 45,000، حرف x / π، جذر √3، أس x² / 6^12، قوس، أو كذا ملتصقين 36√3 / πx²)
+     · {N/D} = كسر إجباري (أي شي داخله: {6 × 8/2}) · {/N} = علامة القسمة الصغيرة · ½ ¼ … كسر · \/ = سلاش يبقى سلاش
+     · ^{…} أو ^(…) أو ^2 = أس، والكسر داخل الأس ينكتب فوق بعض بعد (المالك ألغى استثناء العرض)
+     · مو كسر (يبقى مثل ما هو): طرف فيه حرفين لاتيني أو أكثر (km/h)، سلاش حوله مسافة، سلسلة 1/2/2020، سلاش جنب حرف عربي
+     fparse(نص) → [{k:'t', s} | {k:'f', n:[…], d:[…]} | {k:'p', c:[…]} (أس) | {k:'g', c:[…]}] */
+  const LAT = /[A-Za-z]/, DIG = /\d/, POSTS = '²³¹⁰⁴⁵⁶⁷⁸⁹⁻⁺°%′″';
+  function fparse(src) {
+    const M = new Map(); let pu = 0xE000;
+    const put = n => { const c = String.fromCharCode(pu++); M.set(c, n); return c; }, nd = c => M.get(c) || null;
+    const isAr = c => AR.test(c || '') && !'،؛؟'.includes(c), letter = c => LAT.test(c || '') || 'πθ★■□▲●◆'.includes(c || '');
+    const fac = c => { const n = nd(c); return !!n && n.k !== 'p' && n.k !== 'l'; }, post = c => POSTS.includes(c) || (nd(c) || {}).k === 'p', lit = c => (nd(c) || {}).k === 'l';
+    const close = (s, i, o, e) => { let d = 0; for (let k = i; k < s.length; k++) { if (s[k] === o) d++; else if (s[k] === e && !--d) return k; } return -1; };
+    const open = (s, i) => { let d = 0; for (let k = i; k >= 0; k--) { if (s[k] === ')') d++; else if (s[k] === '(' && !--d) return k; } return -1; };
+    const top = s => { let d = 0, at = -1, n = 0; for (let k = 0; k < s.length; k++) { const c = s[k]; if (c === '(' || c === '{') d++; else if (c === ')' || c === '}') d--; else if (c === '/' && !d) { at = k; n++; } } return n === 1 ? at : -1; };
+    const unwrap = x => { x = x.trim(); return x[0] === '(' && close(x, 0, '(', ')') === x.length - 1 ? x.slice(1, -1).trim() : x; };
+    function flat(s) {   // الأقواس المعقوفة والأسس والـ ½ → رمز واحد (عشان قواعد الحدود)
+      let t = '';
+      for (let k = 0; k < s.length;) {
+        const c = s[k];
+        if (c === '\\' && s[k + 1] === '/') { t += put({ k: 'l' }); k += 2; continue; }
+        if (c === '^') {
+          const b = s[k + 1];
+          if (b === '{' || b === '(') { const e = close(s, k + 1, b, b === '{' ? '}' : ')'); if (e > 0) { t += put({ k: 'p', c: tree(s.slice(k + 2, e)) }); k = e + 1; continue; } }
+          const m = /^[−+-]?[0-9A-Za-z.]+/.exec(s.slice(k + 1)); if (m) { t += put({ k: 'p', c: [{ k: 't', s: m[0] }] }); k += 1 + m[0].length; continue; }
+        }
+        if (c === '{') { const e = close(s, k, '{', '}'); if (e > 0) { const inner = s.slice(k + 1, e), p = top(inner); t += put(p >= 0 ? { k: 'f', n: tree(unwrap(inner.slice(0, p))), d: tree(unwrap(inner.slice(p + 1))) } : { k: 'g', c: tree(inner) }); k = e + 1; continue; } }
+        if (FV[c]) { const [a, b] = FV[c].split('/'); t += put({ k: 'f', n: [{ k: 't', s: a }], d: [{ k: 't', s: b }] }); k++; continue; }
+        t += c; k++;
+      }
+      return t;
+    }
+    function numBack(s, i) { let j = i; while (j > 0 && (DIG.test(s[j - 1]) || (s[j - 1] === '.' && j > 1 && DIG.test(s[j - 2]) && j < i))) { j--; if (j > 1 && s[j - 1] === ',' && DIG.test(s[j - 2]) && /^\d{3}(?!\d)/.test(s.slice(j))) j--; } return j; }
+    function left(s, p) {   // بداية الحد اللي ينتهي قبل السلاش (أو -1)
+      let i = p, f = 0;
+      while (i > 0) {
+        const c = s[i - 1];
+        if (post(c)) { i--; continue; }
+        if (c === '√') { i--; continue; }
+        if (c === ')') { const j = open(s, i - 1); if (j < 0) return -1; i = j; }
+        else if (fac(c)) i--;
+        else if (DIG.test(c)) { const j = numBack(s, i); if (j === i) return -1; i = j; }
+        else if (letter(c)) { if (i > 1 && LAT.test(c) && LAT.test(s[i - 2])) return -1; i--; }
+        else break;
+        f++; if (i > 0 && s[i - 1] === '√') i--;
+      }
+      if (!f || (i > 0 && (LAT.test(s[i - 1]) || DIG.test(s[i - 1]) || s[i - 1] === '/' || s[i - 1] === '.' || lit(s[i - 1]) || isAr(s[i - 1])))) return -1;
+      return i;
+    }
+    function right(s, p) {   // نهاية الحد اللي يبدأ بعد السلاش (أو -1)
+      let i = p, f = 0;
+      if (s[i] === '−' && s[i + 1] && (/[\d(√]/.test(s[i + 1]) || letter(s[i + 1]) || fac(s[i + 1]))) i++;
+      while (i < s.length) {
+        const c = s[i];
+        if (c === '(') { const j = close(s, i, '(', ')'); if (j < 0) return -1; i = j + 1; f++; }
+        else if (fac(c)) { i++; f++; }
+        else if (c === '√' || post(c)) i++;
+        else if (DIG.test(c)) { let j = i; while (j < s.length && (DIG.test(s[j]) || (s[j] === '.' && DIG.test(s[j + 1] || '')) || (s[j] === ',' && j > i && /^,\d{3}(?!\d)/.test(s.slice(j))))) j++; i = j; f++; }
+        else if (letter(c)) { if (LAT.test(c) && LAT.test(s[i + 1] || '')) return -1; i++; f++; }
+        else break;
+      }
+      if (!f || (i < s.length && (LAT.test(s[i]) || s[i] === '/' || lit(s[i]) || isAr(s[i])))) return -1;
+      return i;
+    }
+    function tree(s) {
+      s = flat(s); const out = []; let pos = 0;
+      const text = x => { let b = ''; for (const c of x) { const n = nd(c); if (!n) { b += c; continue; } if (b) out.push({ k: 't', s: b }); b = ''; out.push(n.k === 'l' ? { k: 't', s: '/' } : n); } if (b) out.push({ k: 't', s: b }); };
+      for (let k = 1; k < s.length - 1; k++) {
+        if (s[k] !== '/' || s[k - 1] === ' ' || s[k + 1] === ' ') continue;
+        const a = left(s, k), b = right(s, k + 1);
+        if (a < 0 || b < 0 || a < pos) continue;
+        text(s.slice(pos, a)); out.push({ k: 'f', n: tree(unwrap(s.slice(a, k))), d: tree(unwrap(s.slice(k + 1, b))) }); pos = b; k = b - 1;
+      }
+      text(s.slice(pos)); return out;
+    }
+    return tree(String(src == null ? '' : src));
+  }
+  const fRich = t => { const go = L => L.some(n => n.k === 'f' || n.k === 'p' || (n.c && go(n.c))); return go(fparse(String(t || '').replace(/[⁦-⁩]/g, ''))); };   // فيه كسر أو أس يترسم؟
+  /* القسمة «a ÷ b» في سطر شرح متولّد (من شرح البنك) → كسر: البسط = الحد اللي قبلها (أو حاصل ضرب: 4 × 4 ÷ 2) والمقام = الحد اللي بعدها
+     · تبقى «÷» لو طرفها كلمة عربية (ما تطابق الحد)، أو قسمة بباقي (17 ÷ 3 = 5 والباقي 2: الكسر 17/3 مو 5)، أو سلسلة (x ÷ 2 ÷ 2) */
+  const TERM = '(?:\\([^()]*\\)|(?:[0-9A-Za-zπ√²³°%]|[.,](?=\\d))+)', DIVRE = new RegExp(`(${TERM}(?:\\s*×\\s*${TERM})*)\\s*÷\\s*(${TERM})`, 'g');
+  function divFrac(s) {
+    return String(s || '').replace(DIVRE, (m, a, b, at, all) => {
+      const pre = all.slice(0, at), post = all.slice(at + m.length);
+      if (/÷\s*$/.test(pre) || /^\s*÷/.test(post)) return m;
+      const q = /^\s*=\s*(\d+)(?![\d.,])/.exec(post), A = +a.replace(/,/g, ''), B = +b.replace(/,/g, '');
+      if ((q && Number.isInteger(A) && Number.isInteger(B) && A > 0 && B > 0 && A % B && Math.floor(A / B) === +q[1]) || /^\s*(?:=\s*\d+\s*)?(?:و?الباقي|remainder)/.test(post)) return m;   // قسمة بباقي
+      const br = x => /[\s×+−-]/.test(x.trim()) && !/^\(.*\)$/.test(x.trim()) ? '(' + x.trim() + ')' : x.trim();
+      return br(a) + '/' + br(b);
+    });
+  }
   /* سطر حل طويل → أسطر على «=» (كل سطر ينقرأ ويتكتب لحاله) · الرياضيات وسط كلام عربي تبقى من اليسار لليمين */
   /* سطر حل طويل → أسطر قصيرة: على الفاصلة، ثم «→»، ثم «=»، وإلا على الكلمات (برا الأقواس) · الرياضيات الصافية تتحمّل أطول (تصغر شوي بدل ما تنقسم) */
   const lim = x => AR.test(x) ? 24 : 32;
@@ -105,7 +200,7 @@
     }
     return AR.test(x) ? wrapWords(x) : [x];
   }
-  const MATH = /[A-Za-z0-9²³√π(][A-Za-z0-9²³√π.,+\-−×÷=<>≤≥/^%()\s]*[A-Za-z0-9²³π%)]|[A-Za-z0-9²³π]/g;
+  const MATH = /[A-Za-z0-9²³√π(][A-Za-z0-9²³√π.,+\-−×÷=<>≤≥/^%°()\s]*[A-Za-z0-9²³π%°)]|[A-Za-z0-9²³π]/g;   // ° داخل الجزيرة (30° تبقى مع رقمها)
   const iso = s => AR.test(s) ? s.replace(MATH, m => /[\d=+\-−×÷<>]/.test(m) ? '⁦' + m + '⁩' : m) : s;
   function genQ(it) {
     let ex = String(it.exp || '').split('\n').map(x => x.replace(/📝/g, '').replace(/^\s*الشرح\s*:?\s*/, '').replace(/^\s*(?:[•\-–]|\d+\s*[).\-])\s*/, '').trim())
@@ -120,7 +215,7 @@
       const t = t0 + spoken(x), a = []; let pos = t0.length, end = pos;                  // السطر ينقرأ كامل مثل ما هو، وكل جزء يبدأ ينكتب لما توصل كلمته الأولى
       parts[k].forEach((c, j) => {
         const sc = spoken(c); if (j) { const q = t.indexOf(sc.split(' ')[0], Math.max(pos + 1, end - 3)); if (q > pos) pos = q; } end = pos + sc.length;
-        const last = r === all - 1; if (all <= 5 || r < 4 || last) a.push([pos, 'w', 'sol', iso(c), { c: last ? 'g' : 'b' }]); r++;
+        const last = r === all - 1; if (all <= 5 || r < 4 || last) a.push([pos, 'w', 'sol', iso(divFrac(c)), { c: last ? 'g' : 'b' }]); r++;   // ➗ القسمة تنكتب كسر
       });
       L.push(a.length ? { t: t + '.', a } : { t: t + '.' });
     });
@@ -129,6 +224,67 @@
     return L;
   }
   const gen = (kind, it) => kind === 'v' ? genV(it) : genQ(it);
+
+  /* ---------- ➗ تخطيط الصف اللي فيه كسر (بوحدات البطاقة) — نفس شكل العرض (deck/pres/app.js fracLay): الأجزاء 0.78 من حجم الصف، الخط على مستوى «=»،
+     البسط فوقه والمقام تحته بفراغ صغير، والخط أعرض من الأعرض فيهم شوي · الأس أصغر وفوق · القوس اللي يلف كسر يطول معه
+     lay(nodes, fs, W) → { w, up, dn, it: [{k:'t', s, x, y, fs, w, rtl} | {k:'bar', x, y, w, h}] }: x من اليسار، y من خط الأساس، بترتيب الكتابة
+     W.w(s, fs, rtl) = عرض النص (probe في الـ SVG) · حدود الحبر من canvas بنفس خط القلم */
+  const MC = document.createElement('canvas').getContext('2d'), INKC = new Map(), HWF = '800 100px "Baloo Bhaijaan 2", "Tajawal", sans-serif';
+  function ink(s) { let v = INKC.get(s); if (v) return v; MC.font = HWF; MC.direction = AR.test(s) ? 'rtl' : 'ltr'; const m = MC.measureText(s);
+    v = { up: (m.actualBoundingBoxAscent || 0) / 100, dn: (m.actualBoundingBoxDescent || 0) / 100 }; if (document.fonts && document.fonts.status === 'loaded') INKC.set(s, v); return v; }
+  const CAP = () => Math.max(.5, ink('0123456789').up || .63), AXIS = () => { const e = ink('='); return e.up || e.dn ? (e.up - e.dn) / 2 : .29; };
+  const FB = { k: .78, gn: .1, gd: .1, pad: .12, air: .12, bh: .1, sup: .62, rise: .42 };
+  const digitsOnly = L => L.length === 1 && L[0].k === 't' && /^\d+$/.test(L[0].s);
+  function lay(L, fs, W) {
+    const it = []; let x = 0, up = 0, dn = 0, tail = 0;
+    const put = (l, dx, dy) => { for (const i of l.it) it.push(Object.assign({}, i, { x: i.x + dx, y: i.y + dy })); };
+    const ax = AXIS() * fs, sp = W.w('x x', fs) - W.w('xx', fs);
+    L.forEach((n, j) => {
+      if (n.k === 'g') { const l = lay(n.c, fs, W); put(l, x, 0); x += l.w; up = Math.max(up, l.up); dn = Math.max(dn, l.dn); tail = 0; return; }
+      if (n.k === 't') {
+        let s = n.s; if (!s) return;
+        const nx = L[j + 1], pv = L[j - 1], fn = o => !!o && o.k === 'f';
+        if (/\d $/.test(s) && fn(nx) && digitsOnly(nx.n) && digitsOnly(nx.d)) s = s.slice(0, -1);          // عدد كسري «2 3/4»: الكسر لاصق في العدد
+        let cb = '', ob = false;                                                                           // قوس يلف كسر «(2/3)²» «π(r/2)²»: يطول معه، وأسه فوقه
+        if (fn(pv) && s[0] === ')') { const m = /^\)([²³]?)/.exec(s); cb = m[0]; s = s.slice(cb.length); }
+        if (fn(nx) && /\($/.test(s)) { ob = true; s = s.slice(0, -1); }
+        const brk = c => { const e = ink(c), sy = 1.55, yb = (e.up - e.dn) / 2 * fs * sy - ax, w = W.w(c, fs);   // الوسط على مستوى الخط
+          it.push({ k: 't', s: c, x, y: yb, fs, w, sy }); up = Math.max(up, e.up * fs * sy - yb); dn = Math.max(dn, e.dn * fs * sy + yb); x += w; return yb - e.up * fs * sy; };
+        if (cb) { const t = brk(')'); if (cb[1]) { const w = W.w(cb[1], fs), y = t + .62 * fs; it.push({ k: 't', s: cb[1], x, y, fs, w }); up = Math.max(up, .7 * fs - y); x += w; } }   // الأس عند راس القوس
+        const lead = s.length - s.trimStart().length, trail = s.length - s.trimEnd().length, core = s.trim(); x += lead * sp;
+        if (core) { const w = W.w(core, fs), e = ink(core); it.push({ k: 't', s: core, x, y: 0, fs, w }); up = Math.max(up, Math.max(CAP(), e.up) * fs); dn = Math.max(dn, Math.max(.02, e.dn) * fs); x += w; }
+        x += trail * sp; tail = trail * sp;
+        if (ob) { if (core && !trail) x += .04 * fs; brk('('); tail = 0; }
+        return;
+      }
+      if (n.k === 'p') { const l = lay(n.c, fs * FB.sup, W), dy = -FB.rise * fs; l.it.forEach(i => { i.p = 1; }); put(l, x, dy); x += l.w; up = Math.max(up, l.up - dy); dn = Math.max(dn, l.dn + dy); tail = 0; return; }   // p = قطعة في الأس (أصغر)
+      const fp = fs * FB.k, N = lay(n.n, fp, W), D = lay(n.d, fp, W), bh = Math.max(1, FB.bh * fs), bw = Math.max(N.w, D.w) + 2 * FB.pad * fs;
+      const x0 = x + (x > 0 || j ? FB.air * fs : 0), ny = -ax - bh / 2 - FB.gn * fs - N.dn, dy = -ax + bh / 2 + FB.gd * fs + D.up;
+      put(N, x0 + (bw - N.w) / 2, ny); it.push({ k: 'bar', x: x0, y: -ax, w: bw, h: bh }); put(D, x0 + (bw - D.w) / 2, dy);
+      up = Math.max(up, N.it.length ? -ny + N.up : ax + bh / 2); dn = Math.max(dn, D.it.length ? dy + D.dn : -ax + bh / 2);
+      x = x0 + bw + FB.air * fs; tail = FB.air * fs;
+    });
+    return { w: Math.max(0, x - tail), up: up || CAP() * fs, dn: dn || .02 * fs, it };
+  }
+  /* صف كامل: رياضيات (يسار ← يمين) أو عربي فيه جزر رياضيات بين ⁦…⁩ (السطر المتولّد): العربي يمين ← يسار والجزيرة بترتيبها، من الطرف اليمين */
+  function layRow(txt, fs, W) {
+    let t = String(txt || ''); const rtl = AR.test(firstStrong(t));
+    if (!rtl) return Object.assign(lay(fparse(t.replace(/[⁦-⁩]/g, '')), fs, W), { rtl: false });
+    if (!/[⁦⁩]/.test(t)) t = iso(t);                                                                    // جزر الرياضيات (مثل السطر المتولّد)
+    const P = [], re = /⁦([^⁩]*)⁩/g; let p = 0, m;
+    while ((m = re.exec(t))) { if (m.index > p) P.push({ ar: t.slice(p, m.index) }); P.push({ is: m[1] }); p = m.index + m[0].length; }
+    if (p < t.length) P.push({ ar: t.slice(p) });
+    const it = []; let xr = 0, up = 0, dn = 0, pk = null; const sp = W.w('x x', fs) - W.w('xx', fs);
+    for (const q of P) {
+      let l; const kd = q.ar != null ? 'a' : 'm'; if (pk && pk !== kd) xr -= .25 * fs; pk = kd;   // فراغ أوضح بين العربي وجزيرة الرياضيات
+      if (q.ar != null) { const s = q.ar.replace(/[⁦-⁩]/g, ''), core = s.trim(), e = ink(core || 'ا'), lead = s.length - s.trimStart().length, trail = s.length - s.trimEnd().length, w = core ? W.w(core, fs, true) : 0;
+        l = { w: w + (lead + trail) * sp, up: core ? Math.max(CAP(), e.up) * fs : 0, dn: core ? e.dn * fs : 0, it: core ? [{ k: 't', s: core, x: trail * sp, y: 0, fs, w, rtl: 1 }] : [] }; }   // البداية (lead) يمين، النهاية (trail) يسار
+      else l = lay(fparse(q.is), fs, W);
+      const x0 = xr - l.w; for (const i of l.it) it.push(Object.assign({}, i, { x: x0 + i.x })); xr = x0; up = Math.max(up, l.up); dn = Math.max(dn, l.dn);
+    }
+    for (const i of it) i.x -= xr;
+    return { w: -xr, up: up || CAP() * fs, dn: dn || .02 * fs, it, rtl: true };
+  }
 
   /* ---------- اليد: طبقة SVG فوق البطاقة (تحت حبر المشرف) + قلم يمشي مع الرسم ---------- */
   const PEN = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 28l2.2-7.4L21.6 5.2a2.6 2.6 0 0 1 3.7 0l1.5 1.5a2.6 2.6 0 0 1 0 3.7L11.4 25.8z" fill="#fff" stroke="#0E2458" stroke-width="1.6" stroke-linejoin="round"/><path d="M4 28l2.2-7.4 5.2 5.2z" fill="var(--pc,#D62828)"/><path d="M18.8 8l5.2 5.2" stroke="#0E2458" stroke-width="1.6"/></svg>';
@@ -177,7 +333,9 @@
       if (p[0] === 'q') { if (p[1] == null) { e = api.stem(); txt = !!e && e.tagName !== 'IMG'; } else { e = api.tw('q', +p[1]); txt = true; } }
       else if (p[0] === 'o') { const i = +p[1]; if (p[2] == null) { e = api.optText(i); txt = true; } else if (p[2] === 'r') e = api.opt(i); else { e = api.tw('o', i, +p[2]); txt = true; } }
       else if (p[0] === 'sol') e = api.sol();
-      else if (p[0] === 'w') { const r = H.plan && H.plan.rows[+p[1]], t = r && r.el; if (!t) return null; const b = t.getBBox(); return { el: t, inl: false, r: { x: b.x, y: b.y + b.height * .18, x1: b.x + b.width, y1: b.y + b.height * .82, w: b.width, h: b.height * .64 } }; }
+      else if (p[0] === 'w') { const r = H.plan && H.plan.rows[+p[1]], t = r && r.el; if (!t) return null;
+        if (r.lay) { const x = r.x0, y = r.y - r.lay.up, x1 = x + r.lay.w, y1 = r.y + r.lay.dn; return { el: t, inl: false, r: { x, y, x1, y1, w: x1 - x, h: y1 - y } }; }   // ➗ صف فيه كسر: حدود حبره كله
+        const b = t.getBBox(); return { el: t, inl: false, r: { x: b.x, y: b.y + b.height * .18, x1: b.x + b.width, y1: b.y + b.height * .82, w: b.width, h: b.height * .64 } }; }
       if (!e) return null;
       let rs; if (rng) { const [a, b] = rng.split('-').map(Number), rg = textRange(e, a, b); if (!rg) return null; rs = rg.getClientRects(); } else rs = txt ? allText(e) : e.getClientRects();
       const r = rectOf(rs); if (!r) return null;
@@ -225,6 +383,7 @@
       const cq = CQ(), probe = el('text', { x: -9999, y: -9999, class: 'hw' }); svg.appendChild(probe);
       const width = (t, fs) => { probe.setAttribute('font-size', fs); probe.textContent = t; return t ? probe.getComputedTextLength() : 0; };
       const W = S.r.w - 7 * cq, n = rows.length, bot = S.r.y1 - 2 * cq, line0 = S.r.y + 15.9 * cq;    // أول سطر مرسوم في «الحل»: الحد .5 + 15.4
+      if (rows.some(r => r && fRich(r.t))) { probe.remove(); return planFrac(rows, S, W, bot, line0); }   // ➗ فيه صف بكسر: مقاس كل صف من شكله
       let fs = 5.6 * cq, pitch = 8.7 * cq, base0 = line0 - 1.1 * cq;                                   // الكتابة فوق الخط بشوي
       if (base0 + (n - 1) * pitch + fs * .35 > bot) {                                                   // ما تنساع على الأسطر المرسومة → الأسطر تختفي والكتابة تتوزّع
         H.plan.lined = false; const top = S.r.y + 7 * cq;
@@ -236,6 +395,68 @@
         H.plan.rows[k] = { t: r.t, fs: f, x: cx, y: base0 + k * pitch, el: null }; });
       probe.remove(); return H.plan;
     }
+    const measurer = () => { const p = el('text', { x: -9999, y: -9999, class: 'hw' }); svg.appendChild(p);
+      return { w(s, fs, rtl) { p.setAttribute('font-size', fs); p.setAttribute('direction', rtl ? 'rtl' : 'ltr'); p.textContent = s; return s ? p.getComputedTextLength() : 0; }, done() { p.remove(); } }; };
+    /* ➗ «الحل» وفيه صف بكسر: الكسر أطول من السطر العادي، فكل صف ياخذ مكانه من شكله (فوق خط الأساس وتحته) —
+       على الأسطر المرسومة لو دخلت (صف الكسر يرتفع شوي عشان مقامه ما يقطع خطه)، وإلا الأسطر تختفي والصفوف تتوزّع (مثل الصفوف العادية لما ما تدخل) ·
+       المربع الصغير (صف واحد): الصف يطلع لفوق جنب كلمة «الحل» لو ما يركب عليها */
+    function planFrac(rows, S, W, bot, line0) {
+      const cq = CQ(), M = measurer(), F = 5.6 * cq, pitch = 8.7 * cq, n = rows.length, cx = (S.r.x + S.r.x1) / 2;
+      const L1 = rows.map(r => r ? layRow(r.t, 100, M) : null), rich = rows.map(r => !!r && fRich(r.t));
+      const size = (k, fs) => { const l = L1[k]; if (!l) return fs; const w = l.w * fs / 100; return w > W ? Math.max(2.4 * cq, fs * W / w) : fs; };
+      const ext = (k, f) => ({ up: L1[k].up * f / 100, dn: L1[k].dn * f / 100, w: L1[k].w * f / 100 });
+      let out = null;
+      for (const skip of [1, 0]) {   // 1) على الأسطر المرسومة: صفين كسر ورا بعض بينهم سطر فاضي لو فيه مكان (وإلا سطر ورا سطر)
+        const P = []; let ok = true, prev = S.r.y + 6.6 * cq, li = -1, pr = false;
+        for (let k = 0; k < n && ok; k++) {
+          if (!rows[k]) { P.push(null); continue; }
+          li += skip && rich[k] && pr ? 2 : 1; pr = rich[k];
+          const f = size(k, F), e = ext(k, f), Lk = line0 + li * pitch; let y = Lk - 1.1 * cq;
+          if (rich[k]) y = Math.min(y, Lk - .3 * cq - e.dn);                                   // المقام فوق خطه
+          if (y - e.up < Math.max(prev, Lk - pitch + .5 * cq) || y + (rich[k] ? e.dn : .35 * f) > bot) ok = false;
+          prev = y + e.dn + .6 * cq; P.push({ f, y });
+        }
+        if (ok) { out = { lined: true, P }; break; }
+      }
+      if (!out) {   // 2) بدون أسطر: كل صف تحت اللي قبله بمسافة ثابتة
+        const lb = (() => { const s = api.sol(), e = s && s.querySelector('span'); return e ? rectOf(e.getClientRects()) : null; })();
+        const at = (top, fs, g) => { const P = []; let y = top, h = 0;
+          rows.forEach((r, k) => { if (!r) { P.push(null); return; } const f = size(k, fs), e = ext(k, f); y += (h ? h + g * fs : .32 * fs) + e.up; P.push({ f, y }); h = e.dn; });
+          return { fs, P, ok: y + h + .28 * fs <= bot }; };
+        const fit = top => { for (let fs = F; ; fs = Math.max(2.4 * cq, fs * .97)) {          // المسافة بين الصفوف أول (من 0.9 لين 0.5 من الحجم)، بعدها الحجم
+          for (const g of [.9, .7, .5]) { const r = at(top, fs, g); if (r.ok) return r; }
+          if (fs <= 2.4 * cq) return at(top, fs, .5); } };
+        let r = fit(S.r.y + 7 * cq);
+        const k0 = rows.findIndex(Boolean);
+        if (r.fs < F * .85 && lb && k0 >= 0) {   // صغرت الصفوف وجنب «الحل» مكان واضح: أول صف يطلع جنبها (وما يلصق فيها)
+          const r2 = fit(S.r.y + 1.5 * cq); if (r2.fs > r.fs && cx + ext(k0, r2.P[k0].f).w / 2 + 6 * cq < lb.x) r = r2; }
+        out = { lined: false, P: r.P };
+      }
+      H.plan.lined = out.lined; H.plan.fr = true; if (!out.lined) tk.classList.add('hand-nl');
+      rows.forEach((r, k) => { const p = out.P[k]; if (!r || !p) return; const lay = rich[k] ? layRow(r.t, p.f, M) : null;
+        H.plan.rows[k] = { t: r.t, fs: p.f, x: cx, y: p.y, el: null, lay, x0: lay ? cx - lay.w / 2 : 0 }; });
+      M.done(); return H.plan;
+    }
+    /* ➗ كتابة صف فيه كسر: كل نص قطعة لحالها (تنكتب بقصّة مثل الصف) وكل خط كسر جرّة قلم بلون الصف — النص، البسط، الخط، المقام… بالترتيب، والوقت على عرض كل قطعة */
+    function fracWrite(L, x0, yb, col, g) {
+      const parts = [];
+      for (const i of L.it) {
+        const y = yb + i.y;
+        if (i.k === 'bar') { const a = x0 + i.x + i.h / 2, b = Math.max(a + .1, x0 + i.x + i.w - i.h / 2), st = mkStroke([[a, y], [b, y]], col, i.h, 'hwb'); g.appendChild(st.el); parts.push({ w: i.w, st }); continue; }
+        const X = x0 + i.x + (i.rtl ? i.w : 0), t = el('text', { 'font-size': i.fs.toFixed(2), fill: col, class: 'hw', direction: i.rtl ? 'rtl' : 'ltr' }); if (i.p) t.setAttribute('data-p', '1');
+        if (i.sy) t.setAttribute('transform', `translate(${X.toFixed(2)} ${y.toFixed(2)}) scale(1 ${i.sy})`); else { t.setAttribute('x', X.toFixed(2)); t.setAttribute('y', y.toFixed(2)); }
+        t.textContent = i.s; g.appendChild(t);
+        const b = t.getBBox(), sw = sweep(t, [b.x, b.y, b.x + b.width, b.y + b.height], !!i.rtl, i.sy ? 0 : y);
+        parts.push({ w: Math.max(1, b.width), sw, tr: i.sy ? z => z && [X + z[0], y] : null });
+      }
+      const tot = parts.reduce((a, p) => a + p.w, 0) || 1;
+      return { set(q) { let rest = q * tot, pt = null;
+          for (const p of parts) { const u = Math.min(1, Math.max(0, rest / p.w)); rest -= p.w; let z = null;
+            if (p.st) { p.st.set(u); if (u > 0) z = p.st.pt(u); } else { z = p.sw.set(u); if (p.tr) z = p.tr(z); }
+            if (u > 0 && z) pt = z; }
+          return pt; },
+        done() { parts.forEach(p => { if (p.sw) p.sw.done(); }); } };
+    }
     /* كتابة نص: قصّة تنفتح على طول السطر والقلم على طرفها */
     function sweep(t, bb, rtl, yb) {
       const id = 'hw' + Math.random().toString(36).slice(2, 9), cp = el('clipPath', { id, clipPathUnits: 'userSpaceOnUse' }), rc = el('rect', { x: (bb[0] - 3).toFixed(1), y: (bb[1] - 6).toFixed(1), width: 0, height: (bb[3] - bb[1] + 12).toFixed(1) }), w = bb[2] - bb[0] + 6;
@@ -244,17 +465,22 @@
         done() { t.removeAttribute('clip-path'); cp.remove(); } };
     }
     function writeAct(a) {
-      const col = INK[a.o.c || 'b'], txt = String(a.arg || ''), rtl = AR.test(firstStrong(txt)); let sw = null;
+      const col = INK[a.o.c || 'b'], txt = String(a.arg || ''), rtl = AR.test(firstStrong(txt)); let sw = null, fw = null;
       return { c: a.c, d: Math.max(380, Math.min(1700, txt.length * 75)), col,
         start() {
-          let x, y, fs;
-          if (/^sol/.test(a.tg)) { const r = H.plan && H.plan.rows[a.row]; if (!r) { H.err.push('w ' + a.tg); return; } x = r.x; y = r.y; fs = r.fs; }
+          let x, y, fs, R = null;
+          if (/^sol/.test(a.tg)) { R = H.plan && H.plan.rows[a.row]; if (!R) { H.err.push('w ' + a.tg); return; } x = R.x; y = R.y; fs = R.fs; }
           else { const m = /^(above|below):(.+)$/.exec(a.tg), T = m && find(m[2]); if (!T) { H.err.push('w ' + a.tg); return; } const r = T.r, cq = CQ();
             fs = Math.max(3.6 * cq, Math.min(5.4 * cq, r.h * .62)); x = (r.x + r.x1) / 2; y = m[1] === 'above' ? r.y - fs * .42 : r.y1 + fs * 1.05; }
-          const t = el('text', { x: x.toFixed(1), y: y.toFixed(1), 'font-size': fs.toFixed(1), fill: col, 'text-anchor': 'middle', class: 'hw' }); if (rtl) t.setAttribute('direction', 'rtl');
-          t.textContent = txt; svg.appendChild(t); if (/^sol/.test(a.tg) && H.plan.rows[a.row]) H.plan.rows[a.row].el = t;
+          const L = R ? R.lay : fRich(txt) ? (() => { const M = measurer(); try { return layRow(txt, fs, M); } finally { M.done(); } })() : null;
+          if (L) {   // ➗ صف فيه كسر (أو أس): قطع، والخط جرّة قلم
+            const g = el('g', { class: 'hwr', 'data-fs': fs.toFixed(2) }); svg.appendChild(g); if (R) R.el = g;
+            fw = fracWrite(L, R ? R.x0 : x - L.w / 2, y, col, g); return;
+          }
+          const t = el('text', { x: x.toFixed(1), y: y.toFixed(1), 'font-size': fs.toFixed(1), fill: col, 'text-anchor': 'middle', class: 'hw hwr', 'data-fs': fs.toFixed(2), direction: rtl ? 'rtl' : 'ltr' });   // رياضيات بدون حروف (السطر المتولّد) كانت تنقلب في الصفحة العربية
+          t.textContent = txt; svg.appendChild(t); if (R) R.el = t;
           const b = t.getBBox(); sw = sweep(t, [b.x, b.y, b.x + b.width, b.y + b.height], rtl, y);
-        }, at(q) { return sw ? sw.set(q) : null; }, end() { if (sw) sw.done(); } };
+        }, at(q) { return fw ? fw.set(q) : sw ? sw.set(q) : null; }, end() { if (fw) fw.done(); if (sw) sw.done(); } };
     }
     function markAct(a, R) {
       const kind = a.k, col = INK[a.o.c || (kind === 'hl' ? 'y' : kind === 'tick' ? 'g' : kind === 'pt' ? 'o' : 'r')]; let run = null, ss = [];
@@ -344,16 +570,20 @@
       clearTimeout(roT); roT = setTimeout(() => { if (!tk.isConnected || H.i < 0) { VB = null; return; } finish(); H.plan = null; VB = null; tk.classList.remove('hand-nl'); redrawTo(H.i); }, 120);
     });
     ro.observe(tk);
+    /* ➗ خط القلم (العربي منه جزء ينحمّل لحاله) وصل بعد ما انقاس صف فيه كسر: القطع انحسبت بخط ثاني، فينرسم كل شي من جديد بالمقاسات الصح */
+    const refont = () => { if (!tk.isConnected) return; if (H.plan && H.plan.fr && H.i >= 0 && !H.live) { INKC.clear(); H.plan = null; redrawTo(H.i); } else if (H.plan && H.plan.fr) INKC.clear(); };
+    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', refont);
     return {
       enter, finish,
       clear() { finish(); H.i = -1; redrawTo(-1); },
       setOn(v) { H.on = !!v; },
       on: () => H.on, i: () => H.i, t0: () => H.t0, live: () => H.live, total: () => H.total, err: () => H.err.slice(), rev: () => H.rev,
       owns: w => H.own.has(w),
-      destroy() { finish(); clearTimeout(roT); ro.disconnect(); svg.remove(); pen.remove(); },
+      rows: () => H.plan ? { lined: H.plan.lined, cq: CQ(), rows: H.plan.rows.map(r => r && { t: r.t, fs: r.fs, x: r.x, y: r.y, lay: r.lay ? { w: r.lay.w, up: r.lay.up, dn: r.lay.dn } : null }) } : null,   // للفحص (studio_check.py)
+      destroy() { finish(); clearTimeout(roT); ro.disconnect(); if (document.fonts && document.fonts.removeEventListener) document.fonts.removeEventListener('loadingdone', refont); svg.remove(); pen.remove(); },
       at(ms) { H.t0 = performance.now() - ms; if (!H.raf) tick(); }          // للاختبار: نقفز لوقت معيّن من السطر
     };
   }
 
-  window.QGHand = { gen, sched, dur, litAt, acts, sayHtml, hand, spoken, relOf, ORD, LEAD, CTA };
+  window.QGHand = { gen, sched, dur, litAt, acts, sayHtml, hand, spoken, relOf, ORD, LEAD, CTA, fparse, fRich, divFrac };
 })();
