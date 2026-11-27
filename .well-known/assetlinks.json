@@ -1,3 +1,6 @@
 [{"relation": ["delegate_permission/common.handle_all_urls"],
   "target": {"namespace": "android_app", "package_name": "online.qguide.app",
-             "sha256_cert_fingerprints": ["AC:F6:BC:DA:70:74:5E:CB:87:71:BE:1B:3E:95:18:BB:D5:94:B6:88:DC:88:46:79:67:89:6F:9C:63:E1:AD:79"]}}]
+             "sha256_cert_fingerprints": ["AC:F6:BC:DA:70:74:5E:CB:87:71:BE:1B:3E:95:18:BB:D5:94:B6:88:DC:88:46:79:67:89:6F:9C:63:E1:AD:79",
+                                          "D5:9D:1F:7F:D5:4F:01:39:2B:B1:5B:37:8C:6C:C2:EF:DD:7F:4E:08:96:05:48:88:88:17:78:1C:E7:41:45:09",
+                                          "2B:32:7A:C6:9B:AB:FA:46:5E:E3:9D:7D:C0:75:DC:0A:86:1D:CD:BD:2D:8A:B2:CC:2B:C4:24:57:98:55:81:A0",
+                                          "AA:2B:0D:B7:02:E3:25:08:49:76:64:5E:80:2D:BD:4D:90:D0:CD:CC:1C:0E:63:FC:EC:C5:38:33:75:85:D7:4C"]}}]
