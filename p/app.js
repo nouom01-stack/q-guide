@@ -17,7 +17,7 @@
   // 🆓 الحساب المجاني (زائر غير مشترك): القسم 1، النموذج 1، الاختبار المحاكي 1، تحديد المستوى، البحث (يعرف مكان السؤال بدون الحل)، والساحة 1v1 بحد يومي
   const isFree = () => !!(auth && auth.role === 'free');
   let CERR = () => {};   // 🐞 مرسل الأخطاء للمالك (يتعرّف تحت): نستخدمه في try/catch حول الإضافات اللي ما نبيها تكسر الصفحة
-  const FREE_SETS = ['q1', 'v1', 'placement'], PRICE = 179, PRICE2 = 279, FREE_GAMES = 3;   // الأسعار الأصلية (140 لين 14 نوفمبر 2026)؛ سعر العرض يجي من الخادم (pk.*.was / until)
+  const FREE_SETS = ['q1', 'v1', 'placement'], PRICE = 237, PRICE2 = 349, PKM = { train: 2, full: 4 }, FREE_GAMES = 3;   // احتياط بس: الأسعار والمدد الأصلية (v144، 27 نوفمبر 2026: 237 / 349 · شهرين / 4 شهور)؛ الحقيقية والعرض والشهور المجانية تجي من الخادم (pk.*)
   const isSub = () => !!(auth && auth.role !== 'free' && auth.role !== 'admin');   // مشترك في الدورة (طالب)
   // 🙈 v137 (المالك 26 نوفمبر 2026: «سو اخفاء لمقاطع سلمان الفرج واخفاء له بالموقع بالكامل عند الزوار والمشرفين اما الطلاب المشتركين خلها تكون ظاهرة لهم»):
   //    سلمان الفرج ومقاطعه (شرح الأقسام والنماذج q / v + تأسيسه ss / sf) يظهرون للمشترك وللمالك بس؛ الزائر والمشرفين ما يشوفون اسمه ولا مقاطعه (والخادم يرفضها لهم: SAL_HIDE في vids.js)
@@ -52,11 +52,14 @@
   //    auth.pkg = الباقة اللي اشتراها ('' = قديم) · auth.fu = التأسيس باقي مفتوح له لين هالوقت (جدّد «التدريب» وكان عنده كل شي)
   const PKN = k => (k === 'full' ? _T('التأسيس والتدريب') : _T('التدريب'));
   // 🎁 f = الشهور المجانية فوق مدة الباقة وقت العرض (v116، طلب المالك 19 نوفمبر 2026: «شهر وشهر مجاناً» و«شهرين وشهرين مجاناً»، والسعر 149 / 239)
-  const pkDur = (m, f) => !f ? (m === 2 ? _T('شهرين') : _T('شهر')) : f === m ? (m === 2 ? _T('شهرين + شهرين مجاناً') : _T('شهر + شهر مجاناً')) : _T`${m + f} شهور`;
+  const mDur = n => EN ? enN(n, 'month', 'months') : n === 1 ? 'شهر' : n === 2 ? 'شهرين' : n <= 10 ? n + ' شهور' : n + ' شهر';   // i18n:skip — 📅 v144: أي مدة (كانت شهر وشهرين بس)
+  const mArA = n => n === 1 ? 'شهر' : n === 2 ? 'شهرين' : n <= 10 ? n + ' شهور' : n + ' شهر';   // i18n:skip — نفسها بالعربي دايماً (صفحات المالك)
+  const pkDur = (m, f) => f ? (EN ? mDur(m) + ' + ' + mDur(f) + ' free' : mDur(m) + ' + ' + mDur(f) + ' مجاناً') : mDur(m);   // i18n:skip — «شهرين + شهر مجاناً» · «4 شهور + شهرين مجاناً»
+  const offTag = x => { const p = x.was ? Math.floor((1 - x.price / x.was) * 100) : 0, k = x.free ? '🎁 ' : '🏷 '; return EN ? k + (p >= 5 ? p + '% off for a limited time' : 'Limited-time offer') : k + (p >= 5 ? 'خصم ' + p + '% لفترة محدودة' : 'عرض لفترة محدودة'); };   // i18n:skip — 🏷 v144: «خصم 20%» من السعر المشطوب
   const pkList = () => { const g = sallaOn() ? auth.salla : payOn() ? auth.pay : null, pk = (g && g.pk) || null;
     const T = (pk && pk.train) || {}, U = (pk && pk.full) || {};   // 🏷 وقت العرض: was = السعر الأصلي (يطلع مشطوب) · until = نهاية العرض
-    const L = [{ k: 'train', price: T.price || (g && g.price) || PRICE, was: T.was || 0, free: T.free || 0, until: T.until || 0, months: 1, url: T.url || (g && g.url) || '' }];
-    if (!g || (pk && pk.full)) L.push({ k: 'full', price: U.price || PRICE2, was: U.was || 0, free: U.free || 0, until: U.until || 0, months: 2, url: U.url || '' });
+    const L = [{ k: 'train', price: T.price || (g && g.price) || PRICE, was: T.was || 0, free: T.free || 0, until: T.until || 0, months: T.months || PKM.train, url: T.url || (g && g.url) || '' }];
+    if (!g || (pk && pk.full)) L.push({ k: 'full', price: U.price || PRICE2, was: U.was || 0, free: U.free || 0, until: U.until || 0, months: U.months || PKM.full, url: U.url || '' });
     return L; };
   // 🏷 وقت العرض الكتابة «عرض لفترة محدودة» (طلب المالك 14 نوفمبر: بدون تاريخ، والعرض فعلاً ينتهي لحاله في until — صندوق المالك يعرض التاريخ)   // «30 نوفمبر»
   const pkTwo = () => pkList().length > 1;
@@ -521,10 +524,10 @@
     const feats = { train: [_T('14 قسم كمي و14 نموذج لفظي بالشرح والفيديو'), _T('17 اختبار محاكي بنفس نظام قياس'), _T('مرشدك الأكاديمي ومذكرات التدريب')],
       full: [_T('كل اللي في باقة «التدريب»'), _T('تأسيس اللفظي بالفيديو واختبار بعد كل درس'), _T('مذكرتا التأسيس: قواعد الكمي واللفظي')] };
     const trPk = PK.find(p => p.k === 'train');   // 💡 الباقة الطويلة: كم تطلع بالشهر وكم يوفّر مقابل «التدريب» (السعر الحالي، عرض أو أصلي)
-    const perM = x => { if (!trPk || x.k !== 'full') return ''; const pm = Math.round(x.price / (x.months + (x.free || 0))), sv = Math.round(trPk.price / (1 + (trPk.free || 0))) - pm; return sv > 0 ? `<span class="pkg-m">${_T`تطلع ${pm} ريال بالشهر، وتوفّر ${sv} ريال كل شهر`}</span>` : ''; };
+    const perM = x => { if (!trPk || x.k !== 'full') return ''; const pm = Math.round(x.price / (x.months + (x.free || 0))), sv = Math.round(trPk.price / ((trPk.months || 1) + (trPk.free || 0))) - pm; return sv > 0 ? `<span class="pkg-m">${_T`تطلع ${pm} ريال بالشهر، وتوفّر ${sv} ريال كل شهر`}</span>` : ''; };
     const card = x => `<label class="pkg${x.k === sel.k ? ' on' : ''}" data-pk="${x.k}"><input type="radio" name="qgpkg" value="${x.k}"${x.k === sel.k ? ' checked' : ''}>
         <b class="pkg-n">${PKN(x.k)}</b>${x.k === 'full' ? `<span class="pkg-top">${_T('⭐ الأكثر طلباً')}</span>` : ''}
-        <span class="pkg-p">${x.was ? `<s class="pkg-was" aria-label="${_T`بدل ${x.was} ريال`}">${x.was}</s>` : ''}<b>${x.price}</b> ${_T('ريال')} <span class="pkg-d">${pkDur(x.months, x.free)}</span></span>${x.was || x.free ? `<span class="pkg-off">${x.free ? _T('🎁 عرض لفترة محدودة') : _T('🏷 عرض لفترة محدودة')}</span>` : ''}${perM(x)}
+        <span class="pkg-p">${x.was ? `<s class="pkg-was" aria-label="${_T`بدل ${x.was} ريال`}">${x.was}</s>` : ''}<b>${x.price}</b> ${_T('ريال')} <span class="pkg-d">${pkDur(x.months, x.free)}</span></span>${x.was || x.free ? `<span class="pkg-off">${offTag(x)}</span>` : ''}${perM(x)}
         <span class="pkg-l">${feats[x.k].map(f => `<span>${f}</span>`).join('')}${x.k === 'train' ? `<span class="no">${_T('بدون التأسيس')}</span>` : ''}</span></label>`;
     const cards = two ? `<div class="pkgs" role="radiogroup" aria-label="${_T('اختر باقتك')}">${PK.map(card).join('')}</div>` : '';
     const head = up ? _T`<p class="sub-lock">🔒 ${esc(what)} ضمن باقة «التأسيس والتدريب»</p>
@@ -539,7 +542,7 @@
       <h3 id="subh">اشترك في دورة Q-Guide</h3>
       <ul class="sub-l"><li><b>14</b> قسم كمي و<b>14</b> نموذج لفظي بالشرح والفيديو</li><li>دروس التأسيس واختباراتها مع مدرسين الدورة</li><li><b>17</b> اختبار محاكي بنفس نظام قياس</li><li>مرشدك الأكاديمي الذكي وخطة مذاكرة على موعد اختبارك</li><li>الساحة 1v1 بدون حد، والمذكرات ولوحات الصدارة</li></ul>`;
     // زر الدفع وما تحته: ينرسم من جديد كل ما غيّر الباقة (السعر والمدة يتبعونها)
-    const goTxt = () => renew ? (sel.free ? _T`💳 ادفع ${sel.price} ريال وجدّد ${pkDur(sel.months, sel.free)}` : sel.months === 2 ? _T`💳 ادفع ${sel.price} ريال وجدّد شهرين` : _T`💳 ادفع ${sel.price} ريال وجدّد شهر`) : _T`💳 ادفع ${sel.price} ريال واشترك الحين`;
+    const goTxt = () => renew ? _T`💳 ادفع ${sel.price} ريال وجدّد ${pkDur(sel.months, sel.free)}` : _T`💳 ادفع ${sel.price} ريال واشترك الحين`;
     const keep = () => !(two && renew && auth.plan !== 'train' && sel.k === 'train') ? '' : `<p class="pkg-keep">${left != null && left >= 0 ? _T`التأسيس يبقى مفتوح لك لين ${meDay(auth.pkg === 'train' && auth.fu > Date.now() ? auth.fu : R.until)}، وبعدها تكمّل على «التدريب» بدون التأسيس.` : _T('باقة «التدريب» بدون التأسيس: دروس التأسيس واختباراتها ومذكرتا التأسيس تنقفل عنك.')}</p>`;
     const grt = () => _T`<p class="sub-grt"><b>🛡 ضمان الدرجة:</b> حل كل أسئلة الأقسام والنماذج، وإذا جبت أقل من 90 نرجّع لك اشتراكك. <a href="/terms/#refund" target="_blank" rel="noopener">الشروط</a></p>` + (two && sel.k === 'full' ? _T`<p class="sub-grt g95"><b>🛡 ضمان 95:</b> خلّص التأسيس كامل مع التدريب، وإذا جبت أقل من 95 نرجّع لك اشتراكك. <a href="/terms/#g95" target="_blank" rel="noopener">الشروط</a></p>` : '');   // 🛡 v126: ضمان 95 لباقة «التأسيس والتدريب» (المالك 19 نوفمبر 2026)   // 🛡 الرسالة الأساسية (طلب المالك 14 نوفمبر): تحت زر الدفع على طول (الزر يبقى أول وقفة بعد الباقات بالكيبورد)
     const bodyOf = () => { const SL = SL0 && (!two || sel.url) ? SL0 : null;   // 📦 الباقة اللي ما لها رابط منتج في سلة (المالك ما حطه): تنطلب بواتساب
@@ -903,8 +906,7 @@
       case 'parent': return { t: sallaOn() ? _T('أرسل رابط الدفع لولي أمرك أو أي أحد بيدفع عنك: يدفع من جواله، واشتراكك يتفعّل على حسابك.') : _T('كلّمنا على واتساب ونرتّب الدفع مع ولي أمرك.'), a: sallaOn() ? [['share', _T('🔗 انسخ رابط الدفع')], wa] : [wa] };
       case 'price': { const F = pkList().find(x => x.k === 'full'), T = pkList()[0];   // 📦 باقتين: نذكر الاثنين بسعرهم ومدتهم (🏷 ووقت العرض: الأصلي ونهاية العرض)
         const offT = T.was ? _T` (بدل ${T.was}، عرض لفترة محدودة)` : '', offF = F && F.was ? _T` (بدل ${F.was})` : '';
-        return { t: F && (T.free || F.free) ? _T`باقة «التدريب» ${price} ريال (${pkDur(1, T.free)})${offT}: 14 قسم كمي و14 نموذج لفظي بشروحاتها، و17 اختبار محاكي، ومرشدك الذكي. وباقة «التأسيس والتدريب» ${F.price} ريال (${pkDur(2, F.free)})${offF} ومعها دروس التأسيس. عندك سؤال عن السعر؟ كلّمنا.`
-          : F ? _T`باقة «التدريب» ${price} ريال للشهر${offT}، يعني أقل من ${Math.floor(price / 30) + 1} ريال في اليوم: 14 قسم كمي و14 نموذج لفظي بشروحاتها، و17 اختبار محاكي، ومرشدك الذكي. وباقة «التأسيس والتدريب» ${F.price} ريال لشهرين${offF} ومعها دروس التأسيس. عندك سؤال عن السعر؟ كلّمنا.`
+        return { t: F ? _T`باقة «التدريب» ${price} ريال (${pkDur(T.months || PKM.train, T.free)})${offT}: 14 قسم كمي و14 نموذج لفظي بشروحاتها، و17 اختبار محاكي، ومرشدك الذكي. وباقة «التأسيس والتدريب» ${F.price} ريال (${pkDur(F.months || PKM.full, F.free)})${offF} ومعها دروس التأسيس. عندك سؤال عن السعر؟ كلّمنا.`
           : _T`الاشتراك ${price} ريال للشهر كامل، يعني أقل من ${Math.floor(price / 30) + 1} ريال في اليوم: 14 قسم كمي و14 نموذج لفظي بشروحاتها، و17 اختبار محاكي، ودروس التأسيس، ومرشدك الذكي. عندك سؤال عن السعر؟ كلّمنا.`, a: [pay, wa] }; }
       case 'later': return { t: _T('تمام 👌 حسابك المجاني يبقى شغّال، ووقت ما تبي تكمل اضغط «اشترك» من فوق.'), a: [] };
       case 'far': return { t: _T('خذ راحتك 👌 حسابك المجاني يبقى شغّال (القسم 1 والنموذج 1 والاختبار المحاكي 1). وأول ما يقرب اختبارك اشترك ونرتّب لك خطة مذاكرة على موعده.'), a: [] };
@@ -925,7 +927,7 @@
     const own = !!url; if (!url) url = P.url || (auth.salla && auth.salla.url) || ''; if (!url) return;
     if (window.QGT) { QGT.ev('subgo', 'رابط لولي الأمر'); QGT.flush(true); }
     if (own) { try { sessionStorage.setItem(SAL_SS, String(Date.now())); } catch (e) {} sallaHot(); }   // لو دفع الحين: يتفعّل هنا خلال ثواني
-    const txt = P.free ? _T`رابط دفع باقة «${PKN(P.k)}» في Q-Guide (${P.price} ريال · ${pkDur(P.months, P.free)}) لحساب ${auth.display || auth.name || auth.email}:` : P.k === 'full' ? _T`رابط دفع باقة «التأسيس والتدريب» في Q-Guide (${P.price} ريال لشهرين) لحساب ${auth.display || auth.name || auth.email}:` : _T`رابط دفع اشتراك Q-Guide (${P.price} ريال للشهر) لحساب ${auth.display || auth.name || auth.email}:`;
+    const txt = _T`رابط دفع باقة «${PKN(P.k)}» في Q-Guide (${P.price} ريال · ${pkDur(P.months, P.free)}) لحساب ${auth.display || auth.name || auth.email}:`;
     try { if (navigator.share && window.matchMedia && matchMedia('(pointer:coarse)').matches) { await navigator.share({ text: txt, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(txt + '\n' + url); toast(own ? _T('انسخ رابط الدفع ✓ أرسله له، وأول ما يدفع يتفعّل اشتراكك لحاله') : _T('انسخ رابط الدفع ✓ بعد ما يدفع اكتب رقم الطلب هنا')); } catch (e) { QGDlg.alert(url); }
   }
@@ -6701,11 +6703,11 @@
     return `<section class="paybox slbox" aria-labelledby="slh"><div class="pbtop"><h3 id="slh">🛍 الدفع عن طريق سلة</h3>${mode}</div>
       ${conn}
       <form class="slset pk2" id="slform">
-        <div class="slpk"><b class="slpk-n">📦 التدريب <small>شهر</small></b><label class="slu"><span>رابط المنتج في سلة</span><input id="slurl" type="url" dir="ltr" inputmode="url" placeholder="https://….salla.sa/…" value="${esc(SL.url || '')}" autocomplete="off"></label>
+        <div class="slpk"><b class="slpk-n">📦 التدريب <small>${mArA((SL.months || PKM).train)}</small></b><label class="slu"><span>رابط المنتج في سلة</span><input id="slurl" type="url" dir="ltr" inputmode="url" placeholder="https://….salla.sa/…" value="${esc(SL.url || '')}" autocomplete="off"></label>
           <label class="slpr"><span>${SL.offer ? 'السعر الأصلي' : 'السعر على الزر'}</span><span class="slpi"><input id="slprice" type="number" min="1" max="5000" step="1" value="${esc(String(SL.price || PRICE))}"><small>ريال</small></span></label></div>
-        <div class="slpk"><b class="slpk-n">📦 التأسيس والتدريب <small>شهرين</small></b><label class="slu"><span>رابط منتج «تأسيس وتدريب» في سلة</span><input id="slurl2" type="url" dir="ltr" inputmode="url" placeholder="https://….salla.sa/…" value="${esc(SL.url2 || '')}" autocomplete="off"></label>
+        <div class="slpk"><b class="slpk-n">📦 التأسيس والتدريب <small>${mArA((SL.months || PKM).full)}</small></b><label class="slu"><span>رابط منتج «تأسيس وتدريب» في سلة</span><input id="slurl2" type="url" dir="ltr" inputmode="url" placeholder="https://….salla.sa/…" value="${esc(SL.url2 || '')}" autocomplete="off"></label>
           <label class="slpr"><span>${SL.offer ? 'السعر الأصلي' : 'السعر على الزر'}</span><span class="slpi"><input id="slprice2" type="number" min="1" max="5000" step="1" value="${esc(String(SL.price2 || PRICE2))}"><small>ريال</small></span></label></div>
-        ${SL.offer ? `<p class="slpk-h slof">🏷 عرض شغّال لين ${new Date(SL.offer.until).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'long', timeZone: 'Asia/Riyadh' })} الساعة 11:59 الليل: «التدريب» ${SL.offer.p1} بدل ${SL.offer.was1} · «التأسيس والتدريب» ${SL.offer.p2} بدل ${SL.offer.was2}${SL.offer.x > 1 ? ' · 🎁 ومعها شهور مجانية: «التدريب» شهر + شهر، «التأسيس والتدريب» شهرين + شهرين (الموقع يفتح المدة كاملة لحاله)' : ''}. الطلاب يشوفون السعر الأصلي مشطوب و«عرض لفترة محدودة»، وبعد التاريخ يرجع السعر الأصلي والمدة العادية لحالهم هنا وفي سلة.</p>` : ''}
+        ${SL.offer ? `<p class="slpk-h slof">🏷 عرض شغّال لين ${new Date(SL.offer.until).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'long', timeZone: 'Asia/Riyadh' })} الساعة 11:59 الليل: «التدريب» ${SL.offer.p1} بدل ${SL.offer.was1} · «التأسيس والتدريب» ${SL.offer.p2} بدل ${SL.offer.was2}${SL.offer.x > 1 ? ' · 🎁 ومعها شهور مجانية: «التدريب» ' + mArA((SL.months || PKM).train) + ' + ' + mArA(SL.offer.free1 || 1) + '، «التأسيس والتدريب» ' + mArA((SL.months || PKM).full) + ' + ' + mArA(SL.offer.free2 || 2) + ' (الموقع يفتح المدة كاملة لحاله)' : ''}. الطلاب يشوفون السعر الأصلي مشطوب و«عرض لفترة محدودة»، وبعد التاريخ يرجع السعر الأصلي والمدة العادية لحالهم هنا وفي سلة.</p>` : ''}
         <p class="slpk-h">${SL.url2 ? 'الطالب يختار بين الباقتين في نافذة الاشتراك. السعر هنا لازم يطابق سعر المنتج في سلة، لأن الموقع يعرف الباقة من مبلغ الطلب.' : 'بدون رابط منتج «تأسيس وتدريب»: الطالب يشوف الباقتين، و«التأسيس والتدريب» يطلبها منك على واتساب وتضيفه أنت من «➕ إضافة يدوية».'}</p>
         <button type="submit" class="btn sm" id="slsave" disabled>حفظ</button></form>
       ${openBar}
@@ -7913,7 +7915,7 @@ ${waBox()}
       <form class="sadd" id="madd" autocomplete="off"><h3>➕ إضافة مشتركين</h3>
         <div class="sgrid"><label class="wide"><span>إيميلات Google — كل إيميل في سطر، وتقدر تكتب اسم الطالب بعد الإيميل</span><textarea id="m_em" rows="5" dir="ltr" spellcheck="false" placeholder="ahmed@gmail.com أحمد محمد&#10;sara@gmail.com"></textarea></label></div>
         <div class="sroles" role="radiogroup" aria-label="نوع اشتراكهم">${[['free', '🎁 مجاني', 'هدية أو استثناء، بدون دفع'], ['bank', '🏦 تحويل بنكي', 'حوّل لك المبلغ على حسابك']].map(([v, b, t]) => `<label class="ropt"><input type="radio" name="m_sub" value="${v}" ${(ADM.msub === 'bank' ? 'bank' : 'free') === v ? 'checked' : ''}><span><b>${b}</b><small>${t}</small></span></label>`).join('')}</div>
-        <div class="sroles" role="radiogroup" aria-label="باقتهم">${[['train', '📦 التدريب · شهر', 'كل شي ما عدا التأسيس'], ['full', '📦 التأسيس والتدريب · شهرين', 'كل المحتوى مع دروس التأسيس']].map(([v, b, t]) => `<label class="ropt"><input type="radio" name="m_pkg" value="${v}" ${(ADM.mpkg === 'full' ? 'full' : 'train') === v ? 'checked' : ''}><span><b>${b}</b><small>${t}</small></span></label>`).join('')}</div>
+        <div class="sroles" role="radiogroup" aria-label="باقتهم">${[['train', '📦 التدريب · ' + mArA(PKM.train), 'كل شي ما عدا التأسيس'], ['full', '📦 التأسيس والتدريب · ' + mArA(PKM.full), 'كل المحتوى مع دروس التأسيس']].map(([v, b, t]) => `<label class="ropt"><input type="radio" name="m_pkg" value="${v}" ${(ADM.mpkg === 'full' ? 'full' : 'train') === v ? 'checked' : ''}><span><b>${b}</b><small>${t}</small></span></label>`).join('')}</div>
         <div class="acts"><button class="btn gold" type="submit" id="m_go" disabled>إضافة</button><span class="mcnt" id="m_cnt"></span></div>
         ${resHtml}
         <p class="mnote">مدة الاشتراك تبدأ من الحين: شهر لباقة «التدريب» وشهرين لباقة «التأسيس والتدريب»، وتقدر تغيّر الباقة أو التاريخ بعدين من «الاشتراكات». يدخلون الموقع فوراً بنفس إيميل Google، وما يحتاج تضيفهم في الشيت. المذكرة تطلع لهم داخل الموقع (التفاعلية والمحلولة).</p></form>
