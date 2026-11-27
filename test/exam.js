@@ -226,7 +226,7 @@
     $('#b_eq').onclick = () => modal(`<h3>Equations</h3><div class="eq">
       <div><b>Geometry</b>Area of square = s²<br>Area of rectangle = l × w<br>Area of triangle = ½ × b × h<br>Area of circle = πr² · Circumference = 2πr<br>Area of trapezoid = ½(a + b)h<br>Pythagoras: a² + b² = c²<br>Sum of angles in a polygon = (n − 2) × 180°<br>Volume of cube = s³ · Cuboid = l × w × h<br>Cylinder = πr²h · Sphere = 4/3 πr³</div>
       <div><b>Arithmetic</b>Percent change = (new − old)/old × 100<br>Average = sum ÷ count<br>Speed = distance ÷ time<br>Simple interest = P × r × t<br>a² − b² = (a − b)(a + b)<br>(a ± b)² = a² ± 2ab + b²<br>Sum 1…n = n(n + 1)/2<br>n! = n × (n − 1) × … × 1<br>Probability = favorable ÷ total</div></div>`, [['Close', '', closeModal]]);
-    document.onkeydown = e => { if (!E || e.ctrlKey || e.metaKey) return; const k = e.key.toLowerCase(); const i = 'abcd'.indexOf(k) >= 0 ? 'abcd'.indexOf(k) : '1234'.indexOf(k); if (i >= 0) pick(i); else if (k === 'enter') $('#next').click(); };
+    document.onkeydown = e => { if (!E || e.ctrlKey || e.metaKey) return; const k = (e.key || '').toLowerCase();   /* 🐞 v143: Safari autofill sends keydown with no key (same fix as p/app.js in v116) */ const i = 'abcd'.indexOf(k) >= 0 ? 'abcd'.indexOf(k) : '1234'.indexOf(k); if (i >= 0) pick(i); else if (k === 'enter') $('#next').click(); };
     E.pen = QGPen.attach($('#qhost'), { autosave: false, onToggle: on => { const b = $('#b_pen'); if (b) { b.classList.toggle('red', on); b.textContent = on ? '✕ Close Pen' : '✎ Pen / Scratch'; } } });
     E.penStore = {};
     $('#b_pen').onclick = () => E.pen.toggle();
