@@ -2404,5 +2404,7 @@
  "🗑 أرسل طلب الحذف": "🗑 Send the deletion request",
  "تعذّر إرسال الطلب": "Couldn't send the request",
  "✓ وصلنا طلبك. بنحذف حسابك وبياناتك خلال 30 يوم.": "✓ We got your request. We will delete your account and data within 30 days.",
- "ترجع لك {0} مباريات بكرة.": "You'll get {0} more matches tomorrow."
+ "ترجع لك {0} مباريات بكرة.": "You'll get {0} more matches tomorrow.",
+ "«يعطيكم العافية ماقصرتو شكراً لكم على مجهودكم»": "“God bless you, you did a great job. Thank you for your effort.”",
+ "الدرجة الكلية": "Total score"
 }

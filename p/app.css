@@ -2947,7 +2947,7 @@ html.l-en .fqq .txt.fqar{direction:ltr;text-align:left}
 .sub-pol a{color:var(--mut);font-weight:700}
 .sub-pol a:hover{color:var(--ink2)}
 
-/* ---------- 🏆 نتائج طلابنا: شريط للزائر في الرئيسية (.rstrip) + صفحة #results (.resp): حلقة الدرجة من صفحة قياس + الكمي واللفظي + كلام الطالب ---------- */
+/* ---------- 🏆 نتائج طلابنا: شريط للزائر في الرئيسية (.rstrip) + صفحة #results (.resp): حلقة الدرجة من صفحة قياس + الكمي واللفظي (أو الدرجة الكلية) + كلام الطالب · أربع بطاقات = 2 × 2 ---------- */
 .rstrip{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:12px 18px;margin:0 0 16px;text-decoration:none;transition:border-color .15s}
 .rstrip:hover{border-color:var(--mint)}
 .rs-n{display:flex;gap:6px;flex-shrink:0}
@@ -2956,7 +2956,7 @@ html.l-en .fqq .txt.fqar{direction:ltr;text-align:left}
 .rs-t b{display:block;font-family:var(--disp);font-size:calc(17px * var(--fs));line-height:1.4;color:var(--ink2)}
 .rs-t small{display:block;font-size:calc(14px * var(--fs));line-height:1.6;color:var(--mut)}
 .rs-go{font-weight:700;font-size:calc(15px * var(--fs));color:var(--royal);white-space:nowrap}
-.resp .rcs{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.resp .rcs{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .resp .rc{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
 .resp .rct{display:flex;align-items:center;gap:16px;margin-bottom:16px}
 .resp .rim{flex:0 0 auto;padding:0;border-radius:16px;overflow:hidden;background:#0F1420;line-height:0;cursor:zoom-in}

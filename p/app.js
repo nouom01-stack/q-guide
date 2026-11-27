@@ -859,15 +859,18 @@
   // ---------- 🏆 نتائج طلابنا (نوفمبر 2026): درجات حقيقية أرسلها طلاب الدورة للمالك — شريط للزائر في الرئيسية + صفحة #results (نفس قسم #results في صفحة الموقع الرئيسية) ----------
   //    الصور في /assets/results/ (rN.jpg = حلقة الدرجة · rN-full.jpg = صفحة النتيجة) بدون أسماء ولا أرقام؛ والكلام كلام الطلاب نفسهم بدون أسمائهم
   //    🙈 v137: كلام الطالب الثاني فيه اسم سلمان، فالزائر والمشرفين ومقطع التيك توك (pub) ياخذون أول جملتين من كلامه بس
+  //    v147: الـ 99 (27 نوفمبر 2026): صورته فيها الدرجة الكلية بس («تفاصيل الدرجة» مقفولة)، فبدون q / v = تطلع «الدرجة الكلية» مكان الكمي واللفظي (ما نخترع أرقام)
+  //    sn = رقم النتيجة الثابت في استوديو تيك توك (#studio-r-N وحالة التصوير r<N>): الترتيب هنا بالدرجة، والرقم ما يتغير لما تنضاف نتيجة جديدة
   const RES = pub => [
-    { n: 97, q: '98.5', v: '95', t: _T('«تخيل مجهود ٤ ايام بس جبت 97، يخي مدري كيف اشكركم. والله اني شفت دورتكم بالصدفة على اليوتيوب، سبحان من ساقني لكم.»'), by: _T('من طلاب الدورة · نوفمبر 2026') },
-    { n: 94, q: '92.7', v: '96.3', t: !pub && salOn() ? _T('«والله ما ارضى إلى بال100، وإن شاء الله الدرجه الجايه 100. الله يسعدك انت و استاذ سلمان ما قصرتو.»') : _T('«والله ما ارضى إلى بال100، وإن شاء الله الدرجه الجايه 100.»'), by: _T('من طلاب الدورة · اختبار 2 نوفمبر 2026') },
-    { n: 92, f: 1, q: '89.8', v: '95', t: _T('«الحمدلله جبت ٩٢ وارتفعت درجتي ١٢ درجة عن اختباري الاول بمذاكرة ثلاث اسابيع بس، والله ابدا ما كنت متوقعة اجيب هالدرجة.»'), by: _T('من طالبات الدورة · اختبار 2 نوفمبر 2026') }];
-  const resStrip = () => _T`<a class="rstrip" href="#results"><span class="rs-n" aria-hidden="true"><b>97</b><b>94</b><b>92</b></span><span class="rs-t"><b>نتائج طلابنا في اختبار القدرات</b><small>درجات حقيقية أرسلها لنا طلاب الدورة في نوفمبر</small></span><span class="rs-go">شوف النتائج ‹</span></a>`;
+    { n: 99, sn: 4, t: _T('«يعطيكم العافية ماقصرتو شكراً لكم على مجهودكم»'), by: _T('من طلاب الدورة · نوفمبر 2026') },
+    { n: 97, sn: 1, q: '98.5', v: '95', t: _T('«تخيل مجهود ٤ ايام بس جبت 97، يخي مدري كيف اشكركم. والله اني شفت دورتكم بالصدفة على اليوتيوب، سبحان من ساقني لكم.»'), by: _T('من طلاب الدورة · نوفمبر 2026') },
+    { n: 94, sn: 2, q: '92.7', v: '96.3', t: !pub && salOn() ? _T('«والله ما ارضى إلى بال100، وإن شاء الله الدرجه الجايه 100. الله يسعدك انت و استاذ سلمان ما قصرتو.»') : _T('«والله ما ارضى إلى بال100، وإن شاء الله الدرجه الجايه 100.»'), by: _T('من طلاب الدورة · اختبار 2 نوفمبر 2026') },
+    { n: 92, sn: 3, f: 1, q: '89.8', v: '95', t: _T('«الحمدلله جبت ٩٢ وارتفعت درجتي ١٢ درجة عن اختباري الاول بمذاكرة ثلاث اسابيع بس، والله ابدا ما كنت متوقعة اجيب هالدرجة.»'), by: _T('من طالبات الدورة · اختبار 2 نوفمبر 2026') }];
+  const resStrip = () => _T`<a class="rstrip" href="#results"><span class="rs-n" aria-hidden="true"><b>99</b><b>97</b><b>94</b><b>92</b></span><span class="rs-t"><b>نتائج طلابنا في اختبار القدرات</b><small>درجات حقيقية أرسلها لنا طلاب الدورة في نوفمبر</small></span><span class="rs-go">شوف النتائج ‹</span></a>`;
   function renderResults() {
     document.title = _T('نتائج طلابنا | Q-Guide');
     const card = r => `<li class="rc"><div class="rct"><button type="button" class="rim" data-full="/assets/results/r${r.n}-full.jpg" aria-label="${_T`صورة النتيجة من موقع قياس: الدرجة الكلية ${r.n}`}"><img src="/assets/results/r${r.n}.jpg" alt="" width="360" height="360"></button>
-        <dl class="rsb"><div><dt>${_T('الكمي')}</dt><dd>${r.q}</dd></div><div><dt>${_T('اللفظي')}</dt><dd>${r.v}</dd></div></dl></div>
+        <dl class="rsb">${r.q ? `<div><dt>${_T('الكمي')}</dt><dd>${r.q}</dd></div><div><dt>${_T('اللفظي')}</dt><dd>${r.v}</dd></div>` : `<div><dt>${_T('الدرجة الكلية')}</dt><dd>${r.n}</dd></div>`}</dl></div>
       <blockquote class="rq"><p>${r.t}</p></blockquote><p class="rby">${r.by}</p></li>`;
     app.innerHTML = topbar(_T`<span class="ttl">🏆 نتائج طلابنا</span><span class="sp"></span>`, _T`<a class="ib" href="#" title="الرئيسية">→</a>`) +
       _T`<main class="wrap resp">
@@ -5218,14 +5221,14 @@
     '▫️ تقدّمك يتبعك على كل أجهزتك', '',
     '🛡 ضمان الدرجة: حل كل أسئلة الأقسام والنماذج، وإذا جبت أقل من 90 نرجّع لك اشتراكك (الشروط في الموقع)',
     '🛡 وفي باقة التأسيس والتدريب: خلّص التأسيس كامل مع التدريب، وإذا جبت أقل من 95 نرجّع لك اشتراكك', '',
-    '🏆 نتائج طلابنا في نوفمبر: 97 و94 و92', '',
+    '🏆 نتائج طلابنا في نوفمبر: 99 و97 و94 و92', '',
     '🎁 جرّب مجاناً قبل ما تشترك: القسم 1 كمي، والنموذج 1 لفظي، والاختبار المحاكي 1، وتحديد المستوى'];
   const chDesc = (kind, it, n) => [chHook(kind, it, n), '', ...CH_ABOUT, '🌐 q-guide.online', '📲 للاشتراك تواصل واتساب: ' + ST_WA.replace(/\s/g, ''), '', CH_TAGS].join('\n');
   const chDm = () => 'هلا، هذا ملف أسئلة التناظر اللي تتكرر في الاختبار مع معنى كل كلمة:\n' + CH_GIFT;
   // القائمة لكل نوع · مقطع التحدي: الكمي اللي فيه رسمة أول (والفخ الحقيقي قبل) · اللفظي الكلمات السهلة أول · التجميعات: اللي تكرر فعلاً أول (ترتيب البيانات)
   function stList(kind, data, chm) {
     if (kind === 'c') { const vm = new Map(data.verbal.map(x => [x.n, x])); return (data.comp || []).map(c => Object.assign({}, c, { items: c.v.map(v => vm.get(v)).filter(Boolean) })).filter(c => c.items.length === 3); }
-    if (kind === 'r') return RES(1).map((r, i) => ({ n: i + 1, sc: r.n, q: r.q, v: r.v, t: r.t, by: r.by, fem: !!r.f }));
+    if (kind === 'r') return RES(1).map((r, i) => ({ n: r.sn || i + 1, sc: r.n, q: r.q, v: r.v, t: r.t, by: r.by, fem: !!r.f }));   // n = sn الثابت (حالة التصوير r<N> ما تنقلب لنتيجة ثانية)
     if (kind === 'f') { const C = stList('c', data); return [{ n: 1, items: C.length ? C[0].items.slice(0, 2) : [], count: C.filter(c => c.rp).length * 3 }]; }
     const L = data[kind === 'v' ? 'verbal' : 'quant'].slice(); if (!chm) return L;
     const rk = kind === 'v' ? x => (x.ch && x.ch.e) || 2 : x => { const c = x.ch || {}; return c.f && c.tr ? 0 : c.f ? 1 : c.tr ? 2 : 3; };
@@ -5262,7 +5265,7 @@
     if (kind === 'c') return wrap(' cc', top(series, 4), line + sub + `<div class="ch-stack">${it.items.map((x, q) => chQCard('v', x, q, `التناظر اللفظي · السؤال ${q + 1} من 3`)).join('')}</div>`,
       ask('اكتب حروف إجاباتك في التعليقات') + it.items.map((x, q) => chLinkHtml('v', x, q)).join(''));
     if (kind === 'r') {   // 🏆 نتيجة حقيقية (موافقين ينعرضون): الدائرة والدرجات وكلامه · بعدها صفحة النتيجة من قياس (إثبات) · بدون اسم ولا رقم
-      const a = `<div class="ch-card chr-a on" data-q="0"><div class="chr-row"><img class="chr-ring" src="/assets/results/r${it.sc}.jpg" alt=""><dl class="chr-sc"><div><dt>الكمي</dt><dd>${esc(it.q)}</dd></div><div><dt>اللفظي</dt><dd>${esc(it.v)}</dd></div></dl></div><blockquote class="chr-qt">${esc(it.t)}</blockquote><div class="chr-by">${esc(it.by)}</div></div>`;
+      const a = `<div class="ch-card chr-a on" data-q="0"><div class="chr-row"><img class="chr-ring" src="/assets/results/r${it.sc}.jpg" alt=""><dl class="chr-sc">${it.q ? `<div><dt>الكمي</dt><dd>${esc(it.q)}</dd></div><div><dt>اللفظي</dt><dd>${esc(it.v)}</dd></div>` : `<div><dt>الدرجة الكلية</dt><dd>${it.sc}</dd></div>`}</dl></div><blockquote class="chr-qt">${esc(it.t)}</blockquote><div class="chr-by">${esc(it.by)}</div></div>`;
       const b = `<div class="ch-card chr-b" data-q="1"><img class="chr-full" src="/assets/results/r${it.sc}-full.jpg" alt=""><div class="chr-cap">صفحة النتيجة من موقع قياس</div></div>`;
       return wrap(' chr', top('نتائج طلابنا', 0), `<div class="ch-line" id="chline">${esc(chHook(kind, it, n))}</div><div class="ch-stack">${a}${b}</div>`, '<span class="chr-note">النتائج تختلف من طالب لطالب حسب مستواه ومذاكرته</span>');
     }
@@ -5472,7 +5475,8 @@
       thFont(g, 800, 380); g.fillStyle = TH.GOLD; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'ltr'; g.fillText(String(it.sc), 540, 800);
       thText(g, sub, 1000, { px: 84, lines: 1, c: '#fff' });
       const box = (x, lb, v) => { thCard(g, x, 1150, 420, 230, 40); thFont(g, 700, 46); g.direction = 'rtl'; g.textAlign = 'center'; g.fillStyle = '#44558A'; g.fillText(lb, x + 210, 1210); thFont(g, 800, 112); g.direction = 'ltr'; g.fillStyle = TH.NAVY; g.fillText(String(v), x + 210, 1305); };
-      box(570, 'الكمي', it.q); box(90, 'اللفظي', it.v);
+      if (it.q) { box(570, 'الكمي', it.q); box(90, 'اللفظي', it.v); }
+      else { thCard(g, 90, 1150, 900, 230, 40); const Q = thLay(g, it.t, { px: 56, w: 700, max: 820, min: 40 }); thDraw(g, Q, 1150 + (230 - Q.h) / 2, TH.NAVY); }   // صورته بدون الكمي واللفظي: كلامه مكان الدرجتين
       thText(g, it.by, 1430, { px: 42, w: 700, lines: 1, c: TH.SOFT });
       thText(g, 'النتائج تختلف من طالب لطالب حسب مستواه ومذاكرته', 1560, { px: 38, w: 700, lines: 1, c: 'rgba(220,228,247,.75)' });
       return cv;
@@ -5527,7 +5531,7 @@
     const ansSec = kind === 'c' ? `<details class="rp-sec rp-ans" open><summary>👁 الإجابات (لك فقط — تطلع في المقطع بعد العد)</summary>
           <ol class="rp-cl">${it.items.map(x => `<li><b class="ltr">${esc(x.q)}</b><div class="rp-key">الإجابة: <b class="ltr">${STL[x.ans]}) ${esc(x.opts[x.ans])}</b></div>${x.ch && x.ch.k ? `<div class="rp-k">${esc(x.ch.k)}</div>` : ''}<div class="rp-src">${srcOf('v', x)}${x.ch && x.ch.rp > 1 ? ` · 🔁 جا في ${x.ch.rp} ${x.ch.rp > 2 ? 'نماذج' : 'نموذجين'}` : ''}</div></li>`).join('')}</ol></details>`
       : kind === 'r' ? `<details class="rp-sec rp-ans" open><summary>🏆 النتيجة (حقيقية، وصاحبها موافق تنعرض)</summary>
-          <div class="rp-key">الدرجة: <b>${it.sc}</b> · الكمي ${esc(it.q)} · اللفظي ${esc(it.v)}</div><div class="rp-exp">${esc(it.t)}</div><div class="rp-src">${esc(it.by)} · الصور مقصوصة: بدون اسم ولا رقم ولا صورة شخصية.</div></details>`
+          <div class="rp-key">الدرجة: <b>${it.sc}</b>${it.q ? ` · الكمي ${esc(it.q)} · اللفظي ${esc(it.v)}` : ' · صورته ما فيها الكمي واللفظي'}</div><div class="rp-exp">${esc(it.t)}</div><div class="rp-src">${esc(it.by)} · الصور مقصوصة: بدون اسم ولا رقم ولا صورة شخصية.</div></details>`
       : kind === 'f' ? ''
       : `<details class="rp-sec rp-ans" open><summary>👁 الإجابة والشرح (لك فقط — ما تظهر في البطاقة)</summary>
           <div class="rp-key">الإجابة: <b class="ltr">${STL[it.ans]}) ${(kind === 'q' && stOpt(it.opts[it.ans])) || esc(it.opts[it.ans])}</b></div>${ar}

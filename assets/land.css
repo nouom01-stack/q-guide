@@ -151,9 +151,9 @@ img{max-width:100%}
 .ig li em.tg{display:inline-block;font-style:normal;font-size:13px;font-weight:700;line-height:1.6;color:#8A5A10;background:var(--gold-t);border-radius:999px;padding:1px 10px;margin-inline-start:4px;white-space:nowrap}
 [data-theme="dark"] .ig li em.tg{color:var(--gold-l)}
 
-/* ---------- 🏆 نتائج طلابنا: صورة حلقة الدرجة من صفحة قياس (الضغط يفتح الصورة كاملة) + درجة الكمي واللفظي + كلام الطالب ---------- */
+/* ---------- 🏆 نتائج طلابنا: صورة حلقة الدرجة من صفحة قياس (الضغط يفتح الصورة كاملة) + درجة الكمي واللفظي (أو الدرجة الكلية لما صورته ما فيها غيرها) + كلام الطالب · أربع بطاقات = 2 × 2 ---------- */
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.rcs{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.rcs{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
 .rc{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px}
 .rct{display:flex;align-items:center;gap:18px;margin-bottom:18px}
 .rim{flex:0 0 132px;display:block;border-radius:18px;overflow:hidden;background:#0F1420;line-height:0;cursor:zoom-in;transition:transform .15s}
