@@ -450,6 +450,7 @@
       const r = await api({ op: 'me', session: auth.session });
       if (r && r.ok && r.session && auth) { auth.session = r.session; auth.exp = r.exp || auth.exp; lsSet(LS.auth, auth); }
       if (r && r.ok && r.gm && auth && auth.role !== 'admin') setTimeout(() => gmShow(r.gm), 700);   // 🎁 v137: شهر هدية من المالك
+      if (r && r.ok && r.an && auth) setTimeout(() => anShow(r.an), 900);   // 📣 v150: إعلان أو «شهر مجاناً للكل» ما شافه (المالك: تجاربه هو بس)
       if (r && r.ok && auth && r.wbk && r.wbk !== auth.wbk) { auth.wbk = r.wbk; cryptoKey2 = null; lsSet(LS.auth, auth); }   // 🔑 مفتاح المذكرات الجديدة   // 🔑 الدخول الدائم (v116): الخادم يجدّد الجلسة مرة باليوم، فما يطلع أبداً ما دام يفتح الموقع
       if (r && !r.ok && r.error === 'upgraded') { if (!((await sallaPoll()) || {}).paid) logout(esc(r.msg || _T('تم تفعيل اشتراكك، سجّل دخولك من جديد.')), false, 1); }   // 🎉 الزائر اشترك (لو من سلة: نبدّل جلسته على طول)
       else if (r && !r.ok && (r.error === 'kicked' || r.error === 'session')) logout(esc(r.msg || _T('انتهت الجلسة، سجّل دخولك من جديد.')));
@@ -1105,6 +1106,8 @@
       joinPk = (jn && jn[1]) || (js === 'train' || js === 'full' ? js : '');
       if (isSub()) { history.replaceState(null, '', location.pathname + '#me'); h = 'me'; }
       else { history.replaceState(null, '', location.pathname); h = ''; joinDlg = isFree() && !APP; } }
+    // 📣 v150: رابط تنبيه الإعلان (/p/#an-<id>): الرئيسية + نافذة الإعلان (حتى لو شافها قبل) · الزائر بس الرئيسية
+    const anm = /^an-(\d{1,9})$/.exec(h); if (anm) { history.replaceState(null, '', location.pathname); h = ''; if (!isFree()) anOpen(+anm[1]); }
     // 📦 باقته «التدريب» وفتح شي من التأسيس (درس، اختبار درس، مذكرة تأسيس): الرئيسية + نافذة الترقية لباقة «التأسيس والتدريب»
     if (noFound() && foundRoute(h)) { upNm = lockName(h) || _T('التأسيس'); history.replaceState(null, '', location.pathname); h = ''; }
     if (h === 'qall' || h === 'vall' || (!RULES_ON && /^rules(-v)?(\/|$)/.test(h))) { history.replaceState(null, '', location.pathname); return route(); }   // 🗑 الاختبار الشامل وملخص القوانين/القواعد انشالوا: الروابط القديمة ترجع للرئيسية
@@ -1159,8 +1162,8 @@
     if (h === 'admin-adv') { history.replaceState(null, '', location.pathname + (auth.role === 'admin' ? '#admin-home' : '')); return route(); }   // 🗑 المرشدين الأكاديميين انشالوا (المرشد صار المساعد الذكي): الرابط القديم يرجع للوحة
     if (h === 'my-vids') { if (auth.role === 'admin' && auth.teach) return renderMyVids(); location.hash = ''; return; }   // 🎬 المدرس يرفع مقاطعه
     if (h === 'admin-explain' || /^admin-explain\//.test(h)) { if (auth.role === 'admin') return renderExplain(h.slice(14)); location.hash = ''; return; }   // 📚 الشروحات (المالك، والمشرفين للقراءة من v134): شرح المذكرات وتأسيس اللفظي وعرض تأسيس الكمي
-    if (/^admin(-(home|staff|members|subs|pay|unpaid|mkt|vids|settings|regs|free|ai|find|eng))?$/.test(h)) { if (auth.role !== 'admin') { location.hash = ''; return; }
-      const R = { admin: renderAdmin, 'admin-home': renderAdmHome, 'admin-eng': renderEngAdmin, 'admin-staff': renderStaff, 'admin-free': renderFreeUsers, 'admin-ai': renderAiAdmin, 'admin-find': renderFindLog, 'admin-subs': renderSubs, 'admin-pay': renderPay, 'admin-unpaid': renderUnpaid, 'admin-mkt': renderMktAdm, 'admin-vids': renderVids, 'admin-settings': renderSettings, 'admin-regs': renderRegs, 'admin-members': renderMembers };
+    if (/^admin(-(home|staff|members|subs|pay|unpaid|mkt|ann|vids|settings|regs|free|ai|find|eng))?$/.test(h)) { if (auth.role !== 'admin') { location.hash = ''; return; }
+      const R = { admin: renderAdmin, 'admin-home': renderAdmHome, 'admin-eng': renderEngAdmin, 'admin-staff': renderStaff, 'admin-free': renderFreeUsers, 'admin-ai': renderAiAdmin, 'admin-find': renderFindLog, 'admin-subs': renderSubs, 'admin-pay': renderPay, 'admin-unpaid': renderUnpaid, 'admin-mkt': renderMktAdm, 'admin-ann': renderAnnAdm, 'admin-vids': renderVids, 'admin-settings': renderSettings, 'admin-regs': renderRegs, 'admin-members': renderMembers };
       return R[h](); }
     renderHome(); if (joinDlg) subDlg('', _T('صفحة الموقع'), 0, joinPk); else if (upNm != null) upDlg(upNm);
   }
@@ -3063,25 +3066,66 @@
   // 🎉 «أحسنت! وصلت إلى مستوى جديد»
   // 🎁 v137 شهر هدية من المالك («＋ شهر» + «🎁 هدية مجانية»): نافذة «جاك شهر مجاناً» مرة لكل هدية (me → gm = {n, until, at}); «شكراً» = gift_seen
   //    والتنبيه نفسه يوصل جواله من الخادم لو مفعّل التنبيهات (الموقع أو التطبيق المثبّت)
+  //    v150: نفس النافذة لـ«🎁 شهر مجاناً للكل» من صفحة «الإعلانات والهدايا» (me → an، k = gift): G.id = رقم الإرسال، G.l = كلمة المالك، G.x = تجربته هو · «شكراً» = ann_seen
   let GM_ON = 0;
   function gmShow(G) {
-    if (!G || !G.at || !G.until || GM_ON === G.at || lsGet('qg_gm', 0) === G.at || document.querySelector('.gmm')) return;
+    const key = G && (G.id ? 'a' + G.id : G.at);
+    if (!G || !G.at || !G.until || GM_ON === key || (G.id ? anWas(G.id) : lsGet('qg_gm', 0) === G.at) || document.querySelector('.gmm')) return;
     if (document.querySelector('.obm, .advm, .lvm, body > .modal')) { setTimeout(() => gmShow(G), 4000); return; }   // بعد ما يسكّر النافذة اللي قدامه
-    GM_ON = G.at;
+    GM_ON = key;
     const n = Math.max(1, Math.round(+G.n) || 1), nm = firstName(auth && (auth.display || auth.name));
     const tt = EN ? (n === 1 ? 'You got a free month!' : 'You got ' + n + ' free months!') : n === 1 ? 'جاك شهر مجاناً!' : n === 2 ? 'جاك شهرين مجاناً!' : 'جاتك ' + n + ' شهور مجاناً!';   // i18n:skip
     const day = new Date(G.until).toLocaleDateString(EN ? 'en-GB' : 'ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Riyadh' });
     const box = document.createElement('div'); box.className = 'modal gmm';
-    box.innerHTML = `<div class="m lvw gmw" role="dialog" aria-modal="true" aria-labelledby="gmh"><div class="lvw-e" aria-hidden="true">🎁</div>
-      <h3 id="gmh">${esc(tt)}</h3><p>${nm ? _T`تمديد هدية لك يا ${esc(nm)} من Q-Guide 💙` : _T('تمديد هدية لك من Q-Guide 💙')}</p>
+    box.innerHTML = `<div class="m lvw gmw" role="dialog" aria-modal="true" aria-labelledby="gmh">${G.x ? `<span class="bcw-x">${_T('🧪 تجربة: وصلتك أنت بس، وما تغيّر أي تاريخ')}</span>` : ''}<div class="lvw-e" aria-hidden="true">🎁</div>
+      <h3 id="gmh">${esc(tt)}</h3><p>${nm ? _T`تمديد هدية لك يا ${esc(nm)} من Q-Guide 💙` : _T('تمديد هدية لك من Q-Guide 💙')}</p>${G.l ? `<p class="bcw-gl" dir="auto">${esc(G.l)}</p>` : ''}
       <div class="lvw-b gmw-b"><span>${_T('اشتراكك صار ينتهي في')}</span><b>${esc(day)}</b></div>
       <div class="acts c"><button type="button" class="btn gold" id="gmok">${_T('شكراً، يلا نكمّل ▶')}</button></div></div>`;
     document.body.appendChild(box);
     const onK = e => { if (e.key === 'Escape') close(); };
-    const close = () => { box.remove(); document.removeEventListener('keydown', onK); lsSet('qg_gm', G.at); if (auth) api({ op: 'gift_seen', session: auth.session, at: G.at }).catch(() => {}); };
+    const close = () => { box.remove(); document.removeEventListener('keydown', onK);
+      if (G.id) anSeen(G.id, 0); else { lsSet('qg_gm', G.at); if (auth) api({ op: 'gift_seen', session: auth.session, at: G.at }).catch(() => {}); } };
     document.addEventListener('keydown', onK); box.onclick = e => { if (e.target === box) close(); };
     const ok = box.querySelector('#gmok'); ok.onclick = close; ok.focus();
     if (!RM()) { burst(box.querySelector('.gmw-b')); confetti(); }
+  }
+  // 📣 v150 إعلان من المالك (صفحة «الإعلانات والهدايا»، API cf-106): نافذة مرة وحدة (me → an = {id, k, e, t, b, btn, u, m, l, u1, x, at})
+  //    «تمام» = ann_seen · زرها = ann_seen + click ثم يفتح الصفحة أو الرابط · بعدها اللي بعده (next) · رابط التنبيه /p/#an-<id> يفتحها حتى لو شافها
+  //    التطبيق (Google Play): الخادم يشيل زر الشراء، والإعلان اللي فيه سعر ما يوصل أصلاً
+  const AN_LS = 'qg_an';
+  const anWas = id => (lsGet(AN_LS, []) || []).indexOf(id) >= 0;
+  function anSeen(id, click) {
+    const L = (lsGet(AN_LS, []) || []).filter(x => x !== id); L.push(id); lsSet(AN_LS, L.slice(-40));
+    if (!auth) return;
+    api({ op: 'ann_seen', session: auth.session, id, click: click ? 1 : 0 }).then(r => { if (r && r.ok && r.next) setTimeout(() => anShow(r.next), 700); }).catch(() => {});
+  }
+  let AN_ON = 0;
+  function anShow(A, force) {
+    if (!A || !A.id) return;
+    if (A.k === 'gift') return gmShow({ id: A.id, n: A.m, until: A.u1, at: A.at, l: A.l, x: A.x });
+    if (AN_ON === A.id || document.querySelector('.bcm') || (!force && anWas(A.id))) return;
+    if (document.querySelector('.obm, .advm, .lvm, .gmm, body > .modal')) { setTimeout(() => anShow(A, force), 4000); return; }   // بعد ما يسكّر النافذة اللي قدامه
+    AN_ON = A.id;
+    const ext = /^https:\/\//.test(A.u || ''), btn = A.btn && A.u ? (ext ? `<a class="btn gold" id="anb" href="${esc(A.u)}" target="_blank" rel="noopener">${esc(A.btn)} <span aria-hidden="true">↗</span></a>` : `<a class="btn gold" id="anb" href="${esc(A.u)}">${esc(A.btn)}</a>`) : '';
+    const R = remGet(), hint = remSupported() && !(R && R.on) && !('Notification' in window && Notification.permission === 'denied');
+    const box = document.createElement('div'); box.className = 'modal bcm';
+    box.innerHTML = `<div class="m lvw bcw" role="dialog" aria-modal="true" aria-labelledby="anh">${A.x ? `<span class="bcw-x">${_T('🧪 تجربة: وصلتك أنت بس')}</span>` : ''}<div class="lvw-e" aria-hidden="true">${esc(A.e || '📣')}</div>
+      <h3 id="anh" dir="auto">${esc(A.t)}</h3><p class="bcw-t" dir="auto">${esc(A.b)}</p>
+      <div class="acts c">${btn}<button type="button" class="btn ${btn ? 'ghost' : 'gold'}" id="anok">${_T('تمام')}</button></div>
+      ${hint ? `<p class="bcw-n">🔔 <button type="button" class="lnk" id="anrem">${_T('فعّل التنبيهات')}</button> ${_T('عشان يوصلك الجاي على جوالك')}</p>` : ''}</div>`;
+    document.body.appendChild(box);
+    const onK = e => { if (e.key === 'Escape') close(0); };
+    const close = click => { if (!box.isConnected) return; box.remove(); document.removeEventListener('keydown', onK); AN_ON = 0; anSeen(A.id, click); };
+    document.addEventListener('keydown', onK); box.onclick = e => { if (e.target === box) close(0); };
+    box.querySelector('#anok').onclick = () => close(0);
+    const b = box.querySelector('#anb'); if (b) b.onclick = () => close(1);   // الرابط الداخلي يغيّر الصفحة، والخارجي ينفتح في تبويب
+    const rm = box.querySelector('#anrem'); if (rm) rm.onclick = () => { close(0); remDlg(); };
+    (b || box.querySelector('#anok')).focus();
+  }
+  // 🔔 من رابط التنبيه: نجيبه من الخادم ونعرضه (حتى لو شافه قبل)
+  async function anOpen(id) {
+    if (!auth || !id) return;
+    try { const r = await api({ op: 'ann_get', session: auth.session, id }); if (r && r.ok && r.an) setTimeout(() => anShow(r.an, true), 500); } catch (e) {}
   }
   function lvUpDlg(V) {
     if (!V || document.querySelector('.lvm')) return;
@@ -6925,6 +6969,7 @@
     home: ['🏠', 'الرئيسية', 'وش يحتاج قرارك اليوم، وأرقام الموقع في نظرة وحدة.'],
     eng: ['🔤', 'مستويات الإنجليزي', 'مستوى كل طالب في إنجليزي الاختبار: بدأ وين ووصل وين، تغطيته لكلام الأسئلة، وكم يتدرّب في «كلماتي».'],
     students: ['👥', 'الطلاب', 'كل المشتركين: دخولهم ونتائجهم وموعد اشتراكهم. اضغط على أي طالب تفتح بطاقته.'],
+    ann: ['📣', 'الإعلانات والهدايا', 'رسالة موحّدة لكل المشتركين، أو شهر مجاناً للكل: تطلع لهم نافذة في الموقع مرة وحدة، ويوصل تنبيه للي مفعّلين التنبيهات.'],
     ai: ['🎓', 'المرشد الذكي', 'تشغيل المرشد وحدوده اليومية، وآخر شروحاته وبلاغات الطلاب عليها.'],
     find: ['🔎', 'البحث والبلاغات', 'الأسئلة اللي دوّر عنها الطلاب، واللي بلّغوا إنها مو في الدورة.'],
     free: ['🆓', 'الزوار', 'الحسابات المجانية: من وين جاو، وش جرّبوا، ومين اشترك منهم.'],
@@ -6940,8 +6985,8 @@
     staff: ['🛡', 'الفريق', 'المشرفين وصلاحياتهم.'],
     settings: ['⚙️', 'الإعدادات والسجل', 'انتهاء الاشتراكات، تنبيهاتك، النسخ الاحتياطي، وسجل كل اللي صار في اللوحة.'],
   };
-  const ADM_NAV = [['نظرة عامة', ['home']], ['الطلاب', ['students', 'eng', 'ai', 'find', 'free']], ['الاشتراكات', ['subs', 'pay', 'unpaid', 'mkt', 'members', 'regs']], ['المحتوى', ['vids', 'studio', 'explain']], ['النظام', ['staff', 'settings']]];
-  const ADM_HREF = { home: '#admin-home', students: '#admin', eng: '#admin-eng', ai: '#admin-ai', find: '#admin-find', free: '#admin-free', subs: '#admin-subs', pay: '#admin-pay', unpaid: '#admin-unpaid', mkt: '#admin-mkt', members: '#admin-members', regs: '#admin-regs', vids: '#admin-vids', studio: '#studio', explain: '#admin-explain', staff: '#admin-staff', settings: '#admin-settings' };
+  const ADM_NAV = [['نظرة عامة', ['home']], ['الطلاب', ['students', 'ann', 'eng', 'ai', 'find', 'free']], ['الاشتراكات', ['subs', 'pay', 'unpaid', 'mkt', 'members', 'regs']], ['المحتوى', ['vids', 'studio', 'explain']], ['النظام', ['staff', 'settings']]];
+  const ADM_HREF = { home: '#admin-home', students: '#admin', ann: '#admin-ann', eng: '#admin-eng', ai: '#admin-ai', find: '#admin-find', free: '#admin-free', subs: '#admin-subs', pay: '#admin-pay', unpaid: '#admin-unpaid', mkt: '#admin-mkt', members: '#admin-members', regs: '#admin-regs', vids: '#admin-vids', studio: '#studio', explain: '#admin-explain', staff: '#admin-staff', settings: '#admin-settings' };
   const ADM_ALL = { students: 1, staff: 1, studio: 1, explain: 1 };   // يشوفها كل مشرف (الشروحات: قراءة بس، v134) · الباقي للمالك بس
   function admTop(tab) {
     const OW = isOwner(), pg = ADM_PG[tab] || ADM_PG.students, H = ADM.home;
@@ -6988,6 +7033,7 @@
     adm_ban: ['⛔', 'حظر طالب'], adm_unban: ['✅', 'فك الحظر'], adm_kick: ['🚪', 'طرد من الجلسة'], adm_sub_end: ['⛔', 'إنهاء اشتراك'], adm_sub_restore: ['↩️', 'إرجاع اشتراك'], adm_sub_gone: ['🗑', 'حذف من القائمة'], adm_sub_end_all: ['⛔', 'إنهاء كل الاشتراكات'], adm_sub_restore_all: ['↩️', 'تراجع عن إنهاء الكل'],
     adm_sub_set: ['💳', 'تغيير نوع الاشتراك'], adm_sub_pkg: ['📦', 'تغيير باقة طالب'], adm_sub_dates: ['📅', 'تعديل موعد الاشتراك'], adm_members_add: ['➕', 'إضافة مشتركين'], adm_members_remove: ['➖', 'حذف مشترك'], adm_staff_add: ['🛡', 'إضافة مشرف'], adm_staff_remove: ['🛡', 'حذف مشرف'], adm_staff_teach: ['👨‍🏫', 'ربط حساب مدرس'],
     adm_cm_del: ['🗑', 'حذف تعليق تحت مقطع'], adm_reg_act: ['📝', 'قرار على تسجيل'], adm_salla_set: ['🛍', 'إعدادات سلة'], adm_salla_link: ['🔗', 'ربط طلب سلة'], adm_salla_hide: ['🙈', 'إخفاء طلب'], adm_pay_open: ['💳', 'الدفع للزوار'], adm_ai_set: ['🤖', 'إعدادات المرشد'], adm_reset_exam: ['🧪', 'تصفير اختبار محاكي'], adm_reset_results: ['🧹', 'تصفير نتائج'],
+    adm_ann_send: ['📣', 'إعلان أو هدية للكل'], adm_ann_stop: ['⏹', 'إيقاف إعلان'], adm_ann_del: ['🗑', 'حذف تجربة إعلان'],   // 📣 v150
     adm_profile: ['👤', 'تعديل ملف طالب'], adm_cfg_set: ['⚙️', 'تغيير الإعدادات'], adm_backup_now: ['💾', 'نسخ احتياطي يدوي'], adm_err_clear: ['🧹', 'مسح سجل الأخطاء'], adm_pf_set: ['📧', 'إيميل «وش وقّفك؟» التلقائي'], adm_pf_wa: ['💬', 'تواصل على واتساب'], adm_pf_hide: ['🙈', 'إخفاء من «ما كمّلوا الدفع»'], adm_mkt_set: ['🤝', 'مسوّق'], adm_mkt_del: ['🗑', 'حذف مسوّق'], adm_mkt_pay: ['💸', 'دفعة لمسوّق'], adm_mkt_pay_del: ['🗑', 'حذف دفعة مسوّق'], adm_mkt_order: ['🎟', 'تصحيح كوبون طلب'], adm_mkt_fees: ['💳', 'رسوم الدفع للمسوّقين'], adm_ref_set: ['🎁', 'إعدادات «ادعُ صديقك»'], adm_tg_setup: ['🤖', 'ربط بوت تيليقرام'] };
   const evRow = e => { const T = EV_T[e.kind] || ['•', e.kind], sys = !/^adm_/.test(e.kind), who = String(e.who || '');
     const sub = [sys ? '' : who && who.indexOf('@') > 0 ? 'بواسطة ' + who.split('@')[0] : '', e.target, e.note].filter(Boolean).map(esc).join(' · ');
@@ -7674,6 +7720,256 @@
       if (!await QGDlg.confirm('تحفظ الرسوم الجديدة؟\nالحساب يتعدّل لكل الطلبات (القديمة والجديدة) عند كل المسوّقين.', { ok: 'حفظ' })) return;
       act({ op: 'adm_mkt_fees', fees }, '✓ انحفظت الرسوم');
     };
+  }
+
+  // ---------- 📣 الإعلانات والهدايا (#admin-ann · ops adm_ann*، v150 + API cf-106، طلب المالك 28 نوفمبر 2026) ----------
+  // «عطني واجهة اقدر اسوي اعلانات موحدة واشياء موحدة مثل اني اعطي شهر مجاناً تمديد للكل وتطلع لهم رسالة ومثلاً عن مداد واشتراك مداد الشهر يجيهم اشعار»
+  // 📣 إعلان: قالب، أيقونة، عنوان ≤ 60، نص ≤ 400، زر اختياري (صفحة من الموقع أو رابط https) ← نافذة مرة وحدة عند الطالب + تنبيه للي مفعّلين التنبيهات
+  // 🎁 شهر مجاناً للكل: الحساب قبل (adm_ann_dry، ما يكتب شي) + تأكيد بكتابة العدد · 🧪 تجربة = حسابه هو بس (الهدية فيها ما تغيّر أي تاريخ)
+  // معاينة حيّة (جوال / كمبيوتر + شكل التنبيه + وش يصير في تطبيق Google Play) · السجل: كم وصلهم، كم فتحوه، كم ضغطوا الزر، التنبيهات · المسودة في sessionStorage.qg_anf
+  const AN_TPL = {
+    medad: ['🎁 مداد بلس', { emo: '🎁', title: 'شهر «مداد بلس» مجاناً لك', body: 'اشتراكك في Q-Guide معه شهر مجاني في «مداد بلس»: دفتر تكتب فيه بالقلم وتحل على ملفات PDF.\nادخل مداد بنفس إيميلك في Q-Guide ويتفعّل لك الشهر.', btn: 'افتح مداد', to: 'x', url: 'https://medad.website', pay: 1 }],
+    feat: ['🆕 ميزة جديدة', { emo: '🆕', title: 'جديد في Q-Guide', body: '', btn: '', to: '#', url: '', pay: 0 }],
+    rem: ['⏰ تذكير', { emo: '⏰', title: 'لا تنسى خطتك اليوم', body: 'كم سؤال اليوم يقرّبك من درجتك. افتح خطتك وكمّل من وين وقفت.', btn: 'افتح خطتي', to: '#plan', url: '', pay: 0 }],
+    blank: ['✍️ فاضي', { emo: '📣', title: '', body: '', btn: '', to: '#', url: '', pay: 0 }],
+  };
+  const AN_EMO = ['📣', '🎁', '🆕', '⏰', '🎉', '📚'];
+  const AN_TO = [['#', 'الرئيسية'], ['#me', 'ملفي'], ['#plan', 'خطتي'], ['#advisor', 'مرشدي'], ['#sharh', 'الشرح والمدرسين'], ['#words', 'كلماتي'], ['#skills', 'مهاراتي'], ['#wb-q', 'مذكرة الكمي'], ['#wb-v', 'مذكرة اللفظي'], ['#arena', 'الساحة'], ['#board', 'لوحة الصدارة'], ['x', '🔗 رابط برّا الموقع']];
+  const AN_DAYS = [[3, '3 أيام'], [7, 'أسبوع'], [14, 'أسبوعين'], [30, 'شهر']];
+  const AN_AUD = { test: ['🧪 تجربة', ''], all: ['👥 كل المشتركين', ''], train: ['📦 باقة التدريب', ''], full: ['📦 التأسيس والتدريب', 'ومعهم القدامى'] };
+  const AN_AUD_T = { test: 'حسابك أنت بس', all: 'كل المشتركين', train: 'باقة التدريب', full: 'التأسيس والتدريب' };
+  const AN_PRICE = /ريال|﷼|ر\.\s?س|\bSAR\b|\briyals?\b|[0-9٠-٩]\s*[%٪]|[%٪]\s*[0-9٠-٩]|خصم|تخفيض|سعر/i;   // نفس الخادم (ann.js PRICE_RE): سعر أو خصم = ما يطلع في التطبيق
+  const anKey = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  const AN0 = () => Object.assign({ tab: 'a', tpl: 'medad', aud: 'test', over: 0, push: 1, days: 14, pv: 'm', months: 1, line: '', gaud: 'test', gover: 0, gpush: 1, k: anKey(), gk: anKey() }, AN_TPL.medad[1]);
+  let ANF = (() => { try { const v = JSON.parse(sessionStorage.getItem('qg_anf') || 'null'); if (v && v.k && v.gk) return Object.assign(AN0(), v); } catch (e) {} return AN0(); })();
+  let ANDRY = null, ANDT = 0, ANBUSY = false;
+  const anSave = () => { try { sessionStorage.setItem('qg_anf', JSON.stringify(ANF)); } catch (e) {} };
+  const anLen = s => [...String(s || '')].length;
+  const anDay = t => { const d = new Date(t), y = new Date().getFullYear(); return d.toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', Object.assign({ day: 'numeric', month: 'long', timeZone: 'Asia/Riyadh' }, d.getFullYear() !== y ? { year: 'numeric' } : {})); };
+  const anTime = t => new Date(t).toLocaleTimeString('ar-SA-u-nu-latn', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Riyadh' });
+  const anMon = m => +m === 2 ? 'شهرين' : +m === 3 ? '3 شهور' : 'شهر';
+  const anDev = n => n === 1 ? 'جهاز واحد' : n === 2 ? 'جهازين' : n >= 3 && n <= 10 ? n + ' أجهزة' : n + ' جهاز';
+  const anDrySig = () => JSON.stringify([ANF.gaud, ANF.gover ? 1 : 0, +ANF.months || 1]);
+  const anDryOk = () => !!(ANDRY && ANDRY.sig === anDrySig());
+  // كم يوصله، وكم منهم مفعّل التنبيهات (من أرقام adm_ann) — الهدية ما تحسب اللي ما له موعد نهاية
+  function anCount(D, tab) {
+    const g = tab === 'g', aud = g ? ANF.gaud : ANF.aud, over = g ? ANF.gover : ANF.over;
+    if (aud === 'test') return { n: 1, pu: 0, test: 1 };
+    const A = ((D && D.aud) || {})[aud] || {};
+    return g ? { n: (over ? A.go : A.g) || 0, pu: (over ? A.gpu2 : A.gpu) || 0 } : { n: (over ? (A.n || 0) + (A.past || 0) : A.n) || 0, pu: (over ? A.pu2 : A.pu) || 0 };
+  }
+  async function renderAnnAdm() {
+    document.title = 'الإعلانات والهدايا | Q-Guide';
+    const top = () => { app.innerHTML = admTop('ann'); bindCtl(); $('#admref').onclick = () => { ADM.ann = null; ANDRY = null; renderAnnAdm(); }; };
+    top();
+    try { await admLoadStaff(); if (!isOwner()) { location.hash = '#admin'; return; } ADM.ann = await admCall({ op: 'adm_ann' }); }
+    catch (e) { const a = $('#adm'); if (a) a.innerHTML = `<div class="sum">تعذّر التحميل: ${esc(e.message)}</div>`; return; }
+    if (location.hash !== '#admin-ann') return;
+    top(); paintAnnAdm();
+  }
+  function paintAnnAdm() {
+    const W = $('#adm'), D = ADM.ann; if (!W || !D) return;
+    const all = (D.aud || {}).all || {}, gift = ANF.tab === 'g';
+    const tile = (ic, b, t) => `<div class="sbt"><span class="i" aria-hidden="true">${ic}</span><b>${b}</b><span>${t}</span></div>`;
+    W.innerHTML = `<div class="stf subs bcpg">
+      <div class="sbtiles">${tile('👥', all.n || 0, 'مشترك نشط')}${tile('🔔', all.pu || 0, 'فعّلوا التنبيهات على جوالهم')}${tile('📣', D.sent || 0, 'إعلانات أرسلتها')}${tile('🎁', D.gifts || 0, 'هدايا للكل')}</div>
+      <div class="bc-tabs" role="tablist" aria-label="وش ترسل؟">
+        <button type="button" role="tab" aria-selected="${!gift}" class="${gift ? '' : 'on'}" data-antab="a">📣 إعلان جديد<small>نافذة في الموقع + تنبيه</small></button>
+        <button type="button" role="tab" aria-selected="${gift}" class="${gift ? 'on' : ''}" data-antab="g">🎁 شهر مجاناً للكل<small>تمديد هدية لكل مشترك</small></button></div>
+      <div class="bc-grid">${gift ? anGiftForm(D) : anMsgForm(D)}<aside class="bc-pv" id="anpv" aria-label="المعاينة"></aside></div>
+      ${anHist(D)}</div>`;
+    anPv(); anBind(W);
+    if (gift && ANF.gaud !== 'test' && !anDryOk()) anDry();
+  }
+  const anAudHtml = (D, sel, tab) => `<div class="bc-aud" role="radiogroup" aria-label="مين يوصله">${Object.keys(AN_AUD).map(k => {
+    const A = ((D.aud || {})[k]) || {}, n = tab === 'g' ? A.g : A.n;
+    const sub = k === 'test' ? (tab === 'g' ? 'حسابك أنت بس، وما يتغيّر أي تاريخ' : 'حسابك أنت بس') : nStu(n || 0) + (AN_AUD[k][1] ? '، ' + AN_AUD[k][1] : '');
+    return `<label class="${k === 'test' ? 't' : ''}${sel === k ? ' on' : ''}"><input type="radio" name="aud" value="${k}"${sel === k ? ' checked' : ''}><b>${AN_AUD[k][0]}</b><small>${sub}</small></label>`; }).join('')}</div>`;
+  function anOverHtml(D, tab) {
+    const g = tab === 'g', aud = g ? ANF.gaud : ANF.aud; if (aud === 'test') return '';
+    const p = (((D.aud || {})[aud]) || {}).past || 0; if (!p) return '';
+    const t = p === 1 ? 'طالب واحد خلصت مدته وما أنهيت اشتراكه' : p === 2 ? 'طالبين خلصت مدتهم وما أنهيت اشتراكهم' : nStu(p) + ' خلصت مدتهم وما أنهيت اشتراكهم';
+    return `<label class="bc-chk"><input type="checkbox" name="over"${(g ? ANF.gover : ANF.over) ? ' checked' : ''}><span>ومعهم ${t}<small>${g ? 'ينحسب لهم الشهر من اليوم' : 'يشوفون الإعلان مثل الباقين'}</small></span></label>`;
+  }
+  function anPushLine(D, tab) {
+    const c = anCount(D, tab); if (c.test) return 'يوصل أجهزتك اللي مفعّل فيها التنبيهات';
+    return c.pu ? `يوصل ${c.pu === 1 ? 'طالب واحد مفعّل' : c.pu === 2 ? 'طالبين مفعّلين' : c.pu + ' مفعّلين'} التنبيهات، والباقي يشوفون النافذة` : 'ما فيه أحد منهم مفعّل التنبيهات: يشوفون النافذة بس';
+  }
+  function anMsgForm(D) {
+    const F = ANF, c = anCount(D, 'a'), ext = F.to === 'x';
+    return `<form class="bc-f" id="anf" autocomplete="off" novalidate>
+      <div class="bc-blk"><span class="bc-lb">ابدأ من قالب</span><div class="bc-tpl">${Object.entries(AN_TPL).map(([k, [t]]) => `<button type="button" data-antpl="${k}" class="${F.tpl === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>
+      <div class="bc-blk"><span class="bc-lb">الأيقونة</span><div class="bc-emo" role="radiogroup" aria-label="الأيقونة">${AN_EMO.map(e => `<button type="button" role="radio" aria-checked="${F.emo === e}" data-anemo="${e}" class="${F.emo === e ? 'on' : ''}">${e}</button>`).join('')}</div></div>
+      <label class="bc-in"><span>العنوان <small dir="ltr" id="anc-title">${anLen(F.title)} / 60</small></span><input name="title" maxlength="80" value="${esc(F.title)}" placeholder="مثلاً: جديد في Q-Guide" dir="auto"></label>
+      <label class="bc-in"><span>النص <small dir="ltr" id="anc-body">${anLen(F.body)} / 400</small></span><textarea name="body" rows="4" maxlength="500" placeholder="اكتب اللي تبي توصله للطلاب" dir="auto">${esc(F.body)}</textarea></label>
+      <div class="bc-row2"><label class="bc-in"><span>زر (اختياري)</span><input name="btn" maxlength="30" value="${esc(F.btn)}" placeholder="مثلاً: افتح مداد" dir="auto"></label>
+        <label class="bc-in"><span>يفتح</span><select name="to">${AN_TO.map(([v, t]) => `<option value="${v}"${F.to === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>
+      ${ext ? `<label class="bc-in"><span>الرابط</span><input name="url" dir="ltr" inputmode="url" maxlength="300" value="${esc(F.url)}" placeholder="https://"></label>` : ''}
+      <label class="bc-chk"><input type="checkbox" name="pay"${F.pay ? ' checked' : ''}><span>🛒 فيه شراء أو اشتراك مدفوع<small>قوقل بلاي يمنع الشراء داخل التطبيق: في تطبيق Google Play يطلع الإعلان بدون الزر.</small></span></label>
+      <div class="bc-blk"><span class="bc-lb">مين يوصله؟</span>${anAudHtml(D, F.aud, 'a')}${anOverHtml(D, 'a')}</div>
+      <div class="bc-blk"><span class="bc-lb">كيف يوصلهم؟</span><div class="bc-two">
+        <label class="bc-chk lock"><input type="checkbox" checked disabled><span>🪟 نافذة في الموقع<small>مرة وحدة، أول ما يفتح الموقع أو التطبيق</small></span></label>
+        <label class="bc-chk"><input type="checkbox" name="push"${F.push ? ' checked' : ''}><span>🔔 تنبيه على الجوال<small>${anPushLine(D, 'a')}</small></span></label></div>
+        <label class="bc-in"><span>النافذة تطلع للي ما فتحوا الموقع لين</span><select name="days">${AN_DAYS.map(([d, t]) => `<option value="${d}"${+F.days === d ? ' selected' : ''}>${t} (${anDay(Date.now() + d * 864e5)})</option>`).join('')}</select></label></div>
+      <div class="bc-go"><button type="submit" class="btn gold" id="ango">${F.aud === 'test' ? '🧪 أرسل التجربة لحسابي' : '📣 أرسل لـ ' + nStu(c.n)}</button><p class="mut">${F.aud === 'test' ? 'التجربة توصلك أنت بس: تطلع لك النافذة هنا الحين، والتنبيه على أجهزتك. بعدها اختر مين يوصله وأرسل.' : 'يطلب منك تأكيد قبل ما يتنفّذ. بعد الإرسال تقدر توقف النافذة للي ما فتحوها.'}</p></div>
+    </form>`;
+  }
+  function anGiftForm(D) {
+    const F = ANF, a = F.gaud, last = D.last, n = anDryOk() ? ANDRY.n : anCount(D, 'g').n;
+    return `<form class="bc-f gift" id="anf" autocomplete="off" novalidate>
+      <p class="bc-lead">كل مشترك ينضاف له شهر على موعد نهاية اشتراكه، وتطلع له نافذة «🎁 جاك شهر مجاناً» فيها تاريخه الجديد، ويوصله تنبيه لو مفعّله.</p>
+      <div class="bc-blk"><span class="bc-lb">كم شهر؟</span><div><div class="sbseg" role="radiogroup" aria-label="كم شهر">${[[1, 'شهر'], [2, 'شهرين']].map(([m, t]) => `<button type="button" role="radio" aria-checked="${+F.months === m}" data-anm="${m}" class="${+F.months === m ? 'on' : ''}">${t}</button>`).join('')}</div></div></div>
+      <div class="bc-blk"><span class="bc-lb">مين يستفيد؟</span>${anAudHtml(D, a, 'g')}${anOverHtml(D, 'g')}</div>
+      <label class="bc-in"><span>كلمة مع الهدية (اختياري) <small dir="ltr" id="anc-line">${anLen(F.line)} / 120</small></span><input name="line" maxlength="140" value="${esc(F.line)}" placeholder="مثلاً: بمناسبة إطلاق تطبيق Q-Guide 🎉" dir="auto"></label>
+      <label class="bc-chk"><input type="checkbox" name="gpush"${F.gpush ? ' checked' : ''}><span>🔔 تنبيه على الجوال<small>${anPushLine(D, 'g')}</small></span></label>
+      ${a === 'test' ? '' : `<div class="bc-dry" id="andry">${anDryHtml()}</div>`}
+      ${last && a !== 'test' && Date.now() - last.at < 60 * 864e5 ? `<p class="bc-warn">⚠️ آخر مرة أعطيت الكل: ${anDay(last.at)} (${nStu(last.n)}، ${anMon(last.months)}). هذي بتكون هدية ثانية فوقها.</p>` : ''}
+      <div class="bc-go"><button type="submit" class="btn gold" id="ango"${a !== 'test' && !anDryOk() ? ' disabled' : ''}>${a === 'test' ? '🧪 جرّب الهدية على حسابك' : `🎁 أعط ${nStu(n)} ${anMon(F.months)} مجاناً`}</button><p class="mut">${a === 'test' ? 'تطلع لك نافذة الهدية والتنبيه مثل الطالب بالضبط، وما يتغيّر أي تاريخ.' : 'يطلب منك تكتب العدد للتأكيد قبل ما يتنفّذ.'}</p></div>
+    </form>`;
+  }
+  function anDryHtml() {
+    if (!anDryOk()) return '<div class="bc-dryh">🔎 أحسب لك مين بيستفيد…</div>';
+    const R = ANDRY, ex = (R.ex || [])[0];
+    return `<div class="bc-dryh">🔎 حسبتها لك قبل ما تعطي<small>ما تغيّر شي للحين</small></div>
+      <div class="bc-dryn"><div class="g"><b>${R.n}</b><span>${R.n === 1 ? 'طالب بينضاف له' : 'طالب بينضاف لهم'} ${anMon(R.months)}</span></div><div><b>${R.pu}</b><span>منهم يوصلهم تنبيه</span></div><div><b>${R.past}</b><span>خلصت مدتهم (ما يدخلون)</span></div></div>
+      <ul class="bc-ex">${ex ? `<li>📅 مثال: ${ex.past ? `اللي خلصت مدته يصير ينتهي <b>${anDay(ex.u1)}</b> (من اليوم)` : `اللي ينتهي اشتراكه <b>${anDay(ex.u0)}</b> ← يصير <b>${anDay(ex.u1)}</b>`}</li>` : ''}
+        <li>🛡 ما يدخل المشرفين ولا المنتهي اشتراكهم ولا المحظورين${R.nodate ? (R.nodate === 1 ? '، ولا مشترك واحد ما له موعد نهاية' : `، ولا ${R.nodate} ما لهم موعد نهاية`) : ''}</li></ul>
+      <p class="bc-ok">✓ كل طالب ياخذ الهدية مرة وحدة بس، حتى لو انضغط الزر مرتين.</p>`;
+  }
+  async function anDry() {
+    const sig = anDrySig(), q = { op: 'adm_ann_dry', kind: 'gift', aud: ANF.gaud, over: ANF.gover ? 1 : 0, months: +ANF.months || 1 };
+    clearTimeout(ANDT);
+    ANDT = setTimeout(async () => {
+      try { const r = await admCall(q); ANDRY = Object.assign(r, { sig }); } catch (e) { ANDRY = null; toast('ما قدرت أحسب: ' + e.message); }
+      if (location.hash === '#admin-ann' && ANF.tab === 'g' && sig === anDrySig()) paintAnnAdm();
+    }, 200);
+  }
+  function anPvMsg() {
+    const F = ANF, ext = F.to === 'x', has = !!(F.btn && (!ext || /^https:\/\/\S{4,}/.test(F.url || '')));
+    return `<div class="m lvw bcw"><div class="lvw-e" aria-hidden="true">${esc(F.emo || '📣')}</div><h3 dir="auto">${esc(F.title || 'العنوان')}</h3><p class="bcw-t" dir="auto">${esc(F.body || 'النص يطلع هنا')}</p>
+      <div class="acts c">${has ? `<span class="btn gold">${esc(F.btn)}${ext ? ' ↗' : ''}</span>` : ''}<span class="btn ${has ? 'ghost' : 'gold'}">تمام</span></div>
+      <p class="bcw-n">🔔 <span class="lnk">فعّل التنبيهات</span> عشان يوصلك الجاي على جوالك</p></div>`;
+  }
+  function anGiftDay() { const ex = anDryOk() && (ANDRY.ex || [])[0]; return ex ? ex.u1 : (d => { d.setMonth(d.getMonth() + (+ANF.months || 1)); return d.getTime(); })(new Date()); }
+  function anPvGift() {
+    const F = ANF, day = new Date(anGiftDay()).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Riyadh' });
+    return `<div class="m lvw gmw"><div class="lvw-e" aria-hidden="true">🎁</div><h3>${+F.months === 2 ? 'جاك شهرين مجاناً!' : 'جاك شهر مجاناً!'}</h3><p>تمديد هدية لك يا سارة من Q-Guide 💙</p>${F.line ? `<p class="bcw-gl" dir="auto">${esc(F.line)}</p>` : ''}
+      <div class="lvw-b gmw-b"><span>اشتراكك صار ينتهي في</span><b>${day}</b></div><div class="acts c"><span class="btn gold">شكراً، يلا نكمّل ▶</span></div></div>`;
+  }
+  function anAppLine() {
+    const F = ANF;
+    if (AN_PRICE.test((F.title || '') + ' ' + (F.body || ''))) return '📱 في تطبيق Google Play: ما يطلع، لأن في النص سعر أو خصم (قوقل بلاي يمنعها داخل التطبيق). يشوفه الطالب لما يفتح الموقع من المتصفح.';
+    return F.btn && F.pay ? `📱 في تطبيق Google Play: نفس الإعلان بدون زر «${esc(F.btn)}».` : '📱 في تطبيق Google Play: نفس الإعلان.';
+  }
+  function anPv() {
+    const P = $('#anpv'); if (!P) return;
+    const F = ANF, gift = F.tab === 'g', pv = F.pv === 'd' ? 'd' : 'm';
+    const scr = `<div class="bc-fk-top"><img src="/assets/logo.png" alt="">Q-Guide</div><div class="bc-fk"></div><div class="bc-fk s"></div><div class="bc-fk"></div><div class="bc-fk s"></div><div class="bc-fk"></div><div class="modal bc-mod">${gift ? anPvGift() : anPvMsg()}</div>`;
+    const frame = pv === 'd' ? `<div class="bc-desk"><div class="bc-desk-bar"><i></i><i></i><i></i><span dir="ltr">q-guide.online</span></div><div class="bc-scr">${scr}</div></div>` : `<div class="bc-phone"><div class="bc-scr">${scr}</div></div>`;
+    const nt = gift ? ['🎁 ' + (+F.months === 2 ? 'جاك شهرين مجاناً' : 'جاك شهر مجاناً'), 'تمديد هدية من Q-Guide: اشتراكك صار ينتهي ' + anDay(anGiftDay()) + '.' + (F.line ? ' ' + F.line : '')]
+      : [(F.emo ? F.emo + ' ' : '') + (F.title || 'العنوان'), String(F.body || 'النص').replace(/\s*\n+\s*/g, ' ')];
+    P.innerHTML = `<div class="bc-pvh"><b>👁 كذا يشوفه الطالب</b><div class="sbseg"><button type="button" data-anpv="m" class="${pv === 'm' ? 'on' : ''}">📱 جوال</button><button type="button" data-anpv="d" class="${pv === 'd' ? 'on' : ''}">💻 كمبيوتر</button></div></div>${frame}
+      <div class="bc-ntfl">🔔 التنبيه على الجوال${(gift ? F.gpush : F.push) ? '' : ' (طفّيته)'}</div><div class="bc-ntf${(gift ? F.gpush : F.push) ? '' : ' off'}"><img src="/assets/icon-192.png" alt=""><div><div class="h"><span>Q-Guide</span><span>الحين</span></div><b dir="auto">${esc(nt[0])}</b><span dir="auto">${esc(nt[1])}</span></div></div>
+      ${gift ? '' : `<p class="bc-app">${anAppLine()}</p>`}`;
+    P.querySelectorAll('[data-anpv]').forEach(b => b.onclick = () => { ANF.pv = b.dataset.anpv; anSave(); anPv(); });
+  }
+  function anHist(D) {
+    const L = D.list || [], t = Date.now();
+    const nb = (v, s, cls) => `<div class="bc-hn${cls ? ' ' + cls : ''}"><b>${v}</b><small>${s}</small></div>`;
+    const row = a => {
+      const gift = a.kind === 'gift', test = !!a.test, live = !gift && a.st === 'done' && (!a.until || a.until > t), pct = a.n ? Math.round(a.seen * 100 / a.n) : 0;
+      const chip = a.st === 'run' ? '<span class="mk-chip end">⏳ ما كمل</span>' : test ? '<span class="mk-chip end">🧪 تجربة</span>' : gift ? '<span class="mk-chip on">✓ تم</span>' : a.st === 'stop' ? '<span class="mk-chip">⏹ أوقفته</span>' : live ? `<span class="mk-chip on">شغّال لين ${anDay(a.until)}</span>` : '<span class="mk-chip">انتهت مدته</span>';
+      const ttl = gift ? anMon(a.months) + ' مجاناً' + (test ? '' : ' للكل') : a.title;
+      const third = !gift && a.btn ? 'clk' : 'push', pushTxt = a.push ? (a.wait ? `${a.ps}<small> +${a.wait}</small>` : String(a.ps)) : '—';
+      const sub = [test ? 'تجربة على حسابك' : AN_AUD_T[a.aud] + (a.over ? ' + اللي خلصت مدتهم' : ''), anDay(a.at) + '، ' + anTime(a.at),
+        third === 'clk' && a.push ? '🔔 التنبيه وصل ' + anDev(a.ps) + (a.wait ? ` (${a.wait} بالطريق)` : '') : '', gift && a.line ? '«' + a.line + '»' : ''].filter(Boolean).join(' · ');
+      return `<div class="bc-h${test ? ' t' : ''}"><span class="bc-hi" aria-hidden="true">${test ? '🧪' : esc(a.emo || (gift ? '🎁' : '📣'))}</span>
+        <div class="bc-hm"><b dir="auto">${esc(ttl)}</b><small>${esc(sub)}</small></div>
+        ${nb(a.n, gift ? (test ? 'وصلتك' : 'انضاف لهم') : test ? 'وصلك' : 'وصلهم')}
+        ${nb(test ? (a.seen ? '✓' : '—') : a.seen + (a.n ? `<small> ${pct}%</small>` : ''), test ? 'فتحته' : gift ? 'شافوا النافذة' : 'فتحوه', 'g')}
+        ${third === 'clk' ? nb(test ? (a.clk ? '✓' : '—') : a.clk, test ? 'ضغطت الزر' : 'ضغطوا الزر') : nb(pushTxt, 'أجهزة وصلها التنبيه')}
+        ${chip}${test ? `<button type="button" class="lnk dng" data-andel="${a.id}">🗑 احذف</button>` : live ? `<button type="button" class="lnk dng" data-anstop="${a.id}">⏹ أوقفه</button>` : '<span></span>'}</div>`;
+    };
+    return `<h3 class="sh">📜 اللي أرسلته وأعطيته</h3>${L.length ? `<div class="bc-hist">${L.map(row).join('')}</div>` : '<p class="mut ohempty">ما أرسلت شي للحين. جرّب أول إعلان على حسابك.</p>'}`;
+  }
+  function anBind(W) {
+    const f = W.querySelector('#anf'), gift = ANF.tab === 'g';
+    W.querySelectorAll('[data-antab]').forEach(b => b.onclick = () => { if (ANF.tab === b.dataset.antab) return; ANF.tab = b.dataset.antab; anSave(); paintAnnAdm(); });
+    W.querySelectorAll('[data-antpl]').forEach(b => b.onclick = async () => {
+      const k = b.dataset.antpl, T = AN_TPL[k][1], cur = AN_TPL[ANF.tpl] && AN_TPL[ANF.tpl][1];
+      const mine = (ANF.title || ANF.body) && !(cur && cur.title === ANF.title && cur.body === ANF.body);   // كتب نص من عنده
+      if (mine && !await QGDlg.confirm('تبدّل اللي كتبته بالقالب؟', { ok: 'بدّل' })) return;
+      Object.assign(ANF, T, { tpl: k }); anSave(); paintAnnAdm();
+      const fi = $(`#anf [name=${T.title ? 'body' : 'title'}]`); if (fi) fi.focus();
+    });
+    W.querySelectorAll('[data-anemo]').forEach(b => b.onclick = () => { ANF.emo = b.dataset.anemo; anSave(); W.querySelectorAll('[data-anemo]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); }); anPv(); });
+    W.querySelectorAll('[data-anm]').forEach(b => b.onclick = () => { ANF.months = +b.dataset.anm; anSave(); paintAnnAdm(); });
+    if (f) {
+      f.addEventListener('input', e => {
+        const el = e.target, k = el.name; if (!['title', 'body', 'btn', 'url', 'line'].includes(k)) return;
+        ANF[k] = el.value; anSave();
+        const cn = $('#anc-' + k), mx = { title: 60, body: 400, line: 120 }[k]; if (cn) { const L = anLen(el.value); cn.textContent = L + ' / ' + mx; cn.classList.toggle('over', L > mx); }
+        anPv();
+      });
+      f.addEventListener('change', e => {
+        const el = e.target, k = el.name;
+        if (k === 'aud') { if (gift) ANF.gaud = el.value; else ANF.aud = el.value; anSave(); return paintAnnAdm(); }
+        if (k === 'over') { if (gift) ANF.gover = el.checked ? 1 : 0; else ANF.over = el.checked ? 1 : 0; anSave(); return paintAnnAdm(); }
+        if (k === 'push' || k === 'gpush' || k === 'pay') { ANF[k] = el.checked ? 1 : 0; anSave(); return anPv(); }
+        if (k === 'to') { ANF.to = el.value; anSave(); paintAnnAdm(); const u = $('#anf [name=url]'); if (u) u.focus(); return; }
+        if (k === 'days') { ANF.days = +el.value; anSave(); }
+      });
+      f.onsubmit = e => { e.preventDefault(); anGo(); };
+    }
+    W.querySelectorAll('[data-anstop]').forEach(b => b.onclick = async () => {
+      if (!await QGDlg.confirm('توقف هالإعلان؟\nاللي ما فتحوه للحين ما تطلع لهم النافذة، والتنبيهات اللي ما انرسلت تنلغى.', { ok: '⏹ أوقفه', danger: true })) return;
+      try { ADM.ann = await admCall({ op: 'adm_ann_stop', id: +b.dataset.anstop }); toast('⏹ وقف الإعلان'); paintAnnAdm(); } catch (e) { toast('ما وقف: ' + e.message); }
+    });
+    W.querySelectorAll('[data-andel]').forEach(b => b.onclick = async () => {
+      if (!await QGDlg.confirm('تحذف هالتجربة من السجل؟', { ok: 'حذف', danger: true })) return;
+      try { ADM.ann = await admCall({ op: 'adm_ann_del', id: +b.dataset.andel }); toast('🗑 انحذفت التجربة'); paintAnnAdm(); } catch (e) { toast('ما انحذفت: ' + e.message); }
+    });
+  }
+  async function anGo() {
+    if (ANBUSY) return;
+    const F = ANF, gift = F.tab === 'g', D = ADM.ann || {}, aud = gift ? F.gaud : F.aud, test = aud === 'test';
+    let body;
+    if (gift) body = { op: 'adm_ann_send', k: F.gk, kind: 'gift', aud, over: F.gover ? 1 : 0, months: +F.months || 1, line: F.line.trim(), push: F.gpush ? 1 : 0 };
+    else {
+      const ext = F.to === 'x', btn = F.btn.trim(), url = btn ? (ext ? (F.url || '').trim() : F.to) : '', fo = n => { const x = $(`#anf [name=${n}]`); if (x) x.focus(); };
+      if (!F.title.trim()) { toast('اكتب العنوان'); return fo('title'); }
+      if (!F.body.trim()) { toast('اكتب النص'); return fo('body'); }
+      if (anLen(F.title.trim()) > 60 || anLen(F.body.trim()) > 400) { toast('النص أطول من اللازم: قصّره شوي'); return fo(anLen(F.title.trim()) > 60 ? 'title' : 'body'); }
+      if (btn && ext && !/^https:\/\/[^\s"'<>\\]{4,300}$/.test(url)) { toast('رابط الزر لازم يبدأ بـ https://'); return fo('url'); }
+      body = { op: 'adm_ann_send', k: F.k, kind: 'msg', aud, over: F.over ? 1 : 0, emo: F.emo, title: F.title, body: F.body, btn, url, pay: F.pay ? 1 : 0, push: F.push ? 1 : 0, days: +F.days || 14 };
+    }
+    if (!test) {
+      if (gift) {
+        if (!anDryOk()) { toast('لحظة، أحسب العدد…'); return anDry(); }
+        const R = ANDRY, n = R.n; if (!n) { toast('ما فيه أحد في هالاختيار'); return; }
+        const v = await QGDlg.prompt(`بينضاف ${anMon(F.months)} مجاناً لـ ${nStu(n)}، وتطلع لهم نافذة الهدية${F.gpush && R.pu ? `، ويوصل تنبيه لـ ${R.pu} منهم` : ''}.\nالهدية ما تنلغى بضغطة وحدة.\n\nاكتب العدد ${n} للتأكيد:`, '', { title: '🎁 تأكيد الهدية', ok: '🎁 أعطهم الهدية', placeholder: String(n) });
+        if (v === null) return;
+        if (Number(String(v).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '')) !== n) { toast('العدد ما يطابق، ما تنفّذ شي'); return; }
+        body.confirm = n;
+      } else {
+        const c = anCount(D, 'a'); if (!c.n) { toast('ما فيه أحد في هالاختيار'); return; }
+        if (!await QGDlg.confirm(`بيوصل الإعلان «${F.title.trim()}» لـ ${nStu(c.n)}: نافذة في الموقع${F.push && c.pu ? `، وتنبيه لـ ${c.pu} مفعّلين التنبيهات` : ''}.\nبعد الإرسال ما ينسحب، بس تقدر توقف النافذة للي ما فتحوها.`, { title: '📣 تأكيد الإرسال', ok: '📣 أرسل الحين' })) return;
+        body.confirm = c.n;
+      }
+    }
+    ANBUSY = true; const go = $('#ango'); if (go) { go.disabled = true; go.textContent = '⏳ لحظة…'; }
+    try {
+      const r = await admCall(body);
+      if (gift) ANF.gk = anKey(); else ANF.k = anKey(); anSave();   // المسودة الجاية لها مفتاح جديد (نفس المفتاح = ما يتكرر الإرسال)
+      const dv = anDev(r.ps);
+      toast(test ? (r.ps ? `✓ وصلتك التجربة: النافذة الحين، والتنبيه على ${dv}` : '✓ وصلتك التجربة: النافذة الحين (ما فيه جهاز مفعّل فيه التنبيهات بحسابك)')
+        : gift ? `🎁 انضاف ${anMon(F.months)} لـ ${nStu(r.n)}` + (r.skipped ? ` (${nStu(r.skipped)} تغيّر موعدهم وقت الإرسال: اضغط الزر مرة ثانية يكمّلهم)` : '') : `📣 انرسل لـ ${nStu(r.n)}` + (r.pq ? '، والتنبيهات بالطريق' : ''));
+      if (test && r.id) anOpen(r.id);   // 🧪 تطلع له النافذة نفسها الحين
+      ANDRY = null; ADM.ann = await admCall({ op: 'adm_ann' });
+    } catch (e) {
+      toast(/تغيّر/.test(e.message) ? e.message : 'ما انرسل: ' + e.message);
+      if (/تغيّر/.test(e.message)) { ANDRY = null; try { ADM.ann = await admCall({ op: 'adm_ann' }); } catch (x) {} }
+    } finally { ANBUSY = false; if (location.hash === '#admin-ann') paintAnnAdm(); }
   }
 
   // ---------- 🎬 المقاطع: الرفع للموقع + حسابات المدرسين ----------

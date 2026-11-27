@@ -2459,5 +2459,9 @@
  "الطلب اللي ينسترجع مبلغه ما ينحسب.": "A refunded order doesn't count.",
  "كم طالب استخدم كوبونك، وصافي الربح، ونصيبك.": "How many students used your coupon, the net profit, and your share.",
  "افتحها ‹": "Open it ›",
- "المتبقي لك": "Still owed to you"
+ "المتبقي لك": "Still owed to you",
+ "🧪 تجربة: وصلتك أنت بس، وما تغيّر أي تاريخ": "🧪 Test: sent to you only, no date changed",
+ "🧪 تجربة: وصلتك أنت بس": "🧪 Test: sent to you only",
+ "فعّل التنبيهات": "Turn on notifications",
+ "عشان يوصلك الجاي على جوالك": "to get the next one on your phone"
 }
