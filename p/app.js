@@ -471,7 +471,7 @@
   setInterval(heartbeat, 3 * 60 * 1000);
 
   // ---------- 🆓 الزائر: المسارات المفتوحة + نافذة الاشتراك ----------
-  const freeRoute = h => h === '' || h === 'paid' || h === 'me' || h === 'sharh' || /^sharh-(salman|abdullah|talal)(\/[ft])?$/.test(h) || h === 'arena' || /^duel-[A-Za-z0-9]{6}$/.test(h) || h === 'board-arena' || h === 'level' || h === 'find' || h === 'results' || /^[qv]1(@\d+)?$/.test(h) || freeVid(watchKey(h));
+  const freeRoute = h => h === '' || h === 'paid' || h === 'me' || h === 'mkt' || h === 'sharh' || /^sharh-(salman|abdullah|talal)(\/[ft])?$/.test(h) || h === 'arena' || /^duel-[A-Za-z0-9]{6}$/.test(h) || h === 'board-arena' || h === 'level' || h === 'find' || h === 'results' || /^[qv]1(@\d+)?$/.test(h) || freeVid(watchKey(h));
   function lockName(h) {
     const m = /^([qv])(\d+)/.exec(h); if (m) return SET_NAME(m[1] + m[2]);
     if (/^sub-t\d{1,2}$/.test(h)) return _T('الاختبار المحاكي ') + h.slice(5);
@@ -856,6 +856,77 @@
     const sb = $('#ivs'); if (sb) sb.onclick = () => { navigator.share({ text: txt }).catch(() => {}); };
   }
 
+  // ---------- 🤝 لوحة المسوّق (#mkt، v148 + API cf-104، طلب المالك 27 نوفمبر 2026): المسوّق يدخل بإيميله ويشوف أرقام كوبونه بس ----------
+  //    كم طالب استخدم كوبونه، اللي دفعوه، رسوم الدفع (نسبة مدى / البطاقة + 1 ريال + ضريبة 15% على الرسوم = اللي تخصمه سلة)، الصافي، ونصيبه بنسبة عقده، واللي وصله.
+  //    بدون أسماء ولا إيميلات ولا جوالات ولا أرقام طلبات (السيرفر ما يرسلها أصلاً: رقم الطلب المدفوع اللي ما تفعّل يقدر أحد يفعّله على حسابه).
+  //    المالك يفتح #mkt-<الكود> من صفحة المسوّقين ويشوفها مثل ما يشوفها المسوّق.
+  const MK_PM = () => ({ mada: _T('مدى'), credit_card: _T('بطاقة ائتمانية'), apple_pay: _T('آبل باي'), stc_pay: _T('إس تي سي باي'), other: _T('طريقة دفع ثانية'), bank: _T('تحويل بنكي'), free: _T('مجاني') });
+  const mkM = v => (Math.round((Number(v) || 0) * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const mkPct = v => String(Math.round((Number(v) || 0) * 100) / 100);
+  const mkDayS = t => new Date(t).toLocaleDateString(EN ? 'en-GB' : 'ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Riyadh' });
+  async function renderMktMe(code) {
+    document.title = _T('لوحة المسوّق | Q-Guide');
+    const back = code ? '#admin-mkt' : '#me';
+    app.innerHTML = topbar(_T`<span class="ttl">🤝 لوحة المسوّق</span><span class="sp"></span>`, `<a class="ib" href="${back}" title="${_T('رجوع')}" aria-label="${_T('رجوع')}">→</a>`) + '<main class="wrap mkp"><div class="center" style="padding:60px 0"><div class="spin" style="margin:0 auto"></div></div></main>';
+    bindCtl();
+    let R; try { R = await api(Object.assign({ op: 'mkt_me', session: auth.session }, code ? { code } : {})); } catch (e) { R = null; }
+    if (location.hash !== '#mkt' + (code ? '-' + code : '')) return;
+    const W = $('.mkp'); if (!W) return;
+    if (R && !R.ok && (R.error === 'kicked' || R.error === 'session')) return logout(esc(R.msg || ''));
+    if (!R || !R.ok) { W.innerHTML = `<div class="sum">${esc((R && R.msg) || _T('تعذّر تحميل أرقامك، تأكد من النت وحدّث الصفحة.'))}</div>`; return; }
+    if (!R.mk.length) {
+      W.innerHTML = `<section class="mk-c mk-none"><span class="mk-bi" aria-hidden="true">🤝</span><h1>${_T('لوحة المسوّق')}</h1>
+        <p>${code ? _T('ما لقيت مسوّق بهالكوبون.') : _T('حسابك مو مربوط بكوبون مسوّق.')}</p>
+        ${code ? '' : `<p class="mut">${_T('لو أنت مسوّق مع Q-Guide، أرسل لنا الإيميل اللي تدخل فيه الموقع، ونربطه بكوبونك.')}</p><a class="btn" href="${waUrl()}"${TGT}>${_T('💬 كلّمنا على واتساب')}</a>`}</section>`;
+      return;
+    }
+    W.innerHTML = (R.pv ? `<div class="rgsync warn mk-pv">👑 <span>${_T('معاينة: هذي الصفحة مثل ما يشوفها المسوّق بالضبط.')}</span></div>` : '')
+      + R.mk.map(m => mkMeCard(m, R)).join('')
+      + `<p class="mut mk-foot">${_T('الأرقام تتحدّث لحالها مع كل طلب. ما نعرض أسماء الطلاب ولا بياناتهم.')}</p>
+        <div class="mk-sup"><a class="btn ghost" href="${waUrl()}"${TGT}>${_T('💬 عندك سؤال؟ كلّمنا على واتساب')}</a></div>`;
+  }
+  function mkMeCard(m, R) {
+    const T = m.T, now = R.now || Date.now(), live = !m.end || now < m.end, F = R.fees || {}, PM = MK_PM();
+    const kindT = k => k === 'renew' ? _T('تجديد') : k === 'again' ? _T('اشتراك ثاني بكوبونك') : _T('أول اشتراك');
+    const pkgT = (p, n) => (p === 'full' ? _T('التأسيس والتدريب') : _T('التدريب')) + (n ? ' · ' + mDur(n) : '');
+    const fr = k => F[k] ? `${mkPct(F[k][0])}% + ${mkPct(F[k][1])}` : '';
+    const tile = (ic, v, t, cls) => `<div class="mk-t${cls ? ' ' + cls : ''}"><span class="mk-ti" aria-hidden="true">${ic}</span><b>${v}</b><span>${t}</span></div>`;
+    const tiles = tile('👥', T.stu, _T('طلاب استخدموا كوبونك'))
+      + tile('🧾', T.orders, T.renew ? _T`طلبات (منها ${T.renew} تجديد)` : _T('طلبات'))
+      + tile('💳', mkM(T.amt), _T('اللي دفعوه (ريال)'))
+      + tile('➖', mkM(T.fee + T.fv), _T('رسوم الدفع وضريبتها'))
+      + tile('📊', mkM(T.net), _T('صافي الربح'))
+      + tile('💰', mkM(T.share), _T`نصيبك (${mkPct(m.pct)}%)`, 'gold')
+      + tile('✅', mkM(T.out), _T('وصلك'))
+      + tile('⏳', mkM(T.owed), _T('المتبقي لك'), T.owed > 0 ? 'due' : '');
+    const rows = m.rows.length ? `<div class="mk-rows" role="table" aria-label="${_T('طلبات كوبونك')}">
+        <div class="mk-r mk-rh" role="row"><span role="columnheader">${_T('التاريخ')}</span><span role="columnheader">${_T('الطلب')}</span><span role="columnheader">${_T('طريقة الدفع')}</span><span role="columnheader">${_T('دفع')}</span><span role="columnheader">${_T('الرسوم')}</span><span role="columnheader">${_T('الصافي')}</span><span role="columnheader">${_T('نصيبك')}</span></div>
+        ${m.rows.map(r => { const bad = r.st === 'refund'; return `<div class="mk-r${bad ? ' bad' : ''}" role="row">
+          <span class="mk-d" role="cell">${mkDayS(r.at)}</span>
+          <span class="mk-k" role="cell"><b>${kindT(r.kind)}</b><small>${pkgT(r.pkg, r.months)}</small></span>
+          <span class="mk-p" role="cell">${esc(PM[r.pm] || '—')}</span>
+          <span class="mk-v" role="cell" data-l="${_T('دفع')}">${mkM(r.amt)}</span>
+          <span class="mk-v" role="cell" data-l="${_T('الرسوم')}">${bad ? '—' : mkM(r.fee + r.fv)}</span>
+          <span class="mk-v" role="cell" data-l="${_T('الصافي')}">${bad ? '—' : mkM(r.net)}</span>
+          <span class="mk-v mk-s" role="cell" data-l="${_T('نصيبك')}">${bad ? _T('↩️ مسترجع') : mkM(r.share)}</span></div>`; }).join('')}
+      </div>` : `<p class="mut mk-empty">${_T('ما استخدم أحد كوبونك للحين. أول ما يدفع طالب بكوبونك يطلع هنا.')}</p>`;
+    return `<section class="mk-h" aria-label="${_T('كوبونك')}">
+        <div class="mk-ht"><span class="mk-bi" aria-hidden="true">🎟</span><div class="mk-hc"><small>${_T('كوبونك')}</small><b dir="ltr">${esc(m.code)}</b></div>
+          <span class="mk-st${live ? ' on' : ''}">${live ? (m.end ? _T`✓ العقد شغّال لين ${meDay(m.end)}` : _T('✓ العقد شغّال')) : _T`انتهى العقد ${meDay(m.end)}`}</span></div>
+        <p class="mk-hp">${_T`نسبتك ${mkPct(m.pct)}% من صافي الربح`}${m.disc ? ' · ' + _T`خصم الطالب بكوبونك ${mkPct(m.disc)}%` : ''}</p>
+        ${live ? '' : `<p class="mk-hn">${_T('العقد خلص، وتجديدات الطلاب اللي جو من كوبونك تنحسب لك.')}</p>`}
+      </section>
+      <section class="mk-tiles" aria-label="${_T('أرقامك')}">${tiles}</section>
+      <section class="mk-c"><h2>${_T('طلبات كوبونك')}</h2>${rows}</section>
+      ${m.pays.length ? `<section class="mk-c"><h2>${_T('اللي وصلك')}</h2><ul class="mk-pays">${m.pays.map(p => `<li><span>${mkDayS(p.at)}</span><b>${mkM(p.amt)} ${_T('ريال')}</b></li>`).join('')}</ul></section>` : ''}
+      <section class="mk-c"><h2>${_T('كيف ينحسب نصيبك؟')}</h2><ol class="mk-how">
+        <li>${_T('المبلغ اللي ينحسب هو اللي دفعه الطالب بعد خصم كوبونك.')}</li>
+        <li>${_T`ننقص منه رسوم الدفع اللي تاخذها سلة: مدى ${fr('mada')} ريال، والبطاقة الائتمانية ${fr('credit_card')} ريال، وإس تي سي باي ${fr('stc_pay')} ريال، وفوقها ضريبة ${mkPct(F.vat)}% على الرسوم نفسها.`}</li>
+        <li>${_T`الباقي هو صافي الربح، ونصيبك ${mkPct(m.pct)}% منه.`}</li>
+        <li>${_T('لو الطالب اللي جا من كوبونك جدّد اشتراكه بعدين، التجديد ينحسب لك حتى بعد ما يخلص العقد.')}</li>
+        <li>${_T('الطلب اللي ينسترجع مبلغه ما ينحسب.')}</li></ol></section>`;
+  }
+
   // ---------- 🏆 نتائج طلابنا (نوفمبر 2026): درجات حقيقية أرسلها طلاب الدورة للمالك — شريط للزائر في الرئيسية + صفحة #results (نفس قسم #results في صفحة الموقع الرئيسية) ----------
   //    الصور في /assets/results/ (rN.jpg = حلقة الدرجة · rN-full.jpg = صفحة النتيجة) بدون أسماء ولا أرقام؛ والكلام كلام الطلاب نفسهم بدون أسمائهم
   //    🙈 v137: كلام الطالب الثاني فيه اسم سلمان، فالزائر والمشرفين ومقطع التيك توك (pub) ياخذون أول جملتين من كلامه بس
@@ -1066,6 +1137,7 @@
     if (h === 'advisor') return renderAdvisor();   // 🎓 مرشدك الأكاديمي
     if (h === 'me') return renderProfile();   // 👤 ملفي
     if (h === 'invite') return renderInvite();   // 🎁 ادعُ صديقك
+    if (h === 'mkt' || /^mkt-[A-Za-z0-9_-]{2,30}$/.test(h)) return renderMktMe(h.length > 4 ? h.slice(4) : '');   // 🤝 لوحة المسوّق (v148): أرقام كوبونه · #mkt-<الكود> = معاينة المالك
     if (h === 'sharh') return renderSharh();
     if (h === 'results') return renderResults();   // 🏆 نتائج طلابنا
     const tm = /^sharh-(salman|abdullah|talal)(?:\/([ft]))?$/.exec(h); if (tm) return renderTeach(tm[1], tm[2]);   // 👨‍🏫 صفحة المدرس: /f التأسيس · /t التدريب
@@ -1087,8 +1159,8 @@
     if (h === 'admin-adv') { history.replaceState(null, '', location.pathname + (auth.role === 'admin' ? '#admin-home' : '')); return route(); }   // 🗑 المرشدين الأكاديميين انشالوا (المرشد صار المساعد الذكي): الرابط القديم يرجع للوحة
     if (h === 'my-vids') { if (auth.role === 'admin' && auth.teach) return renderMyVids(); location.hash = ''; return; }   // 🎬 المدرس يرفع مقاطعه
     if (h === 'admin-explain' || /^admin-explain\//.test(h)) { if (auth.role === 'admin') return renderExplain(h.slice(14)); location.hash = ''; return; }   // 📚 الشروحات (المالك، والمشرفين للقراءة من v134): شرح المذكرات وتأسيس اللفظي وعرض تأسيس الكمي
-    if (/^admin(-(home|staff|members|subs|pay|unpaid|vids|settings|regs|free|ai|find|eng))?$/.test(h)) { if (auth.role !== 'admin') { location.hash = ''; return; }
-      const R = { admin: renderAdmin, 'admin-home': renderAdmHome, 'admin-eng': renderEngAdmin, 'admin-staff': renderStaff, 'admin-free': renderFreeUsers, 'admin-ai': renderAiAdmin, 'admin-find': renderFindLog, 'admin-subs': renderSubs, 'admin-pay': renderPay, 'admin-unpaid': renderUnpaid, 'admin-vids': renderVids, 'admin-settings': renderSettings, 'admin-regs': renderRegs, 'admin-members': renderMembers };
+    if (/^admin(-(home|staff|members|subs|pay|unpaid|mkt|vids|settings|regs|free|ai|find|eng))?$/.test(h)) { if (auth.role !== 'admin') { location.hash = ''; return; }
+      const R = { admin: renderAdmin, 'admin-home': renderAdmHome, 'admin-eng': renderEngAdmin, 'admin-staff': renderStaff, 'admin-free': renderFreeUsers, 'admin-ai': renderAiAdmin, 'admin-find': renderFindLog, 'admin-subs': renderSubs, 'admin-pay': renderPay, 'admin-unpaid': renderUnpaid, 'admin-mkt': renderMktAdm, 'admin-vids': renderVids, 'admin-settings': renderSettings, 'admin-regs': renderRegs, 'admin-members': renderMembers };
       return R[h](); }
     renderHome(); if (joinDlg) subDlg('', _T('صفحة الموقع'), 0, joinPk); else if (upNm != null) upDlg(upNm);
   }
@@ -1096,13 +1168,13 @@
 
   // 📱 شريط التنقل تحت في الجوال (الصفحات الرئيسية بس، مو داخل حل الأسئلة ولا الساحة ولا الإدارة): الرئيسية · الشرح · مرشدي · الساحة · ملفي
   //    زر «مرشدي» في النص: المشترك يفتح صفحة مرشده (#advisor)، والزائر يفتح محادثة المرشد. الزر العائم ينخفي في الجوال لما الشريط موجود.
-  const TB_ON = h => h === '' || /^(sharh(-(salman|abdullah|talal)(\/[ft])?)?|advisor|me|invite|skills|plan|notes|badges|words)$/.test(h) || /^board/.test(h) || /^vocab/.test(h);
+  const TB_ON = h => h === '' || /^(sharh(-(salman|abdullah|talal)(\/[ft])?)?|advisor|me|invite|mkt|skills|plan|notes|badges|words)$/.test(h) || /^board/.test(h) || /^vocab/.test(h);
   function tabbar(h) { try { tabbar0(h); } catch (e) { CERR('tabbar: ' + (e && e.message)); } }
   function tabbar0(h) {
     let el = document.querySelector('.tbar'); const on = !!auth && h != null && TB_ON(h);
     document.documentElement.classList.toggle('tb-on', on);
     if (!on) { if (el) el.remove(); return; }
-    const cur = h === '' ? 'home' : /^sharh/.test(h) ? 'sharh' : h === 'advisor' ? 'adv' : h === 'me' || h === 'invite' ? 'me' : '';
+    const cur = h === '' ? 'home' : /^sharh/.test(h) ? 'sharh' : h === 'advisor' ? 'adv' : h === 'me' || h === 'invite' || h === 'mkt' ? 'me' : '';
     const it = (k, href, ic, t) => `<a class="tb${cur === k ? ' on' : ''}" href="${href}"${cur === k ? ' aria-current="page"' : ''}><span class="tbi" aria-hidden="true">${ic}</span><span class="tbl">${t}</span></a>`;
     if (!el) { el = document.createElement('nav'); el.className = 'tbar'; document.body.appendChild(el); }
     el.setAttribute('dir', EN ? 'ltr' : 'rtl'); el.setAttribute('aria-label', _T('التنقل الرئيسي'));
@@ -5875,6 +5947,8 @@
     }
     // 🎁 «ادعُ صديقك»: للمشترك اشتراكه شغّال والبرنامج شغّال
     const invCard = !APP && !['staff', 'free', 'ended'].includes(S.state) && auth.ref > 0 ? _T`<section class="mecard meinv"><a class="meinv-a" href="#invite"><span class="meinv-i" aria-hidden="true">🎁</span><span class="meinv-t"><b>ادعُ صديقك</b><span>${_T`إذا اشترك صديقك من رابطك، تاخذون الاثنين ${refDays(auth.ref)} مجاناً.`}</span></span><span class="meinv-go">رابطك ‹</span></a></section>` : '';
+    // 🤝 v148: حسابه مربوط بكوبون مسوّق (profile.mkt) ← بطاقة «لوحة المسوّق» (تنخفي في تطبيق Google Play مع «ادعُ صديقك»)
+    const mkCard = P.mkt > 0 && !APP ? _T`<section class="mecard meinv mkcard"><a class="meinv-a" href="#mkt"><span class="meinv-i" aria-hidden="true">🤝</span><span class="meinv-t"><b>لوحة المسوّق</b><span>كم طالب استخدم كوبونك، وصافي الربح، ونصيبك.</span></span><span class="meinv-go">افتحها ‹</span></a></section>` : '';
     // 🖼 الصورة: ارفع صورة · صورة قناتك في يوتيوب · أشكال جاهزة · بدون صورة — تتغيّر على طول
     const cur = P.avatar || '', opt = (u, inner, t, cls) => `<button type="button" class="meopt${cls ? ' ' + cls : ''}${u === cur ? ' on' : ''}" data-u="${esc(u)}" title="${t}" aria-label="${t}" aria-pressed="${u === cur}">${inner}</button>`;
     const avs = `<label class="meopt up" title="${_T('ارفع صورة من جهازك')}"><span aria-hidden="true">📷</span><small>${_T('ارفع صورة')}</small><input type="file" id="me-file" accept="image/*" hidden></label>`
@@ -5888,7 +5962,7 @@
         <div class="mehx"><h1>${esc(name)}</h1><span class="memail" dir="ltr">${esc(P.email || auth.email || '')}</span>
           <div class="mechips"><span class="mechip s-${S.state || 'active'}">${chip}</span>${P.school ? `<span class="mechip">🏫 ${esc(P.school)}</span>` : ''}</div></div>
       </section>
-      <section class="mecard" aria-labelledby="me-h1"><h2 id="me-h1">📅 اشتراكك</h2>${subHtml}</section>${invCard}
+      <section class="mecard" aria-labelledby="me-h1"><h2 id="me-h1">📅 اشتراكك</h2>${subHtml}</section>${invCard}${mkCard}
       <section class="mecard" aria-labelledby="me-h2"><h2 id="me-h2">✏️ بياناتك</h2>
         <div class="mefields"><label class="mef"><span>اسمك في لوحة الصدارة</span><input id="me-name" maxlength="30" autocomplete="nickname" value="${esc(name)}"></label>
           <label class="mef"><span>مدرستك</span><input id="me-school" maxlength="60" placeholder="مثال: ثانوية الملك فهد" value="${esc(P.school || '')}"></label></div>
@@ -6674,7 +6748,7 @@
   // 🛍 الدفع عن طريق سلة: حالة الربط (السر · المتجر · رابط المنتج) + فتحه للزوار + الطلبات (اللي بدون إيميل تربطه أنت بالطالب)
   const SL_PM = { credit_card: 'بطاقة', mada: 'مدى', apple_pay: 'Apple Pay', stc_pay: 'STC Pay', google_pay: 'Google Pay', bank: 'تحويل بنكي', cod: 'عند الاستلام', tabby_installment: 'تابي', tamara_installment: 'تمارا', paypal: 'PayPal', free: 'مجاني' };
   const SL_SRC = { field: '✍️ من خانة المنتج', customer: '📧 إيميل حسابه في سلة', owner: '👤 ربطته أنت', claim: '🔢 كتب رقم الطلب', link: '🔗 من رابطه الخاص' };
-  const SL_EV = { 'order.created': 'طلب جديد', 'order.updated': 'تحديث طلب', 'order.status.updated': 'تغيّرت حالة طلب', 'order.payment.updated': 'تحديث الدفع', 'order.cancelled': 'انلغى طلب', 'order.refunded': 'استرجاع مبلغ', 'order.deleted': 'انحذف طلب', 'app.store.authorize': 'ربط المتجر', 'app.installed': 'تثبيت التطبيق', 'app.uninstalled': 'إزالة التطبيق', 'app.updated': 'تحديث التطبيق', pull: 'جلب الطلبات', claim: 'تفعيل برقم الطلب', mail: 'إيميل من سلة', link: 'رابط دفع خاص', cart: 'سلة جديدة' };
+  const SL_EV = { 'order.created': 'طلب جديد', 'order.updated': 'تحديث طلب', 'order.status.updated': 'تغيّرت حالة طلب', 'order.payment.updated': 'تحديث الدفع', 'order.cancelled': 'انلغى طلب', 'order.refunded': 'استرجاع مبلغ', 'order.deleted': 'انحذف طلب', 'app.store.authorize': 'ربط المتجر', 'app.installed': 'تثبيت التطبيق', 'app.uninstalled': 'إزالة التطبيق', 'app.updated': 'تحديث التطبيق', pull: 'جلب الطلبات', claim: 'تفعيل برقم الطلب', mail: 'إيميل من سلة', link: 'رابط دفع خاص', cart: 'سلة جديدة', coupon: 'كوبون على سلة' };
   const slState = o => o.applied_at ? (o.bad ? ['warn', '⚠️ انلغى بعد التفعيل', 'راجعه وأنهِ اشتراكه لو لازم'] : ['ok', '✅ تفعّل', o.until ? `لين ${admDay(o.until)}${o.months > 1 ? ` · ${o.months} شهور` : ''}` : ''])
     : o.paid === 1 ? (!o.email || o.note === SL_WAIT ? (slStuck(o) ? ['warn', '⚠️ ما فعّله صاحبه للحين', 'كلّمه على جواله، أو اضغط «🔗 ربط»'] : ['na', '⏳ ينتظر رقم الطلب', 'الطالب يفعّله بنفسه من الموقع']) : ['warn', '⚠️ ما تفعّل', o.note || ''])
     : o.paid === -1 ? ['na', '↩️ ملغي أو مسترجع', o.stn || ''] : ['na', '⏳ بانتظار الدفع', o.stn || ''];
@@ -6856,6 +6930,7 @@
     free: ['🆓', 'الزوار', 'الحسابات المجانية: من وين جاو، وش جرّبوا، ومين اشترك منهم.'],
     subs: ['💳', 'الاشتراكات', 'نوع اشتراك كل طالب وموعد نهايته: مدّد، عدّل، أو أنهِ الاشتراك.'],
     pay: ['💰', 'المدفوعات', 'الدفع من الموقع عن طريق سلة وتاب: الطلبات وحالتها وإعدادات الدفع.'],
+    mkt: ['🤝', 'المسوّقين', 'كوبون كل مسوّق: كم طالب استخدمه، اللي دفعوه، رسوم الدفع، الصافي، ونصيبه — وتسجّل اللي حوّلته له.'],
     unpaid: ['🛒', 'ما كمّلوا الدفع', 'اللي بدأوا الاشتراك وما دفعوا: رقمهم ووين وقفوا، وتكلّمهم على واتساب بضغطة.'],
     members: ['➕', 'إضافة يدوية', 'أضف طالب بإيميله مباشرة (مجاني أو تحويل) بدون ما يدفع من الموقع.'],
     regs: ['📝', 'التسجيلات', 'طلبات فورم التسجيل القديم (الشيت): أكّد أو ارفض.'],
@@ -6865,8 +6940,8 @@
     staff: ['🛡', 'الفريق', 'المشرفين وصلاحياتهم.'],
     settings: ['⚙️', 'الإعدادات والسجل', 'انتهاء الاشتراكات، تنبيهاتك، النسخ الاحتياطي، وسجل كل اللي صار في اللوحة.'],
   };
-  const ADM_NAV = [['نظرة عامة', ['home']], ['الطلاب', ['students', 'eng', 'ai', 'find', 'free']], ['الاشتراكات', ['subs', 'pay', 'unpaid', 'members', 'regs']], ['المحتوى', ['vids', 'studio', 'explain']], ['النظام', ['staff', 'settings']]];
-  const ADM_HREF = { home: '#admin-home', students: '#admin', eng: '#admin-eng', ai: '#admin-ai', find: '#admin-find', free: '#admin-free', subs: '#admin-subs', pay: '#admin-pay', unpaid: '#admin-unpaid', members: '#admin-members', regs: '#admin-regs', vids: '#admin-vids', studio: '#studio', explain: '#admin-explain', staff: '#admin-staff', settings: '#admin-settings' };
+  const ADM_NAV = [['نظرة عامة', ['home']], ['الطلاب', ['students', 'eng', 'ai', 'find', 'free']], ['الاشتراكات', ['subs', 'pay', 'unpaid', 'mkt', 'members', 'regs']], ['المحتوى', ['vids', 'studio', 'explain']], ['النظام', ['staff', 'settings']]];
+  const ADM_HREF = { home: '#admin-home', students: '#admin', eng: '#admin-eng', ai: '#admin-ai', find: '#admin-find', free: '#admin-free', subs: '#admin-subs', pay: '#admin-pay', unpaid: '#admin-unpaid', mkt: '#admin-mkt', members: '#admin-members', regs: '#admin-regs', vids: '#admin-vids', studio: '#studio', explain: '#admin-explain', staff: '#admin-staff', settings: '#admin-settings' };
   const ADM_ALL = { students: 1, staff: 1, studio: 1, explain: 1 };   // يشوفها كل مشرف (الشروحات: قراءة بس، v134) · الباقي للمالك بس
   function admTop(tab) {
     const OW = isOwner(), pg = ADM_PG[tab] || ADM_PG.students, H = ADM.home;
@@ -6913,7 +6988,7 @@
     adm_ban: ['⛔', 'حظر طالب'], adm_unban: ['✅', 'فك الحظر'], adm_kick: ['🚪', 'طرد من الجلسة'], adm_sub_end: ['⛔', 'إنهاء اشتراك'], adm_sub_restore: ['↩️', 'إرجاع اشتراك'], adm_sub_gone: ['🗑', 'حذف من القائمة'], adm_sub_end_all: ['⛔', 'إنهاء كل الاشتراكات'], adm_sub_restore_all: ['↩️', 'تراجع عن إنهاء الكل'],
     adm_sub_set: ['💳', 'تغيير نوع الاشتراك'], adm_sub_pkg: ['📦', 'تغيير باقة طالب'], adm_sub_dates: ['📅', 'تعديل موعد الاشتراك'], adm_members_add: ['➕', 'إضافة مشتركين'], adm_members_remove: ['➖', 'حذف مشترك'], adm_staff_add: ['🛡', 'إضافة مشرف'], adm_staff_remove: ['🛡', 'حذف مشرف'], adm_staff_teach: ['👨‍🏫', 'ربط حساب مدرس'],
     adm_cm_del: ['🗑', 'حذف تعليق تحت مقطع'], adm_reg_act: ['📝', 'قرار على تسجيل'], adm_salla_set: ['🛍', 'إعدادات سلة'], adm_salla_link: ['🔗', 'ربط طلب سلة'], adm_salla_hide: ['🙈', 'إخفاء طلب'], adm_pay_open: ['💳', 'الدفع للزوار'], adm_ai_set: ['🤖', 'إعدادات المرشد'], adm_reset_exam: ['🧪', 'تصفير اختبار محاكي'], adm_reset_results: ['🧹', 'تصفير نتائج'],
-    adm_profile: ['👤', 'تعديل ملف طالب'], adm_cfg_set: ['⚙️', 'تغيير الإعدادات'], adm_backup_now: ['💾', 'نسخ احتياطي يدوي'], adm_err_clear: ['🧹', 'مسح سجل الأخطاء'], adm_pf_set: ['📧', 'إيميل «وش وقّفك؟» التلقائي'], adm_pf_wa: ['💬', 'تواصل على واتساب'], adm_pf_hide: ['🙈', 'إخفاء من «ما كمّلوا الدفع»'], adm_ref_set: ['🎁', 'إعدادات «ادعُ صديقك»'], adm_tg_setup: ['🤖', 'ربط بوت تيليقرام'] };
+    adm_profile: ['👤', 'تعديل ملف طالب'], adm_cfg_set: ['⚙️', 'تغيير الإعدادات'], adm_backup_now: ['💾', 'نسخ احتياطي يدوي'], adm_err_clear: ['🧹', 'مسح سجل الأخطاء'], adm_pf_set: ['📧', 'إيميل «وش وقّفك؟» التلقائي'], adm_pf_wa: ['💬', 'تواصل على واتساب'], adm_pf_hide: ['🙈', 'إخفاء من «ما كمّلوا الدفع»'], adm_mkt_set: ['🤝', 'مسوّق'], adm_mkt_del: ['🗑', 'حذف مسوّق'], adm_mkt_pay: ['💸', 'دفعة لمسوّق'], adm_mkt_pay_del: ['🗑', 'حذف دفعة مسوّق'], adm_mkt_order: ['🎟', 'تصحيح كوبون طلب'], adm_mkt_fees: ['💳', 'رسوم الدفع للمسوّقين'], adm_ref_set: ['🎁', 'إعدادات «ادعُ صديقك»'], adm_tg_setup: ['🤖', 'ربط بوت تيليقرام'] };
   const evRow = e => { const T = EV_T[e.kind] || ['•', e.kind], sys = !/^adm_/.test(e.kind), who = String(e.who || '');
     const sub = [sys ? '' : who && who.indexOf('@') > 0 ? 'بواسطة ' + who.split('@')[0] : '', e.target, e.note].filter(Boolean).map(esc).join(' · ');
     return `<li class="ev${sys ? ' sys' : ''}"><span class="evi" aria-hidden="true">${T[0]}</span><span class="evx"><b>${T[1]}${sys && who.indexOf('@') > 0 ? ` <small class="ltr">${esc(who)}</small>` : ''}</b><small>${sub || '—'}</small></span>${e.amt ? `<span class="evamt"><bdi>${sar(e.amt)}</bdi> ريال</span>` : ''}<time>${fmtD(e.at)}</time></li>`; };
@@ -7475,6 +7550,130 @@
     const mb = W.querySelector('#pfmail'); if (mb) mb.onclick = async () => {
       if (!await QGDlg.confirm(M.on ? 'توقف إيميل «وش وقّفك؟» التلقائي؟\nاللي يضغط «ادفع» وما يكمّل ما يوصله إيميل، وتقدر تكلّمه من هنا.' : 'تشغّل إيميل «وش وقّفك؟» التلقائي؟\nيوصل بعد ساعة من آخر ضغطة «ادفع»، مرة وحدة لكل شخص.', M.on ? { ok: '⏸ إيقاف', danger: true } : { ok: '▶️ تشغيل' })) return;
       mb.disabled = true; act({ op: 'adm_pf_set', mail: M.on ? 0 : 1 }, M.on ? '⏸ وقّفت الإيميل التلقائي' : '▶️ الإيميل التلقائي شغّال'); };
+  }
+
+  // ---------- 🤝 المسوّقين (#admin-mkt · op adm_mkt، v148 + API cf-104، طلب المالك 27 نوفمبر 2026) ----------
+  // كل مسوّق = كوبون في سلة + نسبته من الصافي + مدة عقده + إيميله (يفتح صفحته #mkt بنفس الإيميل). الأرقام من الطلبات: أول اشتراك بكوبونه، اشتراك ثاني بكوبونه،
+  // وتجديد الطالب اللي جا منه (حتى بعد العقد). الكوبون يوصل من أتمتة «Q-Guide · بريد الكوبون» في سلة (إيميل «تطبيق كوبون على السلة»)، والطلبات اللي قبلها تتصحح من هنا.
+  const MK_KIND = { first: 'أول اشتراك', again: 'اشتراك ثاني بكوبونه', renew: 'تجديد' };
+  const MK_SRC = { mail: '📧 من إيميل سلة', owner: '✍️ صحّحته أنت', salla: '🛍 قريته من سلة' };
+  const MK_PMA = { mada: 'مدى', credit_card: 'بطاقة ائتمانية', apple_pay: 'آبل باي', stc_pay: 'إس تي سي باي', other: 'طريقة ثانية', bank: 'تحويل بنكي', free: 'مجاني' };
+  const MK_FEE = [['mada', 'مدى'], ['credit_card', 'البطاقة الائتمانية'], ['apple_pay', 'آبل باي'], ['stc_pay', 'إس تي سي باي'], ['other', 'أي طريقة ثانية (تابي، تمارا…)']];
+  const MKA = { edit: '', open: {} };
+  const mkDay = t => t ? new Date(t).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Riyadh' }) : '—';
+  const mkIso = t => new Date((t || Date.now()) + 3 * 3600e3).toISOString().slice(0, 10);
+  async function renderMktAdm() {
+    document.title = 'المسوّقين | Q-Guide';
+    const top = () => { app.innerHTML = admTop('mkt'); bindCtl(); $('#admref').onclick = () => { ADM.mkt = null; renderMktAdm(); }; };
+    top();
+    try { await admLoadStaff(); if (!isOwner()) { location.hash = '#admin'; return; } ADM.mkt = await admCall({ op: 'adm_mkt' }); }
+    catch (e) { const a = $('#adm'); if (a) a.innerHTML = `<div class="sum">تعذّر التحميل: ${esc(e.message)}</div>`; return; }
+    if (location.hash !== '#admin-mkt') return;
+    top(); paintMktAdm();
+  }
+  function paintMktAdm() {
+    const W = $('#adm'), D = ADM.mkt; if (!W || !D) return;
+    const L = D.list || [], sum = k => L.reduce((a, x) => a + (Number(x.T[k]) || 0), 0), now = D.now || Date.now(), cm = D.cm || {};
+    const tile = (ic, b, t, cls) => `<div class="sbt${cls ? ' ' + cls : ''}"><span class="i" aria-hidden="true">${ic}</span><b>${b}</b><span>${t}</span></div>`;
+    const op = k => MKA.open[k] ? ' open' : '';
+    W.innerHTML = `<div class="stf subs mkpg">
+      <div class="sbtiles n5">${tile('🤝', L.length, 'مسوّقين')}${tile('👥', sum('stu'), 'طلاب جابوهم')}${tile('💳', mkM(sum('amt')), 'دفعوا (ريال)')}${tile('💰', mkM(sum('share')), 'عمولاتهم (ريال)')}${tile('⏳', mkM(sum('owed')), 'باقي لهم (ريال)', sum('owed') > 0 ? 'warn' : '')}</div>
+      ${cm.n ? `<div class="rgsync">📧 <span><b>إيميل «تطبيق كوبون» من سلة شغّال:</b> وصل ${cm.n} · آخر واحد ${fmtD(cm.last)}. كل طلب بكوبون ينربط بمسوّقه لحاله.</span></div>`
+        : '<div class="rgsync warn">📧 <span><b>ما وصل ولا إيميل «تطبيق كوبون» من سلة للحين.</b> أتمتة «Q-Guide · بريد الكوبون» في سلة ترسله أول ما يطبّق أحد كوبون، وبعدها كل طلب بكوبون ينربط بمسوّقه لحاله. أي طلب قبلها تصححه بيدك تحت.</span></div>'}
+      <p class="mut mk-note">الصافي = اللي دفعه الطالب بعد الخصم − رسوم الدفع حسب طريقة دفعه − ضريبة الرسوم، مثل ما تخصمها سلة في محفظتك بالضبط. نصيب المسوّق = نسبته من الصافي. تجديد الطالب اللي جا من كوبونه ينحسب له حتى بعد العقد، والطلب المسترجع ما ينحسب. المسوّق يشوف أرقامه بس (بدون أسماء ولا أرقام طلبات): يدخل الموقع بإيميله ويفتح «👤 ملفي ← 🤝 لوحة المسوّق»، أو الرابط <bdi class="ltr">q-guide.online/p/#mkt</bdi>.</p>
+      <div class="mk-bar"><h3 class="sh">🤝 المسوّقين <small>${L.length}</small></h3><button type="button" class="btn sm" id="mkadd">${MKA.edit === '+' ? '✕ إلغاء' : '➕ أضف مسوّق'}</button></div>
+      ${MKA.edit === '+' ? mkForm(null) : ''}
+      ${L.length ? L.map(m => mkCardA(m, now)).join('') : '<p class="mut ohempty">ما فيه مسوّقين للحين. اضغط «➕ أضف مسوّق».</p>'}
+      ${(D.other || []).length ? `<p class="mut mk-note">كوبونات ما لها مسوّق: ${D.other.map(o => `<bdi class="ltr">${esc(o.code)}</bdi> (${o.n === 1 ? 'طلب واحد' : o.n === 2 ? 'طلبين' : o.n + ' طلبات'})`).join('، ')}.</p>` : ''}
+      <details class="mk-det" data-mkopen="_fix"${op('_fix')}><summary>✍️ صحّح طلب بيدك</summary>${mkFixForm(L)}</details>
+      <details class="mk-det" data-mkopen="_fees"${op('_fees')}><summary>💳 رسوم الدفع</summary>${mkFeesForm(D)}</details>
+    </div>`;
+    mkBind(W);
+  }
+  function mkCardA(m, now) {
+    const T = m.T, live = !m.end || now < m.end, n = (v, t, cls) => `<div${cls ? ` class="${cls}"` : ''}><b>${v}</b><span>${t}</span></div>`;
+    const orow = r => { const bad = r.st === 'refund'; return `<div class="mk-o${bad ? ' bad' : ''}">
+        <span class="mk-od"><b>${mkDay(r.at)}</b><small>#<bdi>${esc(r.ref)}</bdi></small></span>
+        <span class="mk-ok"><b>${MK_KIND[r.kind] || esc(r.kind)}</b><small>${r.pkg === 'full' ? 'التأسيس والتدريب' : 'التدريب'}${r.months ? ' · ' + mArA(r.months) : ''} · ${esc(MK_PMA[r.pm] || r.pm || '—')}${r.email ? ` · <bdi class="ltr">${esc(r.email)}</bdi>` : r.on ? '' : ' · ما تفعّل'}</small></span>
+        <span class="mk-ov"><b>${mkM(r.amt)}</b><small>${r.disc ? 'قبل الخصم ' + mkM(r.total) : 'دفع'}</small></span>
+        <span class="mk-ov"><b>${bad ? '—' : mkM(r.fee + r.fv)}</b><small>${bad ? 'الرسوم' : mkM(r.fee) + ' + ضريبة ' + mkM(r.fv)}</small></span>
+        <span class="mk-ov"><b>${bad ? '—' : mkM(r.net)}</b><small>الصافي</small></span>
+        <span class="mk-ov mk-osh"><b>${bad ? '↩️ مسترجع' : mkM(r.share)}</b><small>${MK_SRC[r.src] || (r.kind === 'renew' ? '🔁 تجديد' : 'نصيبه')}</small></span></div>`; };
+    return `<section class="mk-a${m.act ? '' : ' off'}" data-code="${esc(m.code)}">
+      <div class="mk-ah"><div class="mk-an"><b class="ltr">${esc(m.code)}</b>${m.label ? `<span>${esc(m.label)}</span>` : ''}</div>
+        <span class="mk-chip">${mkPct(m.pct)}% من الصافي</span>${m.disc ? `<span class="mk-chip">خصم الطالب ${mkPct(m.disc)}%</span>` : ''}
+        <span class="mk-chip${live ? ' on' : ' end'}">${live ? '✓ العقد شغّال' : 'العقد خلص'} · ${mkDay(m.start)} ← ${mkDay(m.end)}</span></div>
+      <div class="mk-am">${m.email ? `👤 <bdi class="ltr">${esc(m.email)}</bdi>${m.act ? ' · صفحته شغّالة' : ' · <b>صفحته موقوفة</b>'}` : '<span class="mk-warn">⚠️ ما ربطت إيميله: ما يقدر يشوف صفحته. اضغط «✏️ تعديل» واكتب إيميله.</span>'}${m.note ? ` · ${esc(m.note)}` : ''}</div>
+      <div class="mk-nums">${n(T.stu, 'طلاب')}${n(T.orders, 'طلبات')}${n(T.renew, 'منها تجديد')}${T.refund ? n(T.refund, 'مسترجع', 'bad') : ''}${n(mkM(T.amt), 'دفعوا')}${n(mkM(T.fee + T.fv), 'الرسوم')}${n(mkM(T.net), 'الصافي')}${n(mkM(T.share), 'نصيبه', 'gold')}${n(mkM(T.out), 'حوّلت له')}${n(mkM(T.owed), 'باقي له', T.owed > 0 ? 'due' : '')}</div>
+      <div class="mk-aa"><button type="button" class="btn sm ghost" data-mkedit="${esc(m.code)}">${MKA.edit === m.code ? '✕ إلغاء' : '✏️ تعديل'}</button><button type="button" class="btn sm ghost" data-mkpay="${esc(m.code)}">💸 سجّل دفعة</button><a class="btn sm ghost" href="#mkt-${esc(m.code)}">👁 صفحته</a>${m.rows.length || m.pays.length ? '' : `<button type="button" class="lnk dng" data-mkdel="${esc(m.code)}">🗑 حذف</button>`}</div>
+      ${MKA.edit === m.code ? mkForm(m) : ''}
+      <details class="mk-det" data-mkopen="${esc(m.code)}"${MKA.open[m.code] ? ' open' : ''}><summary>🧾 الطلبات (${m.rows.length})${m.pays.length ? ` · 💸 الدفعات (${m.pays.length})` : ''}</summary>
+        ${m.rows.length ? `<div class="mk-ol">${m.rows.map(orow).join('')}</div>` : '<p class="mut">ما فيه طلبات بكوبونه للحين.</p>'}
+        ${m.pays.length ? `<h4 class="mk-h4">💸 اللي حوّلته له</h4><ul class="mk-pl">${m.pays.map(p => `<li><span>${mkDay(p.at)}</span><b>${mkM(p.amt)} ريال</b>${p.note ? `<small>${esc(p.note)}</small>` : ''}<button type="button" class="lnk dng" data-mkpdel="${esc(String(p.id))}">حذف</button></li>`).join('')}</ul>` : ''}
+      </details></section>`;
+  }
+  function mkForm(m) {
+    const v = m || { code: '', label: '', email: '', pct: '', disc: 5, start: Date.now(), months: 1, note: '', act: 1 };
+    return `<form class="mk-f" id="mkform">
+      <label><span>كود الكوبون في سلة</span><input name="code" dir="ltr" maxlength="30" required value="${esc(v.code)}"${m ? ' readonly' : ''} placeholder="GAT5" autocomplete="off" spellcheck="false"></label>
+      <label><span>اسمه (يطلع لك بس)</span><input name="label" maxlength="60" value="${esc(v.label)}" placeholder="اختياري"></label>
+      <label class="w2"><span>إيميله اللي يدخل فيه الموقع</span><input name="email" type="email" dir="ltr" maxlength="120" value="${esc(v.email)}" placeholder="name@gmail.com" autocomplete="off" spellcheck="false"></label>
+      <label><span>نسبته من الصافي %</span><input name="pct" type="number" min="0" max="100" step="0.5" required value="${esc(String(v.pct))}"></label>
+      <label><span>خصم الكوبون للطالب %</span><input name="disc" type="number" min="0" max="100" step="0.5" value="${esc(String(v.disc))}"></label>
+      <label><span>بداية العقد</span><input name="start" type="date" required value="${mkIso(v.start)}"></label>
+      <label><span>مدة العقد (شهور)</span><input name="months" type="number" min="1" max="36" step="1" required value="${esc(String(v.months))}"></label>
+      <label class="w2"><span>ملاحظة (تطلع لك بس)</span><input name="note" maxlength="300" value="${esc(v.note)}"></label>
+      <label class="mk-chk w2"><input name="act" type="checkbox"${v.act ? ' checked' : ''}><span>صفحته شغّالة: يشوف أرقامه لما يدخل بإيميله</span></label>
+      <div class="mk-fa w2"><button type="submit" class="btn sm">حفظ</button></div></form>`;
+  }
+  function mkFixForm(L) {
+    return `<form class="mk-f" id="mkfixf"><p class="mut w2">لو طلب انحسب غلط، أو جا قبل ما يشتغل إيميل الكوبون: اكتب رقم الطلب وكوبونه. «بدون كوبون» يشيله من أي مسوّق. المبلغ اختياري: لو تركته فاضي ننقص خصم الكوبون من مبلغ الطلب.</p>
+      <label><span>رقم الطلب في سلة</span><input name="id" dir="ltr" inputmode="numeric" maxlength="24" required placeholder="301471512" autocomplete="off"></label>
+      <label><span>الكوبون</span><select name="code"><option value="">بدون كوبون</option>${L.map(m => `<option value="${esc(m.code)}">${esc(m.code)}</option>`).join('')}</select></label>
+      <label class="w2"><span>اللي دفعه الطالب بعد الخصم (ريال)</span><input name="amt" type="number" min="0" step="0.01" placeholder="اختياري"></label>
+      <div class="mk-fa w2"><button type="submit" class="btn sm">حفظ</button><button type="button" class="btn sm ghost" id="mkauto" title="يرجع يقرأ كوبونه من إيميل سلة">↺ رجّعه للربط التلقائي</button></div></form>`;
+  }
+  function mkFeesForm(D) {
+    const F = D.fees || {}, val = (k, i) => esc(String((F[k] || [0, 0])[i]));
+    return `<form class="mk-f mk-ff" id="mkfeesf"><p class="mut w2">من حسابك في سلة (طرق الدفع ← مدفوعات سلة، 27 نوفمبر 2026): نسبة من المبلغ + مبلغ ثابت، وسلة تخصم فوقها ضريبة على الرسوم نفسها. آبل باي «نفس رسوم البطاقة المستخدمة»، وسلة ما تقول أي بطاقة، فينحسب مثل البطاقة الائتمانية. التحويل البنكي بدون رسوم. لو تغيّرت الرسوم عدّلها هنا، والحساب يتعدّل لكل الطلبات.</p>
+      ${MK_FEE.map(([k, t]) => `<div class="mk-fr w2"><b>${t}</b><label><span>النسبة %</span><input name="${k}_p" type="number" min="0" max="15" step="0.01" value="${val(k, 0)}"></label><label><span>ثابت (ريال)</span><input name="${k}_f" type="number" min="0" max="10" step="0.01" value="${val(k, 1)}"></label></div>`).join('')}
+      <label><span>ضريبة على الرسوم %</span><input name="vat" type="number" min="0" max="30" step="0.5" value="${esc(String(F.vat))}"></label>
+      <div class="mk-fa w2"><button type="submit" class="btn sm">حفظ الرسوم</button></div></form>`;
+  }
+  function mkBind(W) {
+    const D = ADM.mkt;
+    const act = async (body, msg) => { try { ADM.mkt = await admCall(body); if (msg) toast(msg); paintMktAdm(); return true; } catch (e) { toast('ما انحفظ: ' + e.message); return false; } };
+    const add = W.querySelector('#mkadd'); if (add) add.onclick = () => { MKA.edit = MKA.edit === '+' ? '' : '+'; paintMktAdm(); const f = $('#mkform input[name=code]'); if (f) f.focus(); };
+    W.querySelectorAll('[data-mkedit]').forEach(b => b.onclick = () => { MKA.edit = MKA.edit === b.dataset.mkedit ? '' : b.dataset.mkedit; paintMktAdm(); const f = $('#mkform input[name=email]'); if (f) f.focus(); });
+    const f = W.querySelector('#mkform'); if (f) f.onsubmit = async e => {
+      e.preventDefault(); const g = k => f.elements[k].value.trim(), code = g('code').toUpperCase();
+      if (!/^[A-Z0-9_-]{2,30}$/.test(code)) { toast('كود الكوبون: حروف إنجليزية وأرقام بس، مثل ما هو في سلة'); f.elements.code.focus(); return; }
+      const btn = f.querySelector('[type=submit]'); btn.disabled = true;
+      const was = MKA.edit; MKA.edit = '';
+      if (!await act({ op: 'adm_mkt_set', code, label: g('label'), email: g('email'), pct: Number(g('pct')), disc: Number(g('disc') || 0), start: g('start'), months: Number(g('months')), note: g('note'), act: f.elements.act.checked ? 1 : 0 }, '✓ انحفظ المسوّق ' + code)) { MKA.edit = was; btn.disabled = false; }
+    };
+    W.querySelectorAll('[data-mkpay]').forEach(b => b.onclick = async () => {
+      const m = (D.list || []).find(x => x.code === b.dataset.mkpay); if (!m) return;
+      const v = await QGDlg.prompt(`كم حوّلت للمسوّق ${m.code}؟ (بالريال)\nباقي له ${mkM(m.T.owed)} ريال.`, m.T.owed > 0 ? String(m.T.owed) : '', { ok: '💸 سجّل الدفعة' });
+      if (v === null) return; const amt = Number(String(v).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d.-]/g, ''));
+      if (!amt) { toast('اكتب المبلغ'); return; }
+      MKA.open[m.code] = true; act({ op: 'adm_mkt_pay', code: m.code, amt }, `💸 انسجلت دفعة ${mkM(amt)} ريال للمسوّق ${m.code}`);
+    });
+    W.querySelectorAll('[data-mkpdel]').forEach(b => b.onclick = async () => { if (!await QGDlg.confirm('تحذف هالدفعة من السجل؟\nيرجع المبلغ «باقي له».', { ok: 'حذف', danger: true })) return; act({ op: 'adm_mkt_pay_del', id: Number(b.dataset.mkpdel) }, 'انحذفت الدفعة'); });
+    W.querySelectorAll('[data-mkdel]').forEach(b => b.onclick = async () => { if (!await QGDlg.confirm(`تحذف المسوّق ${b.dataset.mkdel}؟\nما عليه طلبات ولا دفعات.`, { ok: 'حذف', danger: true })) return; act({ op: 'adm_mkt_del', code: b.dataset.mkdel }, 'انحذف المسوّق'); });
+    W.querySelectorAll('[data-mkopen]').forEach(d => d.addEventListener('toggle', () => { MKA.open[d.dataset.mkopen] = d.open; }));
+    const fx = W.querySelector('#mkfixf'); if (fx) {
+      const idOf = () => fx.elements.id.value.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '');
+      fx.onsubmit = e => { e.preventDefault(); const id = idOf(); if (!id) { toast('اكتب رقم الطلب'); return; }
+        const code = fx.elements.code.value, amt = fx.elements.amt.value.trim();
+        act(Object.assign({ op: 'adm_mkt_order', id, code }, amt ? { amt: Number(amt) } : {}), code ? `✓ الطلب #${id} صار على كوبون ${code}` : `✓ الطلب #${id} صار بدون كوبون`); };
+      fx.querySelector('#mkauto').onclick = () => { const id = idOf(); if (!id) { toast('اكتب رقم الطلب'); return; } act({ op: 'adm_mkt_order', id, auto: 1 }, `↺ الطلب #${id} رجع للربط التلقائي`); };
+    }
+    const ff = W.querySelector('#mkfeesf'); if (ff) ff.onsubmit = async e => {
+      e.preventDefault(); const g = k => Number(ff.elements[k].value), fees = { vat: g('vat') }; MK_FEE.forEach(([k]) => { fees[k] = [g(k + '_p'), g(k + '_f')]; });
+      if (!await QGDlg.confirm('تحفظ الرسوم الجديدة؟\nالحساب يتعدّل لكل الطلبات (القديمة والجديدة) عند كل المسوّقين.', { ok: 'حفظ' })) return;
+      act({ op: 'adm_mkt_fees', fees }, '✓ انحفظت الرسوم');
+    };
   }
 
   // ---------- 🎬 المقاطع: الرفع للموقع + حسابات المدرسين ----------
