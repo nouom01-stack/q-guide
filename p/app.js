@@ -7580,7 +7580,7 @@
       <div class="sbtiles n5">${tile('🤝', L.length, 'مسوّقين')}${tile('👥', sum('stu'), 'طلاب جابوهم')}${tile('💳', mkM(sum('amt')), 'دفعوا (ريال)')}${tile('💰', mkM(sum('share')), 'عمولاتهم (ريال)')}${tile('⏳', mkM(sum('owed')), 'باقي لهم (ريال)', sum('owed') > 0 ? 'warn' : '')}</div>
       ${cm.n ? `<div class="rgsync">📧 <span><b>إيميل «تطبيق كوبون» من سلة شغّال:</b> وصل ${cm.n} · آخر واحد ${fmtD(cm.last)}. كل طلب بكوبون ينربط بمسوّقه لحاله.</span></div>`
         : '<div class="rgsync warn">📧 <span><b>ما وصل ولا إيميل «تطبيق كوبون» من سلة للحين.</b> أتمتة «Q-Guide · بريد الكوبون» في سلة ترسله أول ما يطبّق أحد كوبون، وبعدها كل طلب بكوبون ينربط بمسوّقه لحاله. أي طلب قبلها تصححه بيدك تحت.</span></div>'}
-      <p class="mut mk-note">الصافي = اللي دفعه الطالب بعد الخصم − رسوم الدفع حسب طريقة دفعه − ضريبة الرسوم، مثل ما تخصمها سلة في محفظتك بالضبط. نصيب المسوّق = نسبته من الصافي. تجديد الطالب اللي جا من كوبونه ينحسب له حتى بعد العقد، والطلب المسترجع ما ينحسب. المسوّق يشوف أرقامه بس (بدون أسماء ولا أرقام طلبات): يدخل الموقع بإيميله ويفتح «👤 ملفي ← 🤝 لوحة المسوّق»، أو الرابط <bdi class="ltr">q-guide.online/p/#mkt</bdi>.</p>
+      <p class="mut mk-note">الصافي = اللي دفعه الطالب بعد الخصم − رسوم الدفع حسب طريقة دفعه − ضريبة الرسوم، مثل ما تخصمها سلة في محفظتك بالضبط. نصيب المسوّق = نسبته من الصافي. سلة ترسل الكوبون قبل ما تحسب خصمه، فاللي دفعه الطالب ينحسب من «خصم الكوبون» اللي كتبته للمسوّق: خلّه نفس الكوبون في سلة. تجديد الطالب اللي جا من كوبونه ينحسب له حتى بعد العقد، والطلب المسترجع ما ينحسب. المسوّق يشوف أرقامه بس (بدون أسماء ولا أرقام طلبات): يدخل الموقع بإيميله ويفتح «👤 ملفي ← 🤝 لوحة المسوّق»، أو الرابط <bdi class="ltr">q-guide.online/p/#mkt</bdi>.</p>
       <div class="mk-bar"><h3 class="sh">🤝 المسوّقين <small>${L.length}</small></h3><button type="button" class="btn sm" id="mkadd">${MKA.edit === '+' ? '✕ إلغاء' : '➕ أضف مسوّق'}</button></div>
       ${MKA.edit === '+' ? mkForm(null) : ''}
       ${L.length ? L.map(m => mkCardA(m, now)).join('') : '<p class="mut ohempty">ما فيه مسوّقين للحين. اضغط «➕ أضف مسوّق».</p>'}
@@ -7619,7 +7619,7 @@
       <label><span>اسمه (يطلع لك بس)</span><input name="label" maxlength="60" value="${esc(v.label)}" placeholder="اختياري"></label>
       <label class="w2"><span>إيميله اللي يدخل فيه الموقع</span><input name="email" type="email" dir="ltr" maxlength="120" value="${esc(v.email)}" placeholder="name@gmail.com" autocomplete="off" spellcheck="false"></label>
       <label><span>نسبته من الصافي %</span><input name="pct" type="number" min="0" max="100" step="0.5" required value="${esc(String(v.pct))}"></label>
-      <label><span>خصم الكوبون للطالب %</span><input name="disc" type="number" min="0" max="100" step="0.5" value="${esc(String(v.disc))}"></label>
+      <label><span>خصم الكوبون للطالب % (نفس كوبونه في سلة)</span><input name="disc" type="number" min="0" max="100" step="0.5" value="${esc(String(v.disc))}"></label>
       <label><span>بداية العقد</span><input name="start" type="date" required value="${mkIso(v.start)}"></label>
       <label><span>مدة العقد (شهور)</span><input name="months" type="number" min="1" max="36" step="1" required value="${esc(String(v.months))}"></label>
       <label class="w2"><span>ملاحظة (تطلع لك بس)</span><input name="note" maxlength="300" value="${esc(v.note)}"></label>
