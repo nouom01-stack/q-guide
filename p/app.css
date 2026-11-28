@@ -1780,6 +1780,13 @@ a.fd-it:focus-visible{outline:2px solid var(--royal);outline-offset:2px}
 .qgdlg-box p.sub-payn{margin:0;font-size:calc(13px * var(--fs));color:var(--mut);line-height:1.6;text-align:center}
 .qgdlg-box p.sub-test{margin:0;justify-self:center;background:var(--stampbg);color:var(--stampfg);border-radius:999px;padding:3px 12px;font-size:calc(12.5px * var(--fs));font-weight:800}
 .sub-pay .sub-have{justify-self:center;padding:2px 6px;font-size:calc(13.5px * var(--fs));font-weight:800}
+/* 🍎 v152: نافذة الشراء من آب ستور (تطبيق الآيفون) — نفس بطاقات الباقات */
+.iapdlg .iap-in{display:flex;flex-direction:column;align-items:center;gap:12px;padding:30px 6px 22px}
+.iapdlg .iap-in .sub-rn{margin:0}
+.qgdlg-box p.iap-msg{margin:0;font-size:calc(13px * var(--fs));line-height:1.6;text-align:center;color:var(--mut)}
+.qgdlg-box p.iap-msg:empty{display:none}
+.qgdlg-box p.iap-msg.bad{color:var(--bad);font-weight:700}
+.qgdlg-box p.iap-legal a{color:var(--mut);text-decoration:underline}
 .sub-or{display:flex;align-items:center;gap:10px;margin:18px 0 8px;color:var(--mut);font-size:calc(13px * var(--fs));font-weight:800}
 .sub-or::before,.sub-or::after{content:"";flex:1;height:1px;background:var(--line)}
 .sub-a.alt{margin-top:12px}
@@ -4247,7 +4254,7 @@ a.xa-dkb:hover .go{filter:brightness(1.12)}
 
 /* 📱 v140 تطبيق Google Play (Trusted Web Activity، html.qgapp من p/app.js): ما فيه أي شراء داخل التطبيق —
    أزرار «اشترك / جدّد» ومربعات الترقية والتجديد والدعوة تختفي؛ البطاقات المقفلة تبقى (تفتح نافذة «للمشتركين» appLock) */
-html.qgapp [data-sub]:not(.fd-it),html.qgapp .s-sub,html.qgapp .tpup,html.qgapp .wbc.lk .ac [data-up],html.qgapp .rnw,html.qgapp .istrip,html.qgapp .fh-inv,html.qgapp .sub-inv,html.qgapp .meinv{display:none!important}
+htmlhtml.qgapp:not(.qgiap) [data-sub]:not(.fd-it),html.qgapp .s-sub,html.qgapp .tpup,html.qgapp .wbc.lk .ac [data-up],html.qgapp .rnw,html.qgapp .istrip,html.qgapp .fh-inv,html.qgapp .sub-inv,html.qgapp .meinv{display:none!important}
 .qgdlg-box.apl-box,html.l-en .subdlg .qgdlg-box.apl-box{text-align:center;max-width:420px;padding:26px 20px 20px}
 .apl-box .apl-i{font-size:40px;line-height:1;margin:2px 0 10px}
 .apl-box h3{margin:0 0 8px}

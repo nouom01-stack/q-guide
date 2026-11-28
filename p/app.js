@@ -37,6 +37,8 @@
     else if (!sessionStorage.getItem('qg_app') && localStorage.getItem('qg_app_dev') === 'android' && window.matchMedia && matchMedia('(display-mode: standalone)').matches) sessionStorage.setItem('qg_app', 'android');
     const s = sessionStorage.getItem('qg_app'); return s === 'android' || s === 'ios' ? s : ''; } catch (e) { return ''; } })();
   const IOS = APP === 'ios';   // 🍎 تطبيق الآيفون
+  const IAPOK = () => IOS && !!(window.QGN && window.QGN.iap);   // 🍎 v152: الشراء من داخل تطبيق الآيفون (App Store) — الغلاف فيه StoreKit
+  if (IAPOK()) document.documentElement.classList.add('qgiap');   // 🍎 أزرار «اشترك / جدّد» تطلع (وتفتح نافذة آب ستور) — app.css يخفيها في وضع التطبيق بدونها
   if (APP) document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#fhsw'); if (!b) return; e.preventDefault(); QGDlg.confirm(_T('تطلع من هذا الحساب وتدخل بالإيميل اللي اشتركت فيه؟'), { ok: _T('خروج') }).then(ok => { if (ok) logout('', true); }); });
   if (APP) { document.documentElement.classList.add('qgapp'); try { const u = new URL(location.href); if (u.searchParams.has('app')) { u.searchParams.delete('app'); history.replaceState(null, '', u.pathname + u.search + u.hash); } } catch (e) {} }
   // 💳 الاشتراك والتجديد من الموقع بس (اشتراك يوتيوب توقف): الزائر يدفع وتنفتح له الدورة، والمشترك يجدّد ويتمدد اشتراكه شهر من موعد نهايته
@@ -514,8 +516,99 @@
     const sw = ov.querySelector('#aplsw'); if (sw) sw.onclick = async () => { close(); if (await QGDlg.confirm(_T('تطلع من هذا الحساب وتدخل بإيميل ثاني؟'), { ok: _T('خروج') })) logout('', true); };
     ov.querySelector('#aplok').focus({ preventScroll: true });
   }
+  // 🍎 v152: الشراء من داخل تطبيق الآيفون (App Store، StoreKit 2 في الغلاف: window.QGN.iap) — الباقتين بسعر آبل نفسه (displayPrice)،
+  // الدفع من حساب آبل، والخادم يتحقق من توقيع آبل ويفتح الباقة (iap_cfg / iap_verify، API cf-109)، وبعدها بس تنقفل العملية في الجهاز:
+  // عملية ما انقفلت (انقطع النت…) ترجع مع أول فتح للتطبيق (iapResume) أو من حدث «tx» (موافقة ولي الأمر). ضمان الدرجة ما يطلع هنا:
+  // استرجاع مشتريات آبل يتم عند آبل نفسها. موقع الويب وتطبيق Google Play ما تغيّروا (appLock).
+  const IAP_FEATS = () => ({ train: [_T('14 قسم كمي و14 نموذج لفظي بالشرح والفيديو'), _T('17 اختبار محاكي بنفس نظام قياس'), _T('مرشدك الأكاديمي ومذكرات التدريب')],
+    full: [_T('كل اللي في باقة «التدريب»'), _T('تأسيس اللفظي بالفيديو واختبار بعد كل درس'), _T('مذكرتا التأسيس: قواعد الكمي واللفظي')] });
+  let iapBusy = 0;
+  async function iapSend(t, quiet) {   // معاملة موقّعة من آبل → الخادم يتحقق ويفتح الباقة → نقفلها في الجهاز
+    if (!t || !t.jws || !auth || !auth.session) return null;
+    let r = null; try { r = await api({ op: 'iap_verify', session: auth.session, jws: t.jws, ua: navigator.userAgent.slice(0, 120) }); } catch (e) { r = null; }
+    if (!r) return { ok: false, error: 'net' };
+    if (r.ok || ['product', 'revoked', 'sandbox'].indexOf(r.error) >= 0) QGN.iap.finish(t.tid);   // other / bad / off / busy / net: تبقى لين تنحل
+    if (r.ok && r.st === 'ok') sallaWin(r);   // نفس صفحة «تم الاشتراك» وجلسة المشترك
+    else if (!quiet && !r.ok) toast(r.msg || _T('ما قدرنا نكمل عملية الشراء.'));
+    return r;
+  }
+  async function iapResume() {
+    if (!IAPOK() || !auth || !auth.session || iapBusy) return;
+    let L = []; try { L = await QGN.iap.unfinished(); } catch (e) { L = []; }
+    for (const t of L) await iapSend(t, 1);
+  }
+  async function iapDlg(what, up, pkg0) {
+    document.querySelectorAll('.subdlg').forEach(x => x.remove());
+    const renew = isSub(), X = () => `<button class="sub-x" type="button" aria-label="${_T('إغلاق')}">✕</button>`;
+    const ov = document.createElement('div'); ov.className = 'qgdlg subdlg iapdlg' + (renew ? ' rn' : ''); ov.setAttribute('dir', EN ? 'ltr' : 'rtl');
+    ov.innerHTML = `<div class="qgdlg-box sub-box pk2" role="dialog" aria-modal="true" aria-labelledby="subh">${X()}<div class="iap-in"><div class="spin" aria-hidden="true"></div><p class="sub-rn" id="subh">${_T('نجهّز الباقات…')}</p></div></div>`;
+    document.body.appendChild(ov); requestAnimationFrame(() => ov.classList.add('in'));
+    const box = ov.querySelector('.sub-box');
+    const close = () => { ov.remove(); document.removeEventListener('keydown', onK); };
+    const onK = e => { if (e.key === 'Escape' && !iapBusy) close(); };
+    ov._qgClose = close; document.addEventListener('keydown', onK);
+    ov.addEventListener('click', e => { if (e.target === ov && !iapBusy) close(); });
+    const bindX = () => { box.querySelector('.sub-x').onclick = () => { if (!iapBusy) close(); }; };
+    bindX();
+    const fail = msg => { box.innerHTML = X() + `<p class="apl-i" aria-hidden="true">⚠️</p><h3 id="subh">${_T('الباقات مو متاحة الحين')}</h3><p class="apl-t">${msg}</p><div class="apl-a"><button type="button" class="btn gold" id="iapok">${_T('تمام')}</button></div>`; bindX(); box.querySelector('#iapok').onclick = close; };
+    let C = null, L = [];
+    try { C = await api({ op: 'iap_cfg', session: auth.session }); } catch (e) { C = null; }
+    if (!ov.isConnected) return;
+    if (!C || !C.ok) return fail(esc((C && C.msg) || _T('تعذّر الاتصال بالخادم. تأكد من الإنترنت وحاول مرة أخرى.')));
+    if (!C.on) return fail(_T('الشراء من داخل التطبيق متوقف حالياً.'));
+    try { L = await QGN.iap.products(C.items.map(x => x.id)); } catch (e) { L = []; }
+    if (!ov.isConnected) return;
+    const PR = {}; L.forEach(p => { PR[p.id] = p; });
+    const PK = C.items.filter(x => PR[x.id]).map(x => Object.assign({}, x, { p: PR[x.id] }));
+    if (!PK.length) return fail(_T('ما قدرنا نجيب الباقات من آب ستور. تأكد من الإنترنت وحاول بعد شوي.'));
+    let sel = PK.find(x => x.k === (pkg0 || (up ? 'full' : renew && auth.pkg === 'full' ? 'full' : ''))) || PK[0];
+    const F = IAP_FEATS(), up2 = !!up && renew;
+    const card = x => `<label class="pkg${x.k === sel.k ? ' on' : ''}" data-pk="${x.k}"><input type="radio" name="qgpkg" value="${x.k}"${x.k === sel.k ? ' checked' : ''}>
+        <b class="pkg-n">${PKN(x.k)}</b>${x.k === 'full' ? `<span class="pkg-top">${_T('⭐ الأكثر طلباً')}</span>` : ''}
+        <span class="pkg-p"><b>${esc(x.p.displayPrice)}</b> <span class="pkg-d">${pkDur(x.months, 0)}</span></span>
+        <span class="pkg-l">${(F[x.k] || []).map(f => `<span>${f}</span>`).join('')}${x.k === 'train' ? `<span class="no">${_T('بدون التأسيس')}</span>` : ''}</span></label>`;
+    const head = up2 ? `<p class="sub-lock">${_T`🔒 ${esc(what)} ضمن باقة «التأسيس والتدريب»`}</p><h3 id="subh">${_T('رقّ باقتك وافتح التأسيس')}</h3><p class="sub-rn">${_T('التأسيس ينفتح لك على طول، ومدة الباقة تنضاف على نهاية اشتراكك الحالي.')}</p>`
+      : renew ? `<h3 id="subh">${_T('جدّد اشتراكك')}</h3><p class="sub-rn">${_T('مدة الباقة اللي تختارها تنضاف على اشتراكك.')}</p>`
+      : (what ? `<p class="sub-lock">${up ? _T`🔒 ${esc(what)} ضمن باقة «التأسيس والتدريب»` : _T`🔒 ${esc(what)} للمشتركين في الدورة`}</p>` : '') + `<h3 id="subh">${_T('اشترك في دورة Q-Guide')}</h3><p class="sub-pick">${_T('اختر باقتك:')}</p>`;
+    const paint = (note, bad) => {
+      box.innerHTML = X() + head + `<div class="pkgs" role="radiogroup" aria-label="${_T('اختر باقتك')}">${PK.map(card).join('')}</div>
+        <div class="sub-pay"><button type="button" class="btn gold sub-paygo" id="iapgo">${renew ? _T`جدّد بـ ${esc(sel.p.displayPrice)}` : _T`اشترك بـ ${esc(sel.p.displayPrice)}`}</button>
+        <p class="sub-payn">${_T('الدفع من حساب آبل. الاشتراك ما يتجدد تلقائياً، وتجدّده بنفسك وقت ما تبي.')}</p>
+        <p class="iap-msg${bad ? ' bad' : ''}" role="status" aria-live="polite">${note || ''}</p>
+        <button type="button" class="lnk sub-have" id="iaprs">${_T('استرجاع المشتريات')}</button>
+        <p class="sub-payn iap-legal"><a href="/privacy/">${_T('سياسة الخصوصية')}</a></p></div>`;
+      bindX();
+      box.querySelectorAll('.pkg input').forEach(i => { i.onchange = () => { if (!i.checked || iapBusy) return; sel = PK.find(x => x.k === i.value) || sel; paint(); }; });
+      const go = box.querySelector('#iapgo'), rs = box.querySelector('#iaprs');
+      go.onclick = async () => {
+        if (iapBusy) return; iapBusy = 1; go.disabled = true; rs.disabled = true; go.textContent = _T('⏳ نفتح الدفع من آبل…');
+        let b = null; try { b = await QGN.iap.buy(sel.id, C.tok); } catch (e) { b = { st: 'error' }; }
+        if (b && b.st === 'ok') {
+          go.textContent = _T('⏳ نفعّل باقتك…');
+          const r = await iapSend(b, 1); iapBusy = 0;
+          if (r && r.ok) { if (r.st !== 'ok') { close(); toast(_T('اشتراكك مفعّل ✓')); } return; }   // st 'ok' = صفحة «تم الاشتراك» انفتحت (sallaWin)
+          if (!ov.isConnected) return;
+          return paint(esc((r && r.msg) || _T('انخصم المبلغ وما قدرنا نفعّل باقتك الحين. لا تشتري مرة ثانية: التفعيل يكمل تلقائياً أول ما يرجع الاتصال، أو اضغط «استرجاع المشتريات».')), 1);
+        }
+        iapBusy = 0; if (!ov.isConnected) return;
+        if (b && b.st === 'pending') paint(_T('طلب الشراء ينتظر موافقة (مثل موافقة ولي الأمر). أول ما ينوافق تنفتح لك الباقة.'));
+        else if (b && b.st === 'cancel') paint();
+        else paint(_T('ما تمّت عملية الشراء، وما انخصم شي. تقدر تحاول مرة ثانية.'), 1);
+      };
+      rs.onclick = async () => {
+        if (iapBusy) return; iapBusy = 1; rs.disabled = true; go.disabled = true; rs.textContent = _T('⏳ نرجّع مشترياتك من آبل…');
+        let L2 = []; try { L2 = await QGN.iap.sync(); } catch (e) { L2 = []; }
+        let won = 0, other = 0;
+        for (const t of L2) { const r = await iapSend(t, 1); if (r && r.ok && r.st === 'ok') won++; if (r && r.error === 'other') other++; }
+        iapBusy = 0; if (won || !ov.isConnected) return;
+        paint(other ? _T('مشترياتك مسجّلة على حساب ثاني في Q-Guide. سجّل دخولك بنفس الإيميل اللي اشتريت منه.') : _T('ما فيه مشتريات جديدة ترجع. لو اشتريت باقة وما انفتحت، تواصل معنا من صفحة الدعم.'), !!other);
+      };
+      (box.querySelector('.pkg input:checked') || go).focus({ preventScroll: true });
+    };
+    paint();
+  }
   function subDlg(what, from, stay, pkg0, up) {
-    if (APP) return appLock(what, up);   // 📱 تطبيق الجوال: ما فيه شراء
+    if (APP) return IAPOK() && auth && auth.session && auth.role !== 'admin' ? iapDlg(what, up, pkg0) : appLock(what, up);   // 📱 تطبيق Google Play: ما فيه شراء · 🍎 الآيفون: الشراء من آب ستور
     const renew = isSub();
     if (isFree() && window.QGT) QGT.ev('sub', what || from || 'زر الاشتراك');   // 👀 فتح نافذة الاشتراك (وش اللي فتحها)
     document.querySelectorAll('.subdlg').forEach(x => x.remove());
@@ -1346,6 +1439,7 @@
   function loginOk(r, back) {
     auth = authFrom(r);
     lsSet(LS.auth, auth);
+    if (IAPOK()) setTimeout(iapResume, 1500);   // 🍎 عملية شراء ما انقفلت (قبل ما يسجّل دخوله)
     if (back && !payPending()) return location.replace(back);   // دخل من صفحة الاختبارات المحاكية: نرجّعه لها
     if (payPending()) location.hash = 'paid'; else if (location.hash && location.hash !== '#') history.replaceState(null, '', location.pathname);   // 💳 رجع من صفحة الدفع وجلسته منتهية: نكمل التحقق بعد الدخول
     else if (/[?&]em=1(&|$)/.test(location.search)) history.replaceState(null, '', location.pathname);
@@ -5973,14 +6067,14 @@
     // 📅 الاشتراك: الأيام الباقية بتقويم الرياض + شريط من البداية للنهاية
     let subHtml = '', chip = '';
     if (S.state === 'staff') { chip = S.role === 'owner' ? _T('👑 المالك') : _T('🛡 مشرف'); subHtml = _T`<p class="msubtx">${S.role === 'owner' ? _T('أنت مالك الموقع، ما تحتاج اشتراك.') : _T('حسابك مشرف، ما يحتاج اشتراك.')}</p>`; }
-    else if (S.state === 'free' && APP) { chip = _T('🆓 حساب مجاني'); subHtml = _T`<p class="msubtx">حسابك مجاني: تقدر تجرّب القسم 1 والنموذج 1 والاختبار المحاكي 1.</p><p class="msubtx">عندك اشتراك في الدورة؟ سجّل دخولك بنفس الإيميل اللي اشتركت فيه.</p>`; }   // 📱 التطبيق
-    else if (S.state === 'ended' && APP) { chip = _T('⛔ اشتراك منتهي'); subHtml = _T`<p class="msubtx">انتهت مدة اشتراكك في الدورة، وحسابك الحين مجاني.</p>`; }
+    else if (S.state === 'free' && APP) { chip = _T('🆓 حساب مجاني'); subHtml = _T`<p class="msubtx">حسابك مجاني: تقدر تجرّب القسم 1 والنموذج 1 والاختبار المحاكي 1.</p><p class="msubtx">عندك اشتراك في الدورة؟ سجّل دخولك بنفس الإيميل اللي اشتركت فيه.</p>` + (IAPOK() ? `<div class="msubact"><button type="button" class="btn gold" data-sub>${_T('⭐ اشترك في الدورة')}</button></div>` : ''); }   // 📱 التطبيق (🍎 الآيفون: الشراء من آب ستور)
+    else if (S.state === 'ended' && APP) { chip = _T('⛔ اشتراك منتهي'); subHtml = _T`<p class="msubtx">انتهت مدة اشتراكك في الدورة، وحسابك الحين مجاني.</p>` + (IAPOK() ? `<div class="msubact"><button type="button" class="btn gold" data-sub>${_T('↻ جدّد اشتراكك')}</button></div>` : ''); }
     else if (S.state === 'free') { chip = _T('🆓 حساب مجاني'); subHtml = _T`<p class="msubtx">حسابك مجاني: تقدر تجرّب القسم 1 والنموذج 1 والاختبار المحاكي 1. اشترك عشان تنفتح لك الدورة.</p><div class="msubact"><button type="button" class="btn gold" data-sub>⭐ اشترك في الدورة</button></div>`; }
     else if (S.state === 'ended') { chip = _T('⛔ اشتراك منتهي'); subHtml = _T`<p class="msubtx">انتهى اشتراكك في الدورة. جدّده وترجع لك كل الأقسام والنماذج مع تقدّمك.</p><div class="msubact"><button type="button" class="btn gold" data-sub>↻ جدّد اشتراكك</button></div>`; }
     else {
       const L = SUB_LBL[S.t] || SUB_LBL.yt; chip = L[0] + ' ' + L[1];
       // 📦 باقته: «التدريب» (مع زر الترقية لو الباقة الثانية تنباع) · «التأسيس والتدريب» · القديم (بدون باقة) = كل المحتوى
-      const pkRow = S.plan === 'train' ? _T`<div class="mepk"><span class="mepk-i" aria-hidden="true">📦</span><div class="mepk-t"><b>باقتك: التدريب</b><span>كل الأقسام والنماذج والاختبارات المحاكية، بدون التأسيس.</span></div>${pkTwo() && !APP ? _T('<button type="button" class="btn sm" data-up="">⬆️ رقّ للتأسيس والتدريب</button>') : ''}</div>`
+      const pkRow = S.plan === 'train' ? _T`<div class="mepk"><span class="mepk-i" aria-hidden="true">📦</span><div class="mepk-t"><b>باقتك: التدريب</b><span>كل الأقسام والنماذج والاختبارات المحاكية، بدون التأسيس.</span></div>${(pkTwo() && !APP) || IAPOK() ? _T('<button type="button" class="btn sm" data-up="">⬆️ رقّ للتأسيس والتدريب</button>') : ''}</div>`
         : S.pkg === 'train' && S.fu ? _T`<div class="mepk"><span class="mepk-i" aria-hidden="true">📦</span><div class="mepk-t"><b>باقتك: التدريب</b><span>التأسيس مفتوح لك لين ${meDay(S.fu)}، وبعدها بدون التأسيس.</span></div></div>`
         : S.pkg === 'full' ? _T`<div class="mepk"><span class="mepk-i" aria-hidden="true">📦</span><div class="mepk-t"><b>باقتك: التأسيس والتدريب</b><span>كل المحتوى مفتوح لك: التأسيس والتدريب والاختبارات المحاكية.</span></div></div>`
         : S.plan ? _T`<div class="mepk"><span class="mepk-i" aria-hidden="true">📦</span><div class="mepk-t"><b>كل المحتوى مفتوح لك</b><span>التأسيس والتدريب والاختبارات المحاكية.</span></div></div>` : '';
@@ -5994,10 +6088,10 @@
           <i class="pg" aria-hidden="true"><span style="width:${pct}%"></span></i>
           <div class="msubm"><span>${S.start ? _T`بدأ ${meDay(S.start)}` : ''}</span><span>${L[0]} ${L[1]}</span></div></div>
           ${pkRow}
-          ${APP ? '' : soon ? _T`<div class="msubact"><p>${left < 0 ? _T('جدّد اشتراكك عشان ما ينقفل حسابك.') : _T('اشتراكك قرب يخلص. جدّده عشان تكمّل بدون انقطاع.')}</p><button type="button" class="btn gold" data-sub>↻ جدّد اشتراكك</button></div>`
-            : pkTwo() ? _T`<div class="msubact quiet"><p>تبي تمدّد اشتراكك؟ مدة الباقة تنضاف على تاريخ النهاية.</p><button type="button" class="btn sm ghost" data-sub>↻ جدّد من الحين</button></div>`
+          ${APP && !IAPOK() ? '' : soon ? _T`<div class="msubact"><p>${left < 0 ? _T('جدّد اشتراكك عشان ما ينقفل حسابك.') : _T('اشتراكك قرب يخلص. جدّده عشان تكمّل بدون انقطاع.')}</p><button type="button" class="btn gold" data-sub>↻ جدّد اشتراكك</button></div>`
+            : pkTwo() || IAPOK() ? _T`<div class="msubact quiet"><p>تبي تمدّد اشتراكك؟ مدة الباقة تنضاف على تاريخ النهاية.</p><button type="button" class="btn sm ghost" data-sub>↻ جدّد من الحين</button></div>`
             : _T`<div class="msubact quiet"><p>تبي تمدّد اشتراكك؟ التجديد يضيف شهر على تاريخ النهاية.</p><button type="button" class="btn sm ghost" data-sub>↻ جدّد من الحين</button></div>`}`;
-      } else subHtml = pkRow + _T`<p class="msubtx">✓ اشتراكك فعّال (${L[0]} ${L[1]}).</p>`;
+      } else subHtml = pkRow + _T`<p class="msubtx">✓ اشتراكك فعّال (${L[0]} ${L[1]}).</p>` + (IAPOK() ? _T`<div class="msubact quiet"><p>تبي تمدّد اشتراكك؟ مدة الباقة تنضاف على تاريخ النهاية.</p><button type="button" class="btn sm ghost" data-sub>↻ جدّد من الحين</button></div>` : '');   // 🍎 الآيفون: الباقات متاحة دايم (حساب مراجعة آبل كمان)
     }
     // 🎁 «ادعُ صديقك»: للمشترك اشتراكه شغّال والبرنامج شغّال
     const invCard = !APP && !['staff', 'free', 'ended'].includes(S.state) && auth.ref > 0 ? _T`<section class="mecard meinv"><a class="meinv-a" href="#invite"><span class="meinv-i" aria-hidden="true">🎁</span><span class="meinv-t"><b>ادعُ صديقك</b><span>${_T`إذا اشترك صديقك من رابطك، تاخذون الاثنين ${refDays(auth.ref)} مجاناً.`}</span></span><span class="meinv-go">رابطك ‹</span></a></section>` : '';
@@ -9176,5 +9270,6 @@ ${waBox()}
   (function () { const m = /[?&]tap_id=(chg_[A-Za-z0-9]+)/.exec(location.search); if (!m) return; try { sessionStorage.setItem(PAY_SS, m[1]); } catch (e) {} history.replaceState(null, '', location.pathname + '#paid'); })();
   // 🎁 رابط «ادعُ صديقك» (/p/?r=<كود>): نحفظ الكود 30 يوم ونشيله من الرابط — refSend يربطه بحسابه بعد ما يسجّل
   (function () { const m = /[?&]r=([A-Za-z0-9]{4,12})(?:&|$)/.exec(location.search); if (!m) return; lsSet(REF_LS, { c: m[1].toLowerCase(), at: Date.now() }); try { const u = new URL(location.href); u.searchParams.delete('r'); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) {} })();
+  if (IAPOK()) { QGN.iap.onTx(t => { if (!iapBusy) iapSend(t, 1); }); setTimeout(iapResume, 2500); }   // 🍎 عمليات آب ستور اللي ما انقفلت + موافقة ولي الأمر
   if (!gsiFromHash()) route();
 })();
