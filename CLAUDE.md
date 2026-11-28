@@ -2,6 +2,7 @@
 
 Static site on GitHub Pages (q-guide.online). The API is the private repo `nouom01-stack/q-guide-api` (Cloudflare Worker) — see its CLAUDE.md.
 Never put secrets, the question bank, or the private YouTube copy IDs in this public repo.
+Since API cf-111 (28 Nov 2026) the API itself reads the workbooks' files for the Q-Guide workbooks inside «مداد» (`p/wb/<dir>/meta.json` + `NNN.bin`): keep the `meta.json` fields `pages, w, h, v, key, sp, sv` and the file layout, or Medad's shelf and pages break; a rebuilt workbook (new `v`) reaches Medad within 10 minutes by itself.
 
 ## 📘 v154 — Saud's six improvements (owner, 28 Nov 2026: «اقرأ المفتاح»; API cf-110)
 - Data + cache numbers only, no app code: 5 questions changed (models 2, 3, 5, 6, 7 + their 5 mock-test copies) and 2 new questions APPENDED as trailing groups (model 2: a «Fill in the blanks» group; model 6: a «Bees» passage group); the list is in the API's CLAUDE.md (cf-110). Opened and written by `Q-Guide/saud_compare/s16/tools/keyworker16.mjs` (the data key and the free key read once in memory, nothing stored) + `saud_compare/tools/apply.py` with `saud_compare/s28/content.json`.
