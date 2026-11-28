@@ -1247,11 +1247,11 @@
         <div class="emh" id="emh" role="status" aria-live="polite"></div>
         <button class="btn emsub" id="emsend" type="submit">${_T('أرسل رمز الدخول')}</button>
         <p class="emn">${_T('يوصلك رمز من 6 أرقام على إيميلك، تكتبه هنا وتدخل.')}</p>
-        <div class="emrow c"><button type="button" class="emback" id="emx">${_T('رجوع')}</button></div>
-      </form>`;
+        ${IOS ? '' : `<div class="emrow c"><button type="button" class="emback" id="emx">${_T('رجوع')}</button></div>`}
+      </form>`;   // 🍎 تطبيق الآيفون: الإيميل هو الطريقة الوحيدة، فما فيه «رجوع»
       const inp = $('#emi');
       inp.oninput = () => { st.asked = ''; emHint(''); };
-      $('#emx').onclick = () => { emSt = null; emSave(); emPaint(); };
+      const ex = $('#emx'); if (ex) ex.onclick = () => { emSt = null; emSave(); emPaint(); };
       $('#emf').onsubmit = ev => {
         ev.preventDefault(); if (emBusy) return;
         const e = emClean(inp.value); inp.value = e; st.e = e;
