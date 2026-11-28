@@ -367,7 +367,7 @@
     status().then(() => { if (W && W.C === H) paint(); });   // رصيد الشرح اليوم
   }
 
-  const css = document.createElement('style'); css.textContent = `   // i18n:skip (CSS، مو نص يترجم)
+  const css = document.createElement('style'); css.textContent = `/* i18n:skip (CSS، مو نص يترجم) — تعليق CSS: تعليق // هنا كان يُسقط أول قاعدة (:root) */
 :root{--ai:#2350C4;--ai2:#0E2458;--aibg:#F0F4FF;--aibd:#D5E0FB;--aihv:#E4ECFF;--aigold:#F2B33D}
 [data-theme="dark"]{--ai:#8FA8FF;--ai2:#C9D6FF;--aibg:#1B2645;--aibd:#2E4170;--aihv:#22305A}
 .qgai-btn{display:flex;align-items:center;gap:10px;width:100%;margin-top:10px;background:var(--aibg);border:1px solid var(--aibd);border-radius:10px;padding:9px 12px;color:var(--ai);font:inherit;text-align:start;cursor:pointer;transition:background .15s,border-color .15s}

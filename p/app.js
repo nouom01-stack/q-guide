@@ -3493,7 +3493,7 @@
     if (set.kind === 'verbal') {
       const g = set.groups[gi]; const prevG = i > 0 ? items[i - 1].gi : -1;
       if (g.m) html += `<div class="gmd"><bdi dir="ltr">Model ${g.m} · ${esc(g.mt || '')}</bdi></div>`;   // «الأسئلة الجديدة»: كل قطعة من أي نموذج
-      if (g.kind === 'part') html += `<div class="ghd">${esc(g.title)}${EN ? '' : ` <small>— ${esc(g.ar || '')}</small>`}</div>`;
+      if (g.kind === 'part') html += `<div class="ghd">${esc(g.title)}${EN || !g.ar || String(g.title).includes(g.ar) ? '' : ` <small>— ${esc(g.ar)}</small>`}</div>`;   // ما نكرر الاسم العربي لو العنوان فيه أصلاً («Analogies – التناظر اللفظي»)
       else {
         const open = P.passOpen[gi] != null ? P.passOpen[gi] : true;
         html += _T`<div class="ghd">Passage ${g.num}: ${esc(g.title)} <small>— استيعاب المقروء</small></div>
