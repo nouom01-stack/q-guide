@@ -23,9 +23,10 @@
     : n <= 0 ? 'خلص رصيد الشرح لليوم' : n === 1 ? 'باقي لك شرح واحد اليوم' : n === 2 ? 'باقي لك شرحين اليوم' : `باقي لك ${n} ${n <= 10 ? 'شروحات' : 'شرح'} اليوم`;   // i18n:skip
 
   // 📱 v140 تطبيق Google Play: الخادم يعرف إن الطلب من التطبيق (المرشد ما يذكر أسعار ولا دفع) — نفس علامة p/app.js (sessionStorage qg_app)
-  const APP = (() => { try { return sessionStorage.getItem('qg_app') === 'android' ? 'android' : ''; } catch (e) { return ''; } })();
+  //    v151: نقرأها وقت الإرسال — قبل كانت تنقرأ مرة وقت تحميل هذا الملف، قبل ما p/app.js يحطها، فأول فتح للتطبيق كان يروح بدونها. و'ios' = تطبيق الآيفون
+  const APP = () => { try { const s = sessionStorage.getItem('qg_app'); return s === 'android' || s === 'ios' ? s : ''; } catch (e) { return ''; } };
   async function post(body) {
-    if (APP && body && !body.app) body = Object.assign({ app: APP }, body);
+    const ap = APP(); if (ap && body && !body.app) body = Object.assign({ app: ap }, body);
     const r = await fetch(CFG.api, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'text/plain;charset=utf-8' } });
     return r.json();
   }
@@ -290,8 +291,8 @@
     try {
       const isChat = C.help && ref === 'chat', P = isChat && CFG.help.profile ? CFG.help.profile() : null;
       const r = await fetch(CFG.api.replace(/\/?$/, '/') + 'ai', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(isChat ? { session: CFG.session(), app: APP || undefined, chat: 1, msgs: hist, cid: C.cid, lang: am.lg, ctx: Object.assign({ task: P ? P.task : '', next: P ? P.next : '', lag: P ? P.lag || 0 : 0 }, C.cx || {}) }
-          : { session: CFG.session(), app: APP || undefined, ref, pick: C.pick, msgs: hist.length > 0 ? hist : [], cid: C.cid, lang: am.lg }) });
+        body: JSON.stringify(isChat ? { session: CFG.session(), app: APP() || undefined, chat: 1, msgs: hist, cid: C.cid, lang: am.lg, ctx: Object.assign({ task: P ? P.task : '', next: P ? P.next : '', lag: P ? P.lag || 0 : 0 }, C.cx || {}) }
+          : { session: CFG.session(), app: APP() || undefined, ref, pick: C.pick, msgs: hist.length > 0 ? hist : [], cid: C.cid, lang: am.lg }) });
       if (!/event-stream/.test(r.headers.get('content-type') || '')) {
         const j = await r.json().catch(() => ({ msg: _T('صار خطأ، حاول مرة ثانية.') })); if (j && typeof j.msg === 'string') j.msg = _T(j.msg);   // 🌐
         const i = C.msgs.indexOf(am); if (i >= 0) C.msgs.splice(i, 1);

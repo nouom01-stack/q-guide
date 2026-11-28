@@ -29,10 +29,14 @@
   //    والوضع يبقى طول الجلسة في sessionStorage: كروم يشارك التخزين بين التطبيق والمتصفح، فلو انحفظ في localStorage انقفل الدفع في المتصفح بعد.
   //    v141: أول ما ينفتح التطبيق على الجهاز نحفظ qg_app_dev، وبعدها أي فتح بملء الشاشة (display-mode standalone = التطبيق، مو تبويب كروم) = وضع التطبيق
   //    حتى بدون ?app= (مثلاً ضغط تنبيه والتطبيق مقفل). تبويب كروم العادي ما يتأثر.
+  //    🍎 v151 تطبيق الآيفون (App Store، Capacitor): كود الموقع داخل التطبيق نفسه، والغلاف يحط window.QG_APP = 'ios' قبل سكربتات الموقع
+  //    (و?app=ios للتجربة في المتصفح). نفس قفل الشراء، وفوقه: الدخول بالإيميل بس (Google ما يسمح بالدخول داخل WebView)، والتذكير من الجهاز نفسه.
   const APP = (() => { try { const q = new URLSearchParams(location.search).get('app');
+    if (window.QG_APP === 'ios' || q === 'ios') { sessionStorage.setItem('qg_app', 'ios'); return 'ios'; }
     if (q === 'android' || /^android-app:\/\//.test(document.referrer || '')) { sessionStorage.setItem('qg_app', 'android'); localStorage.setItem('qg_app_dev', 'android'); }
     else if (!sessionStorage.getItem('qg_app') && localStorage.getItem('qg_app_dev') === 'android' && window.matchMedia && matchMedia('(display-mode: standalone)').matches) sessionStorage.setItem('qg_app', 'android');
-    return sessionStorage.getItem('qg_app') === 'android' ? 'android' : ''; } catch (e) { return ''; } })();
+    const s = sessionStorage.getItem('qg_app'); return s === 'android' || s === 'ios' ? s : ''; } catch (e) { return ''; } })();
+  const IOS = APP === 'ios';   // 🍎 تطبيق الآيفون
   if (APP) document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#fhsw'); if (!b) return; e.preventDefault(); QGDlg.confirm(_T('تطلع من هذا الحساب وتدخل بالإيميل اللي اشتركت فيه؟'), { ok: _T('خروج') }).then(ok => { if (ok) logout('', true); }); });
   if (APP) { document.documentElement.classList.add('qgapp'); try { const u = new URL(location.href); if (u.searchParams.has('app')) { u.searchParams.delete('app'); history.replaceState(null, '', u.pathname + u.search + u.hash); } } catch (e) {} }
   // 💳 الاشتراك والتجديد من الموقع بس (اشتراك يوتيوب توقف): الزائر يدفع وتنفتح له الدورة، والمشترك يجدّد ويتمدد اشتراكه شهر من موعد نهايته
@@ -1200,22 +1204,22 @@
     document.title = _T('تسجيل الدخول | Q-Guide'); tabbar(null); document.body.classList.remove('adm-on');
     if (!err && window.QGT && QGT.hit) QGT.hit('login', QGT.src0());   // 👣 وصل صفحة الدخول (عدّاد مجهول، مرة في اليوم)
     const mem = /[?&]m=1(&|$)/.test(location.search);   // جا من «دخول المشتركين» في الصفحة الرئيسية: صفحة دخول للمشترك بدون «جرّب مجاناً»
-    if (!emSt) { emSt = emSaved(); if (!emSt && /[?&]em=1(&|$)/.test(location.search)) emSt = { step: 'ask', e: '' }; }   // ✉️ رجع من تطبيق الإيميل · جا من «الدخول بالإيميل» في صفحة الاختبارات
+    if (!emSt) { emSt = emSaved(); if (!emSt && (IOS || /[?&]em=1(&|$)/.test(location.search))) emSt = { step: 'ask', e: '' }; }   // 🍎 تطبيق الآيفون: الإيميل مفتوح على طول   // ✉️ رجع من تطبيق الإيميل · جا من «الدخول بالإيميل» في صفحة الاختبارات
     app.innerHTML = _T`<div class="login"><div class="card">${QGL.btn('lng lgl')}
       <img src="/assets/logo.png" alt="Q-Guide">
       <h1>${mem ? _T('دخول المشتركين') : _T('منصة تدريب Q-Guide')}</h1>
       <p class="sub">${mem ? _T('سجّل بنفس الإيميل اللي اشتركت فيه، وتنفتح لك الدورة كاملة.') : _T('أسئلة القدرات الإنجليزي — الكمي واللفظي — مع الشرح')}</p>
-      <div class="gbtn" id="gbtn"><div class="spin"></div></div>
-      <div class="lg-or" aria-hidden="true"><span>أو</span></div>
+      ${IOS ? '' : _T`<div class="gbtn" id="gbtn"><div class="spin"></div></div>
+      <div class="lg-or" aria-hidden="true"><span>أو</span></div>`}
       <div class="emw" id="emw"></div>
       ${err ? `<div class="${good ? 'okm' : 'err'}">${err}</div>` : ''}
       ${mem ? '' : _T('<div class="lg-free"><b>جرّب مجاناً بدون اشتراك</b><ul><li>القسم 1 كمي</li><li>النموذج 1 لفظي</li><li>الاختبار المحاكي 1</li><li>تحديد المستوى</li><li>الساحة 1v1</li></ul></div>')}
       ${mem ? '' : _T('<p class="note">مشترك في الدورة؟ سجّل بنفس الإيميل اللي اشتركت فيه وتنفتح لك الدورة كاملة.</p>')}
       ${mem ? _T('<p class="note"><a href="/p/">مو مشترك؟ جرّب مجاناً</a></p>') : ''}
       <p class="note" style="margin-top:10px"><a class="btn sm ghost" style="gap:6px" href="https://wa.me/966508003683?text=${encodeURIComponent(_T('السلام عليكم، أحتاج مساعدة في الدخول لمنصة Q-Guide'))}" target="_blank" rel="noopener">💬 دعم فني عبر واتساب</a></p>
-      <p class="note" style="margin-top:8px"><a href="/privacy/">سياسة الخصوصية</a> · <a href="/terms/">الشروط</a></p>
+      <p class="note" style="margin-top:8px">${IOS ? _T('<a href="/privacy/">سياسة الخصوصية</a>') : _T('<a href="/privacy/">سياسة الخصوصية</a> · <a href="/terms/">الشروط</a>')}</p>
     </div></div>`;
-    mountGoogle(); emPaint();
+    if (!IOS) mountGoogle(); emPaint();
   }
   // ✉️ الدخول بالإيميل: يكتب إيميله ← يوصله رمز من 6 أرقام ← يكتبه ويدخل (API: em_code / em_login، نفس جلسة Google)
   const EM_SS = 'qg_em', EMV_RE = /^[a-z0-9._%+'-]{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,24}$/;
@@ -1790,7 +1794,7 @@
       : k === 'at' ? _T`<a class="btn sm" href="#v${cur.m}${cur.q0 ? '@' + cur.q0 : ''}">✍️ حل أسئلة الجزء</a><a class="btn sm ghost" href="${tpH}">🏋️ التدريب</a>`   // 🏋️ v136: يفتح النموذج على أول سؤال في هالجزء
       : X ? _T`<a class="btn sm" href="#${X.sv}${n}">✍️ حل ${vLabel(X.sv, n)}</a><a class="btn sm ghost" href="${tpH}">🏋️ التدريب</a>` : _T`<a class="btn sm" href="#${k}${n}">✍️ حل ${vLabel(k, n)}</a>`;
     const teach = TEACHERS[X ? X.t : 0].name, sub = fd ? (k === 'ss' || k === 'ts' ? _T`المهارة ${n} من ${L.length}` : _T`الدرس ${n} من ${L.length}`) : k === 'at' ? _T`الجزء ${cur.p} من ${cur.of}` : X ? _T`${n} من ${L.length}` : `<bdi dir="ltr">${esc(cur.dur || '')}</bdi>`;
-    const cmOk = !isFree() && !(fd && noFound());   // 💬 التعليقات: لكل مشترك يقدر يفتح المقطع (والفريق)
+    const cmOk = !isFree() && !(fd && noFound()) && !IOS;   // 💬 التعليقات: لكل مشترك يقدر يفتح المقطع (والفريق) — 🍎 بس مو في تطبيق الآيفون (قاعدة أبل 1.2: محتوى المستخدمين يحتاج بلاغ وحظر)
     // 🆓 الزائر (يوصل هنا لشرح القسم 1 بس): اللي بعده مقفل = زر يفتح نافذة الاشتراك وهو بمكانه (مو رابط يطلّعه للرئيسية)
     const fr = isFree(), lockd = key => fr && !freeVid(key), lockW = kk => kk === 'q' ? _T('شرح أقسام الكمي') : _T('شرح نماذج اللفظي');
     const ok2 = k === 'q' ? 'v' : 'q', o2 = ok2 + ':1', o2t = k === 'q' ? _T('📖 مقاطع اللفظي') : _T('📐 مقاطع الكمي');
@@ -3107,7 +3111,7 @@
     if (document.querySelector('.obm, .advm, .lvm, .gmm, body > .modal')) { setTimeout(() => anShow(A, force), 4000); return; }   // بعد ما يسكّر النافذة اللي قدامه
     AN_ON = A.id;
     const ext = /^https:\/\//.test(A.u || ''), btn = A.btn && A.u ? (ext ? `<a class="btn gold" id="anb" href="${esc(A.u)}" target="_blank" rel="noopener">${esc(A.btn)} <span aria-hidden="true">↗</span></a>` : `<a class="btn gold" id="anb" href="${esc(A.u)}">${esc(A.btn)}</a>`) : '';
-    const R = remGet(), hint = remSupported() && !(R && R.on) && !('Notification' in window && Notification.permission === 'denied');
+    const R = remGet(), hint = !IOS && remSupported() && !(R && R.on) && !('Notification' in window && Notification.permission === 'denied');
     const box = document.createElement('div'); box.className = 'modal bcm';
     box.innerHTML = `<div class="m lvw bcw" role="dialog" aria-modal="true" aria-labelledby="anh">${A.x ? `<span class="bcw-x">${_T('🧪 تجربة: وصلتك أنت بس')}</span>` : ''}<div class="lvw-e" aria-hidden="true">${esc(A.e || '📣')}</div>
       <h3 id="anh" dir="auto">${esc(A.t)}</h3><p class="bcw-t" dir="auto">${esc(A.b)}</p>
@@ -3577,7 +3581,7 @@
     const { it } = P.items[i]; if (P.prog.a[i]) return;
     const nowT = Date.now(); const ms = Math.min(Math.max(0, nowT - (P.lastAct || nowT)), Q_CAP); P.lastAct = nowT;
     P.prog.a[i] = { s: k, c: k === it.ans ? 1 : 0, t: nowT, ms }; progSet(P.id, P.prog);
-    const good = k === it.ans; if (isFree() && window.QGT) QGT.ans(P.id, good); const sbi = $('#sb') && $('#sb').children[P.pos[i]]; if (sbi) sbi.className = (good ? 'ok' : 'bad') + ' cur';
+    const good = k === it.ans; if (isFree() && window.QGT) QGT.ans(P.id, good); if (window.QGN && QGN.tap) QGN.tap(good);   // 🍎 اهتزاز خفيف في تطبيق الآيفون const sbi = $('#sb') && $('#sb').children[P.pos[i]]; if (sbi) sbi.className = (good ? 'ok' : 'bad') + ' cur';
     const gbi = $('#spg') && $('#spg').querySelector('button[data-i="' + i + '"]'); if (gbi) { gbi.className = (good ? 'ok' : 'bad') + ' cur'; gbi.setAttribute('aria-label', _T`سؤال ${P.pos[i] + 1}، إجابتك ${good ? _T('صحيحة') : _T('خاطئة')}`); }
     const shc = $('#shuf'); if (shc) shc.remove();   // 🔀 أول إجابة تثبّت ترتيب المحاولة
     P.run = good ? (P.run || 0) + 1 : 0; const rc = $('#run'); if (rc) { if (P.run >= 3) { rc.hidden = false; rc.textContent = '🔥 ' + P.run + _T(' صح ورا بعض'); rc.classList.remove('bump'); void rc.offsetWidth; rc.classList.add('bump'); } else rc.hidden = true; }
@@ -4444,7 +4448,8 @@
 
   // ---------- 🔔 التذكير اليومي (إشعارات الجوال) ----------
   const REM_LS = 'qg_rem';
-  const remSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const remSupported = () => IOS ? !!(window.QGN && QGN.rem) : 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const remPerm = () => IOS ? ((window.QGN && QGN.rem && QGN.rem.perm) || 'default') : 'Notification' in window ? Notification.permission : 'default';   // 🍎 granted | denied | default
   const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const isStandalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
   const remGet = () => lsGet(REM_LS, null);
@@ -4452,6 +4457,7 @@
   function remLabel() { const r = remGet(); return r && r.on ? _T`مفعّل كل يوم الساعة ${fmtMins(r.mins)}` : _T('تنبيه يومي على جوالك بوقت مذاكرتك'); }
   const b64uToU8 = s => { const b = atob((s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
   async function remSubscribe(mins) {
+    if (IOS) { await QGN.rem.on(mins); lsSet(REM_LS, { on: 1, mins, ep: 'ios' }); remCtx(true); return { ok: true }; }   // 🍎 v151: تنبيه من الجهاز نفسه كل يوم (الغلاف يجدوله، وما يحتاج الخادم)
     const reg = await navigator.serviceWorker.ready;
     const perm = await Notification.requestPermission(); if (perm !== 'granted') throw new Error(perm === 'denied' ? 'denied' : 'dismissed');
     const k = await api({ op: 'push_key', session: auth.session }); if (!k.ok) throw new Error(k.msg || k.error || 'key');
@@ -4461,15 +4467,16 @@
     const r = await api({ op: 'push_sub', session: auth.session, sub: sub.toJSON(), mins, tz: -new Date().getTimezoneOffset() }); if (!r.ok) throw new Error(r.msg || r.error || 'sub');
     lsSet(REM_LS, { on: 1, mins, ep: sub.endpoint }); remCtx(true); return r;
   }
-  async function remOff() { const r = remGet(); try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (sub) { await api({ op: 'push_unsub', session: auth.session, endpoint: sub.endpoint }); await sub.unsubscribe(); } } catch (e) {} lsSet(REM_LS, { on: 0, mins: r ? r.mins : 1200 }); }
+  async function remOff() { const r = remGet(); if (IOS) { try { await QGN.rem.off(); } catch (e) {} lsSet(REM_LS, { on: 0, mins: r ? r.mins : 1200 }); return; } try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (sub) { await api({ op: 'push_unsub', session: auth.session, endpoint: sub.endpoint }); await sub.unsubscribe(); } } catch (e) {} lsSet(REM_LS, { on: 0, mins: r ? r.mins : 1200 }); }
   // نص التنبيه يتجهّز على الجهاز (سلسلة الأيام، كم باقي على الاختبار، مهمة اليوم من الخطة) ويقرأه الـ Service Worker وقت التنبيه
   function remCtx(force) {
-    const r = remGet(); if (!force && !(r && r.on)) return; if (!('caches' in window)) return;
+    const r = remGet(); if (!force && !(r && r.on)) return; if (!IOS && !('caches' in window)) return;
     try {
       const D = daysGet(), keys = Object.keys(D).filter(k => D[k] > 0).sort(), ex = examGet(), st = planState(), plan = PLANS.find(p => p.id === st.id);
       let task = ''; if (plan) { const I = planInfo(plan, st); if (I.cur) task = [...new Set(I.cur.tasks.map(t => t.set ? SET_NAME(t.set) : t.k === 'rest' ? _T('يوم راحة') : _T('مراجعة أخطائك')))].join(EN ? ' and ' : ' و'); }
       let next = ''; try { if (manifest) next = SET_NAME(pickResume().s.id); } catch (e) {}
       const c = { name: firstName(auth && (auth.display || auth.name)), streak: streakOf(D), last: keys[keys.length - 1] || '', exam: ex ? examAt(ex) : 0, task, next, at: Date.now(), lang: EN ? 'en' : 'ar' };
+      if (IOS) { if (window.QGN && QGN.rem) QGN.rem.ctx(c); return; }   // 🍎 الغلاف يكتب نصوص الأيام الجاية من نفس البيانات (مثل sw.js)
       caches.open('qg-meta').then(cc => cc.put('/__rem', new Response(JSON.stringify(c), { headers: { 'content-type': 'application/json' } }))).catch(() => {});
     } catch (e) {}
   }
@@ -4480,11 +4487,12 @@
       const onK = e => { if (e.key === 'Escape') close(); }; document.addEventListener('keydown', onK);
       box.addEventListener('click', e => { if (e.target === box) close(); });
       const draw = () => {
-        const r = remGet(), on = !!(r && r.on), mins = r && r.mins != null ? r.mins : 20 * 60, perm = 'Notification' in window ? Notification.permission : 'default';
+        const r = remGet(), on = !!(r && r.on), mins = r && r.mins != null ? r.mins : 20 * 60, perm = remPerm();
         let body;
         if (!remSupported() && isIOS() && !isStandalone()) body = _T`<p>على الآيفون، التنبيهات تشتغل لما تضيف المنصة للشاشة الرئيسية:</p>
           <ol class="rem-ios"><li>افتح المنصة من متصفح <b>Safari</b></li><li>اضغط زر المشاركة <span class="ios-share" aria-hidden="true">⬆︎</span> تحت</li><li>اختر <b>«إضافة إلى الشاشة الرئيسية»</b></li><li>افتح Q-Guide من الأيقونة الجديدة، وسجّل دخولك، ثم فعّل التذكير من هنا</li></ol><p class="mut">يحتاج iOS 16.4 أو أحدث.</p>`;
         else if (!remSupported()) body = _T`<p>متصفحك الحالي ما يدعم التنبيهات. جرّب من Google Chrome على الجوال أو الكمبيوتر.</p>`;
+        else if (perm === 'denied' && IOS) body = _T`<p>التنبيهات مقفلة لتطبيق Q-Guide. افتح <b>الإعدادات</b> ${EN ? '→' : '←'} <b>Q-Guide</b> ${EN ? '→' : '←'} <b>الإشعارات</b> وشغّلها، ثم ارجع هنا وفعّل التذكير.</p>`;
         else if (perm === 'denied') body = _T`<p>التنبيهات مقفلة لهذا الموقع في متصفحك. افتح إعدادات الموقع (🔒 جنب الرابط فوق) ← <b>الإشعارات</b> ${EN ? '→' : '←'} <b>السماح</b>، ثم ارجع هنا وفعّل التذكير.</p>`;
         else body = _T`<p>نرسل لك تنبيه كل يوم بالوقت اللي تختاره، فيه مهمتك من الخطة وكم باقي على اختبارك. <b>وإذا ذاكرت قبل الموعد ما نزعجك.</b></p>
           <div class="exf rem-f"><label><span>وقت التذكير</span><input type="time" id="remt" value="${p2(Math.floor(mins / 60))}:${p2(mins % 60)}" dir="ltr" step="300"></label><div class="rem-st ${on ? 'on' : ''}">${on ? _T('🔔 مفعّل') : _T('🔕 غير مفعّل')}</div></div>
@@ -4497,7 +4505,9 @@
           try { await remSubscribe(m); toast(_T`🔔 تم! بنذكّرك كل يوم الساعة ${fmtMins(m)}`); draw(); }
           catch (e) { ob.disabled = false; ob.textContent = _T('فعّل التذكير'); toast(e.message === 'denied' ? _T('رفضت التنبيهات من المتصفح') : e.message === 'dismissed' ? _T('لازم توافق على التنبيهات عشان يشتغل التذكير') : _T('تعذّر التفعيل، حاول مرة ثانية')); if (e.message === 'denied') draw(); }
         };
-        const tb = $('#remtest'); if (tb) tb.onclick = async () => { tb.disabled = true; remCtx(true); try { const r2 = await api({ op: 'push_test', session: auth.session, endpoint: (remGet() || {}).ep }); toast(r2.ok ? _T('أرسلنا تنبيه تجريبي، بيوصلك خلال ثواني') : (r2.msg || _T('تعذّر الإرسال'))); if (r2.error === 'gone' || r2.error === 'not subscribed') { lsSet(REM_LS, { on: 0, mins: (remGet() || {}).mins || 1200 }); draw(); } } catch (e) { toast(_T('تعذّر الإرسال')); } tb.disabled = false; };
+        const tb = $('#remtest'); if (tb) tb.onclick = async () => { tb.disabled = true; remCtx(true);
+          if (IOS) { try { await QGN.rem.test(); toast(_T('أرسلنا تنبيه تجريبي، بيوصلك خلال ثواني')); } catch (e) { toast(_T('تعذّر الإرسال')); } tb.disabled = false; return; }
+          try { const r2 = await api({ op: 'push_test', session: auth.session, endpoint: (remGet() || {}).ep }); toast(r2.ok ? _T('أرسلنا تنبيه تجريبي، بيوصلك خلال ثواني') : (r2.msg || _T('تعذّر الإرسال'))); if (r2.error === 'gone' || r2.error === 'not subscribed') { lsSet(REM_LS, { on: 0, mins: (remGet() || {}).mins || 1200 }); draw(); } } catch (e) { toast(_T('تعذّر الإرسال')); } tb.disabled = false; };
         const fb = $('#remoff'); if (fb) fb.onclick = async () => { await remOff(); toast(_T('أوقفنا التذكير اليومي')); draw(); };
       };
       draw();
@@ -8128,7 +8138,7 @@
     return `<section class="setc" aria-labelledby="setdel"><h2 id="setdel">🗑 طلبات حذف الحساب${D.wait ? ` <span class="delb">${D.wait}</span>` : ''}</h2>
         <p class="mut setd">الطالب يطلب الحذف من «ملفي» (في الموقع أو تطبيق الجوال) أو من صفحة q-guide.online/delete/، ويوصلك تنبيه. احذف بياناته خلال 30 يوم من طلبه (مثل سياسة الخصوصية): «احذف بياناته» يحذف حسابه وتقدّمه ونتائجه ومحادثاته وتعليقاته وجلساته، وسجلات الدفع تبقى. لو اسمه في شيت التسجيل، احذفه من الشيت بعد عشان ما يرجع.</p>
         ${rows.length ? `<ul class="dels">${rows.map(r => { const S = DEL_ST[r.st] || [r.st, '']; return `<li class="${S[1]}"><span class="delw"><b>${esc(r.name || r.email.split('@')[0])}</b><small dir="ltr">${esc(r.email)}</small></span>
-          <span class="delm"><small>طلبه ${fmtD(r.at)} · ${r.src === 'android' ? '📱 من التطبيق' : '🌐 من الموقع'}</small><span class="delst">${S[0]}${r.st === 'done' && r.done_at ? ' ' + fmtD(r.done_at) + (r.n ? ` (${r.n} صف)` : '') : ''}</span></span>
+          <span class="delm"><small>طلبه ${fmtD(r.at)} · ${r.src === 'android' ? '📱 من تطبيق أندرويد' : r.src === 'ios' ? '🍎 من تطبيق الآيفون' : '🌐 من الموقع'}</small><span class="delst">${S[0]}${r.st === 'done' && r.done_at ? ' ' + fmtD(r.done_at) + (r.n ? ` (${r.n} صف)` : '') : ''}</span></span>
           ${r.st === 'wait' ? `<button type="button" class="btn sm dng" data-del="${esc(r.email)}">🗑 احذف بياناته</button>` : ''}</li>`; }).join('')}</ul>` : '<p class="mut ohempty">ما فيه طلبات حذف للحين.</p>'}
       </section>`;
   }

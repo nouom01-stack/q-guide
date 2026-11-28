@@ -30,7 +30,8 @@
   let auth = null, manifest = null, cryptoKey = null, state = null; const cache = {};
   // 🆓 الزائر (حساب مجاني): الاختبار المحاكي 1 فقط، والباقي يفتح نافذة الاشتراك في منصة التدريب
   const isFree = () => !!(auth && auth.role === 'free'), FREE_TESTS = ['t1'], SUB_URL = '/p/#sub';
-  const APP = (() => { try { return sessionStorage.getItem('qg_app') === 'android'; } catch (e) { return false; } })();   // 📱 v140 تطبيق Google Play: ما فيه «اشترك»
+  const APP = (() => { try { const s = sessionStorage.getItem('qg_app'); return s === 'android' || s === 'ios'; } catch (e) { return false; } })();   // 📱 v140 تطبيق Google Play: ما فيه «اشترك» · 🍎 v151: وتطبيق الآيفون
+  const IOS = (() => { try { return sessionStorage.getItem('qg_app') === 'ios'; } catch (e) { return false; } })();   // 🍎 تطبيق الآيفون بالذات
   const EN_ = !!(window.QGL && QGL.en), TT = t => EN_ ? t.en || t.title : t.title;   // 🌐 عنوان الاختبار بلغة الواجهة
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
@@ -59,6 +60,7 @@
   function route() {
     auth = lsGet(LS.auth, null);
     if (auth && auth.exp && auth.exp < Date.now()) { auth = null; lsDel(LS.auth); }
+    if (!auth && IOS) { lsSet('qg_em_to', { to: '/test/', t: Date.now() }); return location.replace('/p/?em=1'); }   // 🍎 v151 تطبيق الآيفون: الدخول بالإيميل بس (صفحة /p/ ترجّعه هنا)
     if (!auth) return renderLogin();
     if (isFree() && window.QGT) QGT.page('test');   // 👀 الزائر فتح صفحة الاختبارات
     renderLobby();
