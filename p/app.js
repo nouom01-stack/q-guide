@@ -176,14 +176,15 @@
       return esc(lead + ls) + '<bdi dir="ltr">' + esc(t) + '</bdi>' + esc(ts + trail);
     }
   }
-  function fmtExp(t) {
-    const h = fmtExp0(t); return EN ? '<div class="arc" dir="rtl" lang="ar">' + h + '</div>' : h;
+  function fmtExp(t, q) {   // q = سؤال كمي: الكسور والقسمة ترتسم كسر فعلي
+    const h = fmtExp0(t, q); return EN ? '<div class="arc" dir="rtl" lang="ar">' + h + '</div>' : h;
   }
-  function fmtExp0(t) {
+  function fmtExp0(t, q) {
+    const W = q ? qFx : wrapMath;
     return String(t || '').split('\n').filter(l => !/^\s*(📝\s*)?الشرح:?\s*$/.test(l)).map(l => {
       const en = l.match(/^(\s*)(\d+)\)\s*(.*)$/);          // ترقيم الخطوات: 1) ...
-      if (en) return en[1] + '<bdi dir="ltr">' + en[2] + ')</bdi> ' + wrapMath(en[3]);
-      return wrapMath(l);
+      if (en) return en[1] + '<bdi dir="ltr">' + en[2] + ')</bdi> ' + W(en[3]);
+      return W(l);
     }).join('\n');
   }
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -3020,7 +3021,7 @@
     const stem = x.k === 'eq' ? `<p class="wdask">${_T('حوّل الجملة لمعادلة')}</p><p class="wcs ltr" lang="en">${esc(x.s)}</p>`
       : `<p class="wdask">${_T('اختر كلمة الربط اللي تكمّل الجملة')}</p><p class="wcs ltr" lang="en">${esc(x.s.slice(0, x.a))}<span class="wcbl"></span>${esc(x.s.slice(x.a + x.n))}</p>`;
     W.innerHTML = `<div class="q wdq wcq"><div class="hd"><span class="n">${x.k === 'eq' ? _T('➗ معادلة') : _T('🔗 كلمة ربط')}</span><span class="tag wcsc">${_T`صح ${S.ok}`}</span></div>${stem}
-      <div class="opts two wdo wcopts">${x.opts.map((o, k) => `<button type="button" class="opt" data-k="${k}" lang="en"><span class="L">${k + 1}</span><span><bdi dir="ltr">${esc(o.t)}</bdi></span></button>`).join('')}</div>
+      <div class="opts two wdo wcopts">${x.opts.map((o, k) => `<button type="button" class="opt" data-k="${k}" lang="en"><span class="L">${k + 1}</span><span><bdi dir="ltr">${qOpt(o.t)}</bdi></span></button>`).join('')}</div>
       <div class="kbd" style="margin-top:8px">${_T('<bdi dir="ltr">1–4</bdi> للاختيار')}</div></div>`;
     W.querySelectorAll('.opt').forEach(b => b.onclick = () => wcPick(+b.dataset.k));
     document.onkeydown = e => { if (e.ctrlKey || e.metaKey || e.altKey) return; const m = /^(?:Digit|Numpad)([1-4])$/.exec(e.code || ''); if (m) { e.preventDefault(); wcPick(+m[1] - 1); } };
@@ -3039,7 +3040,7 @@
     const W = $('#wcg'); if (!W) return; const cn = $('#wccnt'); if (cn) { cn.textContent = ''; cn.classList.remove('low'); }
     const bad = S.log.filter(l => !l.ok), D = S.D;
     const li = l => { const x = l.x, mine = x.opts[l.k].t;
-      if (x.k === 'eq') return `<li><p class="ltr" lang="en">${esc(x.s)}</p><p class="wcr">${_T('الصح:')} <b dir="ltr">${esc(x.r)}</b> · ${_T('اخترت:')} <s dir="ltr">${esc(mine)}</s></p><p class="wch">${x.h}</p></li>`;
+      if (x.k === 'eq') return `<li><p class="ltr" lang="en">${esc(x.s)}</p><p class="wcr">${_T('الصح:')} <b dir="ltr">${qOpt(x.r)}</b> · ${_T('اخترت:')} <s dir="ltr">${qOpt(mine)}</s></p><p class="wch">${x.h}</p></li>`;
       return `<li><p class="ltr" lang="en">${esc(x.s.slice(0, x.a))}<mark class="wdm">${esc(x.s.slice(x.a, x.a + x.n))}</mark>${esc(x.s.slice(x.a + x.n))}</p><p class="wcr"><b class="ltr" lang="en">${esc(x.it[1])}</b> = ${esc(wdAr(x.it))} · ${_T('وظيفتها:')} ${esc(lfnT(x.fn))} · ${_T('اخترت:')} <s dir="ltr">${esc(mine)}</s></p><p class="wch">${_T`من أسئلة ${SET_NAME(x.set)}`}</p></li>`; };
     W.innerHTML = _T`<section class="q wdtst wci"><h2 class="wdth">${rec ? _T('🏆 رقم جديد لك!') : S.n && !bad.length ? _T('ولا غلطة! 🎉') : _T('خلصت الدقيقة')}</h2>
         <p class="obsc">جاوبت <b>${S.ok}</b> صح من ${S.n}</p>
@@ -3508,7 +3509,7 @@
     html += `<div class="opts ${two ? 'two' : ''}">` + it.opts.map((o, k) => {
       const lab = set.kind === 'quant' && /^[A-D]\)\s/.test(o) ? o.replace(/^[A-D]\)\s*/, '') : o;
       let cls = ''; if (a) { if (k === it.ans) cls = 'ok'; else if (k === a.s) cls = 'bad'; }
-      return `<button class="opt ${cls}" data-k="${k}" ${a ? 'disabled' : ''}><span class="L">${LETTERS[k]}</span><span>${esc(lab)}</span></button>`;
+      return `<button class="opt ${cls}" data-k="${k}" ${a ? 'disabled' : ''}><span class="L">${LETTERS[k]}</span><span>${set.kind === 'quant' ? qOpt(lab) : esc(lab)}</span></button>`;
     }).join('') + '</div>';
     html += _T`<div id="fb">${a ? feedback(it, a) : ''}</div>
       <div class="note ${mk && mk.n ? 'open' : ''}" id="nt"><label for="ntx">${NOTESVG}<b>ملاحظتي</b><small>تنحفظ تلقائياً في دفتري</small></label><textarea id="ntx" dir="auto" maxlength="600" rows="2" placeholder="مثلاً: وش القاعدة؟ وليش غلطت؟">${esc(mk ? mk.n || '' : '')}</textarea></div>
@@ -3537,7 +3538,7 @@
     const OKS = [_T('✅ إجابة صحيحة، أحسنت!'), _T('✅ صح! كفو عليك'), _T('✅ ممتاز، إجابة صحيحة'), _T('✅ صح عليك 👏'), _T('✅ برافو، إجابة صحيحة')];
     // الشرح المكتوب انشال: الشرح صار من المساعد الذكي بس (زر «اشرح لي أكثر»)
     return `<div class="fb ${ok ? 'ok' : 'bad'}"><div class="h">${ok ? OKS[(it.n || 0) % OKS.length] : _T('❌ إجابة خاطئة')}</div>
-      ${ok ? '' : _T`<div class="ans">الإجابة الصحيحة: <b>${LETTERS[it.ans]}) ${esc(corr.replace(/^[A-D]\)\s*/, ''))}</b></div>`}
+      ${ok ? '' : _T`<div class="ans">الإجابة الصحيحة: <b>${LETTERS[it.ans]}) ${P && P.set.kind === 'quant' ? qOpt(corr.replace(/^[A-D]\)\s*/, '')) : esc(corr.replace(/^[A-D]\)\s*/, ''))}</b></div>`}
       ${fbMeta(it, a)}
       ${aiSlot(it, a)}
       ${ok ? '' : ytLink(it)}
@@ -3562,6 +3563,8 @@
     fx = fx || esc; s = String(s || ''); let out = '', last = 0;
     const seg = (t, a) => {
       let lead = t.match(/^[\s.,:]*/)[0].length, trail = t.match(/[\s.,:]*$/)[0].length;
+      { const pv = s.slice(0, a).replace(/\s+$/, '').slice(-1), x = /^[\s.,:]*=\s*/.exec(t);   // v156: «الزمن = 120 ÷ 6» → «=» يبقى جنب الكلمة العربية (برا المقطع الإنجليزي)
+        if (x && /[؀-ۿ\uE000-\uE0FE]/.test(pv) && x[0].length < t.length) lead = x[0].length; }
       let core = t.slice(lead, t.length - trail);
       // قوس مفتوح في آخر المعادلة أو مقفول في أولها (مثل «2, 3, 12, 13 (المجموع 4)») يطلع برّا المقطع الإنجليزي، وإلا ينقلب ترتيب السطر
       const bal = c => (c.match(/\(/g) || []).length - (c.match(/\)/g) || []).length;
@@ -3652,16 +3655,45 @@
   // نص عربي فيه تعابير رياضية: نعزلها LTR ونرسم كسورها
   const MRUN_FX = /[A-Za-z0-9²³¹⁰-₟Α-ω½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞√∛∜π∞∠△°%+\-−–×÷±∓=≠≈<>≤≥^\/().,:'′″|∥⊥·⁄…→⇒!\[\]{} ]*[A-Za-z0-9Α-ω½⅓⅔¼¾√π∠△∥][A-Za-z0-9²³¹⁰-₟Α-ω½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞√∛∜π∞∠△°%+\-−–×÷±∓=≠≈<>≤≥^\/().,:'′″|∥⊥·⁄…→⇒!\[\]{} ]*/g;
   const arFx = s => arMath(s, mx, MRUN_FX, 1);
+  // ➗ v156 (المالك 28 نوفمبر 2026: «ابي الكسور على صورة كسر فعلي مو علامة قسمة او سلاش … لكل الاسئلة والتدريبات والامثلة والتأسيس وكل شي»):
+  //    كل نص كمي يطلع للطالب يرسم الكسر فوق بعض — الشروحات المكتوبة (fmtExp(t, 1))، الخيارات والإجابة الصحيحة (qOpt)، ترجمة السؤال (qFx)،
+  //    نص السؤال بالإنجليزي (fxWords)، معادلات «تحدي الكلمات». «a ÷ b» يصير كسر بعد (stDiv، مثل الاستوديو)، والقسمة بباقي تبقى «÷».
+  //    سطر ما فيه «/» ولا «÷» ولا ½ يبقى بنفس الرسم القديم بالضبط.
+  const FX_ANY = /[\/÷½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]/;
+  // «÷» يبقى «÷» (والكسور اللي حوله مرسومة) لو جنبه كسر («5/6 ÷ 10/9» ، «6 ÷ 3/8» = قسمة الكسور نفسها) أو هو داخل قوس صار بسط أو مقام («(18 ÷ 6)/(24 ÷ 6)»)
+  const FX_T = '(?:\\([^()]*\\)|[0-9A-Za-zπ√²³.]+)', FX_VU = '[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]';
+  const FX_LF = new RegExp(`(?:\\/\\s*${FX_T}|${FX_VU})\\s*$`), FX_RF = new RegExp(`^\\s*(?:${FX_T}\\s*\\/|${FX_VU})`);
+  function fxKeep(L, R) {
+    if (FX_LF.test(L) || FX_RF.test(R)) return true;
+    let d = 0, i = L.length - 1; for (; i >= 0; i--) { if (L[i] === ')') d++; else if (L[i] === '(') { if (!d) break; d--; } }
+    if (i < 0) return false;
+    d = 0; let j = 0; for (; j < R.length; j++) { if (R[j] === '(') d++; else if (R[j] === ')') { if (!d) break; d--; } }
+    if (j >= R.length) return false;
+    return /\/\s*$/.test(L.slice(0, i)) || /^\s*\//.test(R.slice(j + 1));
+  }
+  const fxDiv = s => stDiv(String(s == null ? '' : s).replace(/÷/g, (m, at, all) => fxKeep(all.slice(0, at), all.slice(at + 1)) ? '' : m)).replace(//g, '÷');
+  function fxHtml(s) {   // مثل stFx (الاستوديو) + حماية «÷» اللي فوق
+    const W = [], t = fxDiv(s).replace(/([؀-ۿ]{2,})\s*÷\s*([؀-ۿ]{2,})/g, (m, a, b) => String.fromCharCode(0xE000 + W.push([a, b]) - 1));
+    const h = /[؀-ۿ]/.test(t) ? arFx(t) : '<bdi dir="ltr">' + mx(t) + '</bdi>';   // سطر رياضيات بس: يبقى من اليسار لليمين داخل الشرح العربي
+    return W.length ? h.replace(/[-]/g, c => { const p = W[c.charCodeAt(0) - 0xE000]; return p ? frac(esc(p[0]), esc(p[1])) : c; }) : h;
+  }
+  const qFx = (s, plain) => FX_ANY.test(String(s == null ? '' : s)) ? fxHtml(s) : (plain || wrapMath)(s);
+  const qOpt = o => FX_ANY.test(String(o == null ? '' : o)) ? '<bdi dir="ltr">' + mx(fxDiv(o)) + '</bdi>' : esc(o);   // bdi: «x/2 = 9» ما ينقلب في الزر العربي
+  function fxWords(text, X) {   // نص إنجليزي فيه كسر: نرسم الكسور وبعدين نلف الكلمات اللي لها معنى (برا الوسوم بس)
+    if (!FX_ANY.test(text || '')) return wordsHtml(text, X);
+    const h = mx(fxDiv(text)); if (!VOC && !WD) return h;
+    return h.split(/(<[^>]*>|&[#\w]+;)/).map((p, i) => i % 2 ? p : wordsHtml(p, X)).join('');
+  }
   // 🔤 v120: نص سؤال الكمي بالإنجليزي تحت الصورة، وكل كلمة لها معنى تنضغط (it.en من ملف الأسئلة المشفّر) · يخفيه الطالب لو ما يحتاجه (qg_qen)
   const QEN_LS = 'qg_qen';
   function qenHtml(it) {
     if (!it.en) return ''; const on = lsGet(QEN_LS, 1);
-    return _T`<div class="qen${on ? '' : ' off'}" id="qen"><div class="qen-h"><span class="qen-k">🔤 نص السؤال بالإنجليزي <small>اضغط أي كلمة تشوف معناها</small></span><button type="button" class="lnk" id="qent" aria-expanded="${on ? 'true' : 'false'}">${on ? _T('إخفاء') : _T('إظهار')}</button></div><p class="qen-t ltr" lang="en">${wordsHtml(it.en, { q: 1, wd: it.wd })}</p></div>`;
+    return _T`<div class="qen${on ? '' : ' off'}" id="qen"><div class="qen-h"><span class="qen-k">🔤 نص السؤال بالإنجليزي <small>اضغط أي كلمة تشوف معناها</small></span><button type="button" class="lnk" id="qent" aria-expanded="${on ? 'true' : 'false'}">${on ? _T('إخفاء') : _T('إظهار')}</button></div><p class="qen-t ltr" lang="en">${fxWords(it.en, { q: 1, wd: it.wd })}</p></div>`;
   }
   function qtrHtml(it) {
     const ar = it.ar; if (!ar || !ar.q) return ''; const w = (it.wd || []).filter(x => !QNAMES.has(x[0]));
-    const ot = (ar.o || []).some(Boolean) ? `<ol class="qt-o">${it.opts.map((o, k) => ar.o[k] ? `<li><span class="L">${LETTERS[k]}</span><span class="en ltr">${esc(o.replace(/^[A-D]\)\s*/, ''))}</span><span class="arr">${arMath(ar.o[k])}</span></li>` : '').join('')}</ol>` : '';
-    return _T`<details class="qtr" id="qtr" ${lsGet(QTR_LS, 0) ? 'open' : ''}><summary><span class="qt-f" aria-hidden="true">🇸🇦</span>ترجمة السؤال <small>ومعاني الكلمات</small></summary><div class="qt-b"><p class="qt-ar">${arMath(ar.q)}</p><div class="says">${it.en ? sayBtn(it.en, 'en', _T('اسمع السؤال بالإنجليزي')) : ''}${hasAr() ? sayBtn(ar.q, 'ar', _T('اسمع الترجمة')) : ''}</div>${ot}${w.length ? `<div class="vcs">${w.map(x => vcChip(x[0], x[1])).join('')}</div>` : ''}</div></details>`;
+    const ot = (ar.o || []).some(Boolean) ? `<ol class="qt-o">${it.opts.map((o, k) => ar.o[k] ? `<li><span class="L">${LETTERS[k]}</span><span class="en ltr">${qOpt(o.replace(/^[A-D]\)\s*/, ''))}</span><span class="arr">${qFx(ar.o[k], arMath)}</span></li>` : '').join('')}</ol>` : '';
+    return _T`<details class="qtr" id="qtr" ${lsGet(QTR_LS, 0) ? 'open' : ''}><summary><span class="qt-f" aria-hidden="true">🇸🇦</span>ترجمة السؤال <small>ومعاني الكلمات</small></summary><div class="qt-b"><p class="qt-ar">${qFx(ar.q, arMath)}</p><div class="says">${it.en ? sayBtn(it.en, 'en', _T('اسمع السؤال بالإنجليزي')) : ''}${hasAr() ? sayBtn(ar.q, 'ar', _T('اسمع الترجمة')) : ''}</div>${ot}${w.length ? `<div class="vcs">${w.map(x => vcChip(x[0], x[1])).join('')}</div>` : ''}</div></details>`;
   }
   // 🇸🇦 ترجمة السؤال والخيارات + كلمات السؤال
   function trHtml(it, shut) {   // shut: مقفولة (بعد الإجابة الصحيحة) — الطالب يفتحها لو احتاجها
@@ -4732,7 +4764,7 @@
     if (it.type === 'read') body += _T`<details class="lv-pass" ${i === 0 || items[i - 1].type !== 'read' ? 'open' : ''}><summary>📄 القطعة: ${esc(it.ptitle || '')}</summary><div class="pb ltr">${esc(it.passage)}</div></details>`;
     body += it.k === 'q' ? _T`<img class="qi" src="${it.img}" width="${it.w}" height="${it.h}" alt="سؤال ${i + 1}">` : `<p class="txt ltr">${esc(it.q)}</p>`;
     const two = it.k === 'q' || it.opts.every(o => o.length <= 28);
-    body += `<div class="opts ${two ? 'two' : ''}">` + it.opts.map((o, k) => `<button class="opt ${sel === k ? 'sel' : ''}" data-k="${k}"><span class="L">${LETTERS[k]}</span><span>${esc(it.k === 'q' ? o.replace(/^[A-D]\)\s*/, '') : o)}</span></button>`).join('') + '</div>';
+    body += `<div class="opts ${two ? 'two' : ''}">` + it.opts.map((o, k) => `<button class="opt ${sel === k ? 'sel' : ''}" data-k="${k}"><span class="L">${LETTERS[k]}</span><span>${it.k === 'q' ? qOpt(o.replace(/^[A-D]\)\s*/, '')) : esc(o)}</span></button>`).join('') + '</div>';
     const done = Object.keys(LV.a).length;
     app.innerHTML = topbar(_T`<span class="ttl">🧭 تحديد المستوى</span><span class="sp"></span><span class="chip lv-t" id="lvt" dir="ltr">0:00</span><span class="chip cnt" dir="ltr">${i + 1} / ${n}</span>`, _T`<a class="ib" href="#" title="خروج (يتحفظ وين وقفت)">→</a>`) +
       _T`<div class="sbar" style="--n:${n}" aria-hidden="true">${items.map((x, k) => `<i class="${LV.a[k] != null ? 'ans' : ''}${k === i ? ' cur' : ''}"></i>`).join('')}</div>
@@ -4793,8 +4825,8 @@
       ${set.items.map((it, i) => { const a = res.a[i], ok = a === it.ans; return _T`<div class="q"><div class="hd"><span class="n">سؤال ${i + 1}<small>${it.k === 'q' ? _T('الكمي') : (TOPICS[it.topic] || {}).t}</small></span><span class="tag ${ok ? 'ok' : 'bad'}">${ok ? _T('✓ صح') : a == null ? _T('— ما جاوبت') : _T('✗ خطأ')}</span></div>
         ${it.type === 'read' ? _T`<details class="lv-pass"><summary>📄 القطعة: ${esc(it.ptitle || '')}</summary><div class="pb ltr">${esc(it.passage)}</div></details>` : ''}
         ${it.k === 'q' ? `<img class="qi" src="${it.img}" width="${it.w}" height="${it.h}" alt="">` : `<p class="txt ltr">${esc(it.q)}</p>`}
-        <div class="opts ${it.k === 'q' || it.opts.every(o => o.length <= 28) ? 'two' : ''}">${it.opts.map((o, k) => `<div class="opt ${k === it.ans ? 'ok' : k === a ? 'bad' : ''}"><span class="L">${LETTERS[k]}</span><span>${esc(it.k === 'q' ? o.replace(/^[A-D]\)\s*/, '') : o)}</span></div>`).join('')}</div>
-        ${it.exp ? _T`<div class="fb ${ok ? 'ok' : 'bad'}"><div class="exl">الشرح</div><div class="ex">${fmtExp(it.exp)}</div></div>` : ''}</div>`; }).join('')}
+        <div class="opts ${it.k === 'q' || it.opts.every(o => o.length <= 28) ? 'two' : ''}">${it.opts.map((o, k) => `<div class="opt ${k === it.ans ? 'ok' : k === a ? 'bad' : ''}"><span class="L">${LETTERS[k]}</span><span>${it.k === 'q' ? qOpt(o.replace(/^[A-D]\)\s*/, '')) : esc(o)}</span></div>`).join('')}</div>
+        ${it.exp ? _T`<div class="fb ${ok ? 'ok' : 'bad'}"><div class="exl">الشرح</div><div class="ex">${fmtExp(it.exp, it.k === 'q')}</div></div>` : ''}</div>`; }).join('')}
       <div class="acts lv-acts"><a class="btn" href="#">الرئيسية</a><button class="btn ghost" id="lvback">↩ النتيجة</button></div></main>`;
     bindCtl(); window.scrollTo({ top: 0 });
     $('#lvback').onclick = () => levelResult(set, res);
@@ -5755,7 +5787,7 @@
       : kind === 'f' ? ''
       : `<details class="rp-sec rp-ans" open><summary>👁 الإجابة والشرح (لك فقط — ما تظهر في البطاقة)</summary>
           <div class="rp-key">الإجابة: <b class="ltr">${STL[it.ans]}) ${(kind === 'q' && stOpt(it.opts[it.ans])) || esc(it.opts[it.ans])}</b></div>${ar}
-          ${it.exp ? `<div class="rp-exp">${fmtExp(it.exp)}</div>` : ''}<div class="rp-src">${srcOf(kind, it)}</div></details>`;
+          ${it.exp ? `<div class="rp-exp">${fmtExp(it.exp, kind === 'q')}</div>` : ''}<div class="rp-src">${srcOf(kind, it)}</div></details>`;
     // 🎯 لوحة مقطع التحدي: التشغيل · رقم السلسلة · جملة التحدي · الصوت · سؤال ثاني · شاشة التسجيل — و«📋 قبل النشر»: الوصف الجاهز + قائمة التذكير
     const chk = (lsGet('qg_stchk', null) || {})[key] || 0, lineNow = CHM ? chLine(kind, it, n) : null;
     const CHL = { q: '🎯 مقطع التحدي', v: '🎯 مقطع التحدي', c: '🔗 تجميعة تناظر', r: '🏆 نتيجة طالب', f: '📁 اكتب كلمة وأرسل لك الملف' }[kind];
@@ -9170,7 +9202,7 @@ ${waBox()}
     if (ty === 'quant') h += _T`<img class="qi" src="${it.img}" width="${it.w}" height="${it.h}" alt="سؤال ${m.i + 1}">`;
     else h += `<p class="ar-in ltr">${AR_IN[ty] || ''}</p><p class="txt ltr">${ty === 'ana' ? '<b>' + esc(it.q) + '</b>' : esc(it.q)}</p>`;
     const two = ty === 'quant' || it.opts.every(o => o.length <= 28);
-    h += `<div class="opts ${two ? 'two' : ''}">` + it.opts.map((o, k) => `<button type="button" class="opt${AR.mine === k ? ' sel' : ''}" data-k="${k}" ${AR.mine != null ? 'disabled' : ''}><span class="L">${LETTERS[k]}</span><span class="ot">${esc(ty === 'quant' ? o.replace(/^[A-D]\)\s*/, '') : o)}</span></button>`).join('') + '</div>';
+    h += `<div class="opts ${two ? 'two' : ''}">` + it.opts.map((o, k) => `<button type="button" class="opt${AR.mine === k ? ' sel' : ''}" data-k="${k}" ${AR.mine != null ? 'disabled' : ''}><span class="L">${LETTERS[k]}</span><span class="ot">${ty === 'quant' ? qOpt(o.replace(/^[A-D]\)\s*/, '')) : esc(o)}</span></button>`).join('') + '</div>';
     h += `<div class="ar-st" id="arst">${AR.mine != null ? '' : _T('اختر إجابتك بسرعة<span class="kb">، أو اضغط 1 إلى 4 من الكيبورد</span>')}</div></div>`;
     $('#arq').innerHTML = h;
     document.querySelectorAll('#arq .opt').forEach(b => b.onclick = () => arAns(+b.dataset.k));
@@ -9248,11 +9280,11 @@ ${waBox()}
     const full = (r) => AR.T ? AR.T.sections[r[0] - 1].items[r[1]] : null;
     return (isFree() ? _T('<p class="ar-exl">🔒 شرح كل سؤال للمشتركين في الدورة. <button type="button" class="lnk" data-sub>اشترك</button></p>') : '') + AR.m.refs.slice(0, AR.done == null ? AR.m.refs.length : AR.done).map((r, j) => {
       const it = arItem(j), h = AR.hist[j] || {}; if (!it) return ''; const ty = it.type, fx = full(r), exp = fx && fx.exp;
-      const lab = o => esc(ty === 'quant' ? o.replace(/^[A-D]\)\s*/, '') : o);
+      const lab = o => ty === 'quant' ? qOpt(o.replace(/^[A-D]\)\s*/, '')) : esc(o);
       return _T`<article class="ar-ri"><div class="ar-rih"><b>سؤال ${j + 1}</b><span class="tag">${AR_T[ty] || ''}</span><span class="ar-rir ${h.mo ? 'ok' : 'bad'}">${h.mo ? _T`أنت صح +${h.mp || 0}` : h.my == null ? _T('ما جاوبت') : _T('أنت خطأ')}</span><span class="ar-rio">${esc(op.n || _T('خصمك'))}: ${h.oo ? _T('صح') : h.op == null ? _T('ما جاوب') : _T('خطأ')}</span></div>
         ${ty === 'quant' ? _T`<img src="${it.img}" width="${it.w}" height="${it.h}" alt="سؤال ${j + 1}" loading="lazy">` : `<p class="ltr">${esc(it.q)}</p>`}
         <ul class="ar-ro ltr">${it.opts.map((o, k) => `<li class="${k === h.k ? 'k' : k === h.my ? 'w' : ''}"><b>${LETTERS[k]}</b> ${lab(o)}${k === h.my ? _T(' <small>اختيارك</small>') : ''}${k === h.op ? _T(' <small>خصمك</small>') : ''}</li>`).join('')}</ul>
-        ${exp ? _T`<details class="ar-ex"><summary>الشرح</summary><div>${fmtExp(exp)}</div></details>` : ''}</article>`;
+        ${exp ? _T`<details class="ar-ex"><summary>الشرح</summary><div>${fmtExp(exp, ty === 'quant')}</div></details>` : ''}</article>`;
     }).join('');
   }
 

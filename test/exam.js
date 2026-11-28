@@ -7,12 +7,15 @@
   const app = $('#app');
   const LS = { auth: 'qg_auth', fs: 'qg_exfs', ex: 'qg_ex_', exState: 'qg_ex_state' };
   const LETTERS = ['A', 'B', 'C', 'D'];
-  // نعزل التعابير الرياضية داخل الترجمة العربية حتى ما يتلخبط ترتيبها
+  // ➗ نفس رسم الكسور حق p/app.js (mx / arFx / qFx / qOpt) — انسخها من هناك لو تغيّرت (v156، 28 نوفمبر 2026)
   const MRUN = /[A-Za-z0-9\u00B2\u00B3\u00B9\u2070-\u209F√∛∜π∞∠△°%+\-−–×÷=≠≈<>≤≥^\/().,:'′″|∥⊥·⁄\[\]{} ]*[A-Za-z0-9√π∠△∥][A-Za-z0-9\u00B2\u00B3\u00B9\u2070-\u209F√∛∜π∞∠△°%+\-−–×÷=≠≈<>≤≥^\/().,:'′″|∥⊥·⁄\[\]{} ]*/g;
-  function arMath(s) {
-    s = String(s || ''); let out = '', last = 0;
-    for (const m of s.matchAll(MRUN)) {
-      const t = m[0], a = m.index; let lead = t.match(/^[\s.,:]*/)[0].length, trail = t.match(/[\s.,:]*$/)[0].length; let core = t.slice(lead, t.length - trail);
+  function arMath(s, fx, re, sp) {
+    fx = fx || esc; s = String(s || ''); let out = '', last = 0;
+    const seg = (t, a) => {
+      let lead = t.match(/^[\s.,:]*/)[0].length, trail = t.match(/[\s.,:]*$/)[0].length;
+      { const pv = s.slice(0, a).replace(/\s+$/, '').slice(-1), x = /^[\s.,:]*=\s*/.exec(t);   // v156: «الزمن = 120 ÷ 6» → «=» يبقى جنب الكلمة العربية (برا المقطع الإنجليزي)
+        if (x && /[؀-ۿ\uE000-\uE0FE]/.test(pv) && x[0].length < t.length) lead = x[0].length; }
+      let core = t.slice(lead, t.length - trail);
       // قوس مفتوح في آخر المعادلة أو مقفول في أولها (مثل «2, 3, 12, 13 (المجموع 4)») يطلع برّا المقطع الإنجليزي، وإلا ينقلب ترتيب السطر
       const bal = c => (c.match(/\(/g) || []).length - (c.match(/\)/g) || []).length;
       while (bal(core) > 0 && /[\s(]$/.test(core)) { core = core.slice(0, -1); trail++; }
@@ -20,11 +23,118 @@
       { const tw = core.length - core.trimEnd().length, lw = core.length - core.trimStart().length; core = core.trim(); trail += tw; lead += lw; }
       while (core.endsWith(')') && (core.match(/\(/g) || []).length < (core.match(/\)/g) || []).length) { core = core.slice(0, -1); trail++; }
       while (core.startsWith('(') && (core.match(/\(/g) || []).length > (core.match(/\)/g) || []).length) { core = core.slice(1); lead++; }
-      if (!/[A-Za-z0-9√π∠△∥]/.test(core)) continue;
-      out += esc(s.slice(last, a + lead)) + `<bdi dir="ltr">${esc(core)}</bdi>`; last = a + t.length - trail;
+      if (!/[A-Za-z0-9√π∠△∥\u0391-\u03C9½⅓⅔¼¾]/.test(core)) return;
+      out += esc(s.slice(last, a + lead)) + `<bdi dir="ltr">${fx(core)}</bdi>`; last = a + t.length - trail;
+    };
+    for (const m of s.matchAll(re || MRUN)) {
+      let t = m[0], a = m.index, k;
+      // «المقام المشترك 15: 1/3 + …» → نفصل «15» عن المعادلة حتى تنقرأ بالترتيب (النسبة 3 : 4 والوقت 3:40 تبقى كما هي)
+      if (sp) while ((k = t.search(/[^\s]:\s/)) >= 0) { seg(t.slice(0, k + 2), a); a += k + 2; t = t.slice(k + 2); }
+      seg(t, a);
     }
     return out + esc(s.slice(last));
   }
+  // ➗ كسور حقيقية بدل السلاش: 3/4 ، (x + 1)/2 ، 2 3/4 ، ½ ، 8^(2/3) → بسط فوق خط ومقام تحته (km/h و m/s تبقى وحدات)
+  const FR_VUL = { '½': '1/2', '⅓': '1/3', '⅔': '2/3', '¼': '1/4', '¾': '3/4', '⅕': '1/5', '⅖': '2/5', '⅗': '3/5', '⅘': '4/5', '⅙': '1/6', '⅚': '5/6', '⅛': '1/8', '⅜': '3/8', '⅝': '5/8', '⅞': '7/8' };
+  const FR_AT = /[A-Za-z0-9²³¹⁰-₟Α-ω°%!′″∞']/, FR_SUP = /[²³¹⁰-ⁿ^!]/, FR_RAD = '√∛∜';
+  const frac = (n, d) => `<span class="fr"><span class="fn">${n}</span><span class="fd">${d}</span></span>`;
+  function mx(src) {
+    const s = String(src == null ? '' : src), n = s.length; let i = 0;
+    const atomCh = () => { const c = s[i]; if (c === undefined) return false;
+      if (c === '.') return /\d/.test(s[i + 1] || '') && (i === 0 || /[\d\s(−+×÷=]/.test(s[i - 1]));
+      if (c === ',') return /\d/.test(s[i - 1] || '') && /^\d{3}(?!\d)/.test(s.slice(i + 1, i + 5));
+      if (c === "'") return /[A-Za-z]/.test(s[i - 1] || '') && /[A-Za-z]/.test(s[i + 1] || '');
+      return FR_AT.test(c); };
+    const startsOpd = () => s[i] === '(' || FR_RAD.includes(s[i]) || atomCh();
+    const group = () => { i++; const r = seq(')'); if (s[i] === ')') { i++; return r; } return { h: r.h, single: false, open: true }; };
+    const sup = () => { i++; if (s[i] === '(') return `<sup class="ex">${group().h}</sup>`;
+      const st = i; if (s[i] === '−' || s[i] === '-') i++; while (i < n && atomCh()) i++; return `<sup class="ex">${esc(s.slice(st, i))}</sup>`; };
+    function opd() {   // معامل متلاصق بدون مسافات: 2ab ، n(n + 1) ، √3 ، (√3/4)s²
+      const st = i; let h = '', parts = 0, solo = null;
+      while (i < n) {
+        const c = s[i];
+        if (FR_RAD.includes(c)) { h += esc(c); i++; parts++; solo = false; continue; }
+        if (c === '(') {
+          const prev = s[i - 1] || '', g = group(), next = s[i] || '';
+          const keep = g.open || !g.single || (parts && (FR_RAD.includes(prev) || FR_AT.test(prev))) || FR_SUP.test(next);
+          h += !keep ? g.h : g.open ? '(' + g.h : /class="fr"/.test(g.h) ? `<span class="mpb">(</span>${g.h}<span class="mpb">)</span>` : `(${g.h})`;
+          solo = parts === 0 && !g.open ? g : false; parts++; continue;
+        }
+        if (c === '^' && parts && /[(A-Za-z0-9−-]/.test(s[i + 1] || '')) { h += sup(); solo = false; continue; }
+        if (atomCh()) { const a = i; while (i < n && atomCh()) i++; h += esc(s.slice(a, i)); parts++; solo = false; continue; }
+        break;
+      }
+      return { h, raw: s.slice(st, i), solo };
+    }
+    const isUnit = (a, b) => (/^(km|m|cm|mm|mi)$/.test(a) && /^(h|hr|hrs|s|sec|min)$/.test(b)) || /^(and|he|his)$/i.test(a);
+    const digits = x => /^\d+$/.test(x);
+    function seq(end) {
+      const out = [];
+      while (i < n && s[i] !== end) {
+        const c = s[i];
+        if (/\s/.test(c)) { const a = i; while (i < n && /\s/.test(s[i])) i++; out.push({ k: 'sp', h: esc(s.slice(a, i)), raw: s.slice(a, i) }); continue; }
+        if (FR_VUL[c]) { const [a, b] = FR_VUL[c].split('/'), f = frac(a, b), p = out[out.length - 1]; i++;
+          if (p && p.k === 'o' && digits(p.raw)) { out.pop(); out.push({ k: 'mix', h: `<span class="mxn">${p.h}${f}</span>` }); } else out.push({ k: 'fr', h: f }); continue; }
+        if (startsOpd()) {
+          const L = opd(); let j = i; while (j < n && s[j] === ' ') j++;
+          if (s[j] === '/' && L.raw) {
+            let k = j + 1; while (k < n && s[k] === ' ') k++;
+            const save = i; i = k;
+            if (startsOpd()) {
+              const R = opd();
+              if (isUnit(L.raw, R.raw)) { out.push({ k: 'o', h: L.h + esc(s.slice(save, k)) + R.h, raw: L.raw + '/' + R.raw }); continue; }
+              const f = frac(L.solo ? L.solo.h : L.h, R.solo ? R.solo.h : R.h), p = out[out.length - 1], q = out[out.length - 2];
+              if (digits(L.raw) && digits(R.raw) && p && p.raw === ' ' && q && q.k === 'o' && digits(q.raw)) { out.pop(); out.pop(); out.push({ k: 'mix', h: `<span class="mxn">${q.h}${f}</span>` }); }
+              else out.push({ k: 'fr', h: f });
+              continue;
+            }
+            i = save;
+          }
+          if (L.raw) out.push({ k: 'o', h: L.h, raw: L.raw }); else { out.push({ k: 'ch', h: esc(s[i]) }); i++; }
+          continue;
+        }
+        out.push({ k: 'ch', h: esc(c), raw: c }); i++;
+      }
+      const core = out.filter(x => x.k !== 'sp');
+      return { h: out.map(x => x.h).join(''), single: core.length === 1 && core[0].k === 'fr' };
+    }
+    let h = '';
+    while (i < n) { h += seq(null).h; if (i < n) { h += esc(s[i]); i++; } }
+    return h;
+  }
+  // نص عربي فيه تعابير رياضية: نعزلها LTR ونرسم كسورها
+  const MRUN_FX = /[A-Za-z0-9²³¹⁰-₟Α-ω½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞√∛∜π∞∠△°%+\-−–×÷±∓=≠≈<>≤≥^\/().,:'′″|∥⊥·⁄…→⇒!\[\]{} ]*[A-Za-z0-9Α-ω½⅓⅔¼¾√π∠△∥][A-Za-z0-9²³¹⁰-₟Α-ω½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞√∛∜π∞∠△°%+\-−–×÷±∓=≠≈<>≤≥^\/().,:'′″|∥⊥·⁄…→⇒!\[\]{} ]*/g;
+  const arFx = s => arMath(s, mx, MRUN_FX, 1);
+  // ➗ v156 (المالك 28 نوفمبر 2026: «ابي الكسور على صورة كسر فعلي مو علامة قسمة او سلاش … لكل الاسئلة والتدريبات والامثلة والتأسيس وكل شي»):
+  //    كل نص كمي يطلع للطالب يرسم الكسر فوق بعض — الشروحات المكتوبة (fmtExp(t, 1))، الخيارات والإجابة الصحيحة (qOpt)، ترجمة السؤال (qFx)،
+  //    نص السؤال بالإنجليزي (fxWords)، معادلات «تحدي الكلمات». «a ÷ b» يصير كسر بعد (stDiv، مثل الاستوديو)، والقسمة بباقي تبقى «÷».
+  //    سطر ما فيه «/» ولا «÷» ولا ½ يبقى بنفس الرسم القديم بالضبط.
+  const FX_ANY = /[\/÷½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]/;
+  // «÷» يبقى «÷» (والكسور اللي حوله مرسومة) لو جنبه كسر («5/6 ÷ 10/9» ، «6 ÷ 3/8» = قسمة الكسور نفسها) أو هو داخل قوس صار بسط أو مقام («(18 ÷ 6)/(24 ÷ 6)»)
+  const FX_T = '(?:\\([^()]*\\)|[0-9A-Za-zπ√²³.]+)', FX_VU = '[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]';
+  const FX_LF = new RegExp(`(?:\\/\\s*${FX_T}|${FX_VU})\\s*$`), FX_RF = new RegExp(`^\\s*(?:${FX_T}\\s*\\/|${FX_VU})`);
+  function fxKeep(L, R) {
+    if (FX_LF.test(L) || FX_RF.test(R)) return true;
+    let d = 0, i = L.length - 1; for (; i >= 0; i--) { if (L[i] === ')') d++; else if (L[i] === '(') { if (!d) break; d--; } }
+    if (i < 0) return false;
+    d = 0; let j = 0; for (; j < R.length; j++) { if (R[j] === '(') d++; else if (R[j] === ')') { if (!d) break; d--; } }
+    if (j >= R.length) return false;
+    return /\/\s*$/.test(L.slice(0, i)) || /^\s*\//.test(R.slice(j + 1));
+  }
+  const fxDiv = s => stDiv(String(s == null ? '' : s).replace(/÷/g, (m, at, all) => fxKeep(all.slice(0, at), all.slice(at + 1)) ? '' : m)).replace(//g, '÷');
+  function fxHtml(s) {   // مثل stFx (الاستوديو) + حماية «÷» اللي فوق
+    const W = [], t = fxDiv(s).replace(/([؀-ۿ]{2,})\s*÷\s*([؀-ۿ]{2,})/g, (m, a, b) => String.fromCharCode(0xE000 + W.push([a, b]) - 1));
+    const h = /[؀-ۿ]/.test(t) ? arFx(t) : '<bdi dir="ltr">' + mx(t) + '</bdi>';   // سطر رياضيات بس: يبقى من اليسار لليمين داخل الشرح العربي
+    return W.length ? h.replace(/[-]/g, c => { const p = W[c.charCodeAt(0) - 0xE000]; return p ? frac(esc(p[0]), esc(p[1])) : c; }) : h;
+  }
+  const qFx = (s, plain) => FX_ANY.test(String(s == null ? '' : s)) ? fxHtml(s) : (plain || arMath)(s);
+  const qOpt = o => FX_ANY.test(String(o == null ? '' : o)) ? '<bdi dir="ltr">' + mx(fxDiv(o)) + '</bdi>' : esc(o);   // bdi: «x/2 = 9» ما ينقلب في الزر العربي
+  const ST_TM = '(?:\\([^()]*\\)|(?:[0-9A-Za-zπ√²³°%]|[.,](?=\\d))+)', ST_DV = new RegExp(`(${ST_TM}(?:\\s*×\\s*${ST_TM})*)\\s*÷\\s*(${ST_TM})`, 'g');
+  const stDiv = s => String(s == null ? '' : s).replace(ST_DV, (m, a, b, at, all) => {
+    const post = all.slice(at + m.length), q = /^\s*=\s*(\d+)(?![\d.,])/.exec(post), A = +a.replace(/,/g, ''), B = +b.replace(/,/g, '');
+    if (/÷\s*$/.test(all.slice(0, at)) || /^\s*÷/.test(post)) return m;                                                                        // سلسلة
+    if ((q && Number.isInteger(A) && Number.isInteger(B) && A > 0 && B > 0 && A % B && Math.floor(A / B) === +q[1]) || /^\s*(?:=\s*\d+\s*)?(?:و?الباقي|remainder)/.test(post)) return m;   // بباقي
+    const br = x => /[\s×+−-]/.test(x.trim()) && !/^\(.*\)$/.test(x.trim()) ? '(' + x.trim() + ')' : x.trim(); return br(a) + '/' + br(b); });
   const INSTR = { ana: 'Choose the pair of words that best expresses a relationship similar to that in the original pair.', sen: 'Choose the word(s) that best complete(s) the sentence.',
     err: 'Choose the word that is used incorrectly in the context of the sentence.', read: 'Read the passage and answer the question.', quant: 'Solve the problem and choose the best answer.' };
   let auth = null, manifest = null, cryptoKey = null, state = null; const cache = {};
@@ -246,7 +356,7 @@
     if (it.type === 'read') h += `<div class="passage"><h4>${esc(it.ptitle || 'Passage')}</h4>${esc(it.passage)}</div>`;
     if (it.type === 'quant') h += `<div class="qimg"><img src="${it.img}" width="${it.w}" height="${it.h}" alt="Question"></div>`;
     else h += `<p class="qtext">${it.type === 'ana' ? '<b>' + esc(it.q) + '</b>' : esc(it.q)}</p>`;
-    h += `<div class="opts">` + it.opts.map((o, k) => `<button class="opt ${E.a[i] === k ? 'sel' : ''}" data-k="${k}"><span class="L">${LETTERS[k]}</span><span>${esc(it.type === 'quant' ? o.replace(/^[A-D]\)\s*/, '') : o)}</span></button>`).join('') + '</div>';
+    h += `<div class="opts">` + it.opts.map((o, k) => `<button class="opt ${E.a[i] === k ? 'sel' : ''}" data-k="${k}"><span class="L">${LETTERS[k]}</span><span>${it.type === 'quant' ? qOpt(o.replace(/^[A-D]\)\s*/, '')) : esc(o)}</span></button>`).join('') + '</div>';
     $('#qb').innerHTML = h; $('#qb').scrollTop = 0;
     if (E.pen) { E.pen.setKey(null, E.penStore[i] || []); setTimeout(() => E.pen.resize(), 50); }
     document.querySelectorAll('.opt').forEach(o => o.onclick = () => pick(+o.dataset.k));
@@ -310,9 +420,9 @@
         h += `<div class="rv"><div class="h"><span>Q${i + 1} · ${INSTR[it.type] ? it.type.toUpperCase() : ''}</span><span class="${ok ? 'ok' : 'bad'}">${ok ? '✓ Correct' : (a == null ? '— Not answered' : '✗ Wrong')}</span></div>
           ${it.type === 'read' ? `<details><summary class="mut" style="cursor:pointer;font-size:13px">Passage: ${esc(it.ptitle || '')}</summary><div class="passage" style="max-height:none">${esc(it.passage)}</div></details>` : ''}
           ${it.type === 'quant' ? `<img src="${it.img}" alt="">` : `<p class="qtext" style="text-align:left">${esc(it.q)}</p>`}
-          ${it.opts.map((o, j) => `<div class="o ${j === k ? 'k' : (j === a ? 'w' : '')}">${LETTERS[j]}) ${esc(o.replace(/^[A-D]\)\s*/, ''))}${j === k ? ' ✓' : (j === a ? ' ✗' : '')}</div>`).join('')}
+          ${it.opts.map((o, j) => `<div class="o ${j === k ? 'k' : (j === a ? 'w' : '')}">${LETTERS[j]}) ${it.type === 'quant' ? qOpt(o.replace(/^[A-D]\)\s*/, '')) : esc(o.replace(/^[A-D]\)\s*/, ''))}${j === k ? ' ✓' : (j === a ? ' ✗' : '')}</div>`).join('')}
           ${window.QGAI ? `<div class="ar">${QGAI.slot({ ref: id + ':' + sec.n + ':' + i, pick: a == null ? null : a, wrong: a != null && !ok, label: _T`Q${i + 1} · القسم ${sec.n} · الإجابة الصحيحة ${LETTERS[k]}${a != null && !ok ? _T` · إجابتك ${LETTERS[a]} ✗` : ''}` })}</div>` : ''}
-          ${it.ar && it.ar.q ? _T`<div class="ex ar tr"><b>🇸🇦 الترجمة:</b> ${arMath(it.ar.q)}${(it.ar.o || []).some(Boolean) ? `<div class="tro">${it.opts.map((o, j) => `<span class="${j === k ? 'k' : ''}">${LETTERS[j]}) ${arMath((it.ar.o || [])[j] || '')}</span>`).join('')}</div>` : ''}${it.wd && it.wd.length ? `<div class="wds">${it.wd.filter(x => !/^(ahmed|khalid|khaled|mohamed|mohammed|muhammad|sara|sarah|nora|ali|saad)$/.test(x[0])).map(x => `<span><b dir="ltr">${esc(x[0])}</b> ${esc(x[1])}</span>`).join('')}</div>` : ''}</div>` : ''}</div>`;
+          ${it.ar && it.ar.q ? _T`<div class="ex ar tr"><b>🇸🇦 الترجمة:</b> ${it.type === 'quant' ? qFx(it.ar.q) : arMath(it.ar.q)}${(it.ar.o || []).some(Boolean) ? `<div class="tro">${it.opts.map((o, j) => `<span class="${j === k ? 'k' : ''}">${LETTERS[j]}) ${it.type === 'quant' ? qFx((it.ar.o || [])[j] || '') : arMath((it.ar.o || [])[j] || '')}</span>`).join('')}</div>` : ''}${it.wd && it.wd.length ? `<div class="wds">${it.wd.filter(x => !/^(ahmed|khalid|khaled|mohamed|mohammed|muhammad|sara|sarah|nora|ali|saad)$/.test(x[0])).map(x => `<span><b dir="ltr">${esc(x[0])}</b> ${esc(x[1])}</span>`).join('')}</div>` : ''}</div>` : ''}</div>`;
       });
     });
     app.innerHTML = header() + h + '</div>'; window.scrollTo(0, 0);
@@ -320,6 +430,6 @@
   }
 
   // 🤖 المساعد الذكي «اشرح لي» في مراجعة الاختبار
-  if (window.QGAI) QGAI.init({ api: window.QG.API, session: () => auth && auth.session, fmt: arMath, free: isFree, onSub: () => { location.href = SUB_URL; } });
+  if (window.QGAI) QGAI.init({ api: window.QG.API, session: () => auth && auth.session, fmt: arFx, free: isFree, onSub: () => { location.href = SUB_URL; } });
   applyFs(); if (!gsiFromHash()) route();
 })();

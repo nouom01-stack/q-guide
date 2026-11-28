@@ -155,3 +155,14 @@ html.l-en .ar:not(.tr){font-family:inherit;direction:ltr;text-align:left}
 .hdr .lng:hover{background:rgba(255,255,255,.14)}
 .login .card{position:relative}
 .lgl{position:absolute;top:12px;inset-inline-end:12px;display:inline-flex;align-items:center;justify-content:center;min-width:42px;height:32px;padding:0 11px;border-radius:999px;border:1.5px solid #D5DEE3;background:#fff;color:#0B7A6F;font:inherit;font-weight:700;font-size:14px;cursor:pointer}
+
+/* ➗ كسور مرسومة (نفس p/app.css) — v156 */
+.fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 .14em;line-height:1.15;font-size:.88em;white-space:nowrap}
+.fr>.fn{border-bottom:max(1px,.075em) solid currentColor;padding:0 .18em .08em}
+.fr>.fd{padding:.06em .18em 0}
+.fr .fr{font-size:.94em}
+sup.ex{font-size:.78em;line-height:1}
+sup.ex .fr{font-size:.96em;margin:0 .04em}
+.mpb{display:inline-block;vertical-align:middle;transform:scaleY(1.55);margin:0 .02em;line-height:1}   /* أقواس الكسور (كانت .pb وتتعارض مع نص القطعة) */
+.mxn{white-space:nowrap}.mxn>.fr{margin-inline-start:.1em}
+.rv sup.ex{background:none;padding:0;margin:0;border-radius:0;white-space:nowrap;font-size:.78em;line-height:1}

@@ -1583,6 +1583,8 @@ sup.ex .fr{font-size:.96em;margin:0 .04em}
 .mpb{display:inline-block;vertical-align:middle;transform:scaleY(1.55);margin:0 .02em;line-height:1}   /* أقواس الكسور (كانت .pb وتتعارض مع نص القطعة) */
 .mxn{white-space:nowrap}.mxn>.fr{margin-inline-start:.1em}
 .ru-x .fr{font-size:.95em}
+.fb sup.ex{background:none;padding:0;border-radius:0;font-size:.78em;line-height:1;white-space:nowrap;color:inherit}.fb sup.ex>.fr{vertical-align:.45em}   /* v156: الأس داخل الشرح ما ياخذ خلفية صندوق الشرح (.fb .ex) */
+.opt .fr,.ar-ro .fr,.wcr .fr{font-size:.9em}
 .ru-qb{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}
 .ru-b{display:inline-flex;align-items:center;gap:8px;padding:5px 13px;border-radius:999px;border:1px solid transparent;background:var(--dotbg);color:var(--royal);font-weight:700;font-size:calc(13px * var(--fs));line-height:1.5;transition:background .15s,border-color .15s,color .15s}
 .ru-b::after{content:"";width:6px;height:6px;border-right:1.8px solid currentColor;border-bottom:1.8px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .2s}
