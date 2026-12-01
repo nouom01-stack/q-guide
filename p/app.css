@@ -4656,8 +4656,12 @@ body.lwb-lock{--qgpen-top:8px;--qgpen-bot:74px}
 .rec.bare .qgpen-bar.rich{display:none!important}
 /* 🍎 v165 أزرار أبل/قوقل في تطبيق الآيفون — تنضاف آخر p/app.css */
 .login .nauth{display:flex;flex-direction:column;gap:10px;margin:6px 0 4px}
-.login .nab{display:flex;align-items:center;justify-content:center;gap:10px;height:48px;border-radius:12px;font:600 16px/1 inherit;font-family:inherit;cursor:pointer;width:100%}
+.login .nab{display:flex;align-items:center;justify-content:center;gap:10px;height:52px;border-radius:14px;font-family:inherit;font-size:17px;font-weight:700;line-height:1;cursor:pointer;width:100%;-webkit-appearance:none;appearance:none}
+.login .nab svg{flex:none}
 .login .nab.apl{background:#000;color:#fff;border:0}
-.login .nab.ggl{background:#fff;color:#1f1f1f;border:1px solid #dadce0}
+.login .nab.ggl{background:#fff;color:#1f1f1f;border:1.5px solid #dadce0}
 .login .nab.busy{opacity:.6;pointer-events:none}
-@media (prefers-color-scheme:dark){.login .nab.apl{background:#fff;color:#000}}
+[data-theme="dark"] .login .nab.apl{background:#fff;color:#000}
+
+/* ⚔️ v165: الشريط السفلي يطلع في صفحة الساحة (طلب المالك)، ويختفي داخل المباراة نفسها حتى ما ينضغط بالغلط */
+body:has(main.arm) .tbar{display:none}

@@ -192,7 +192,8 @@
   const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const lsDel = k => { try { localStorage.removeItem(k); } catch (e) {} };
   let toastT; function toast(m) { let t = $('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; document.body.appendChild(t); } t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
-  function applyFs() { const f = lsGet(LS.fs, 1); document.documentElement.style.setProperty('--fs', f); }
+  const FS0 = IOS ? 1.08 : 1;   // 📱 v165: الخط في تطبيق الآيفون أكبر شوي من البداية (طلب المالك: «الخط صغير»)
+  function applyFs() { const f = lsGet(LS.fs, FS0); document.documentElement.style.setProperty('--fs', f); }
   function applyTheme() { const t = lsGet(LS.theme, 'light'); document.documentElement.dataset.theme = t; document.querySelectorAll('#dm').forEach(b => b.textContent = t === 'dark' ? '☀️' : '🌙'); }
   function toggleTheme() { lsSet(LS.theme, lsGet(LS.theme, 'light') === 'dark' ? 'light' : 'dark'); applyTheme(); }
   function waUrl() { const who = auth ? ((auth.display || auth.name || '') + ' · ' + (auth.email || '')) : ''; return 'https://wa.me/966508003683?text=' + encodeURIComponent(_T('السلام عليكم، أحتاج دعم فني في منصة Q-Guide') + (who ? '\n' + who : '') + _T('\nالمشكلة: ')); }
@@ -201,7 +202,7 @@
     const cb = $('#ctlb'); if (cb) cb.onclick = e => { e.stopPropagation(); const w = cb.parentElement, on = !w.classList.contains('open'); w.classList.toggle('open', on); cb.setAttribute('aria-expanded', on); };   // 📱 الجوال: أزرار العرض تحت زر واحد
     const an = $('.adm-nav a.on'), nv = an && an.closest('.adm-nav'); if (nv && nv.scrollWidth > nv.clientWidth + 4) nv.scrollLeft += an.getBoundingClientRect().left - nv.getBoundingClientRect().left - (nv.clientWidth - an.offsetWidth) / 2; }   // 👑 قائمة الإدارة على الجوال: القسم الحالي في النص
   document.addEventListener('click', e => { const w = document.querySelector('.ctlw.open'); if (w && !w.contains(e.target)) { w.classList.remove('open'); const b = w.querySelector('.ctlb'); if (b) b.setAttribute('aria-expanded', 'false'); } });
-  function bumpFs(d) { let f = lsGet(LS.fs, 1); f = Math.min(1.4, Math.max(.85, +(f + d).toFixed(2))); lsSet(LS.fs, f); applyFs(); }
+  function bumpFs(d) { let f = lsGet(LS.fs, FS0); f = Math.min(1.4, Math.max(.85, +(f + d).toFixed(2))); lsSet(LS.fs, f); applyFs(); }
   async function api(body) {
     if (!window.QG.API || window.QG.API.indexOf('__') === 0) throw new Error('API not configured');
     if (APP && body && !body.app) body = Object.assign({ app: APP }, body);   // 📱 الخادم يعرف إنه من تطبيق الجوال (المرشد والتنبيهات بدون أسعار)
@@ -1302,13 +1303,13 @@
 
   // 📱 شريط التنقل تحت في الجوال (الصفحات الرئيسية بس، مو داخل حل الأسئلة ولا الساحة ولا الإدارة): الرئيسية · الشرح · مرشدي · الساحة · ملفي
   //    زر «مرشدي» في النص: يفتح محادثة المرشد مباشرة (v165، قبلها المشترك كان يروح لصفحة #advisor). الزر العائم ينخفي في الجوال لما الشريط موجود.
-  const TB_ON = h => h === '' || /^(sharh(-(salman|abdullah|talal)(\/[ft])?)?|advisor|me|invite|mkt|skills|plan|notes|badges|words)$/.test(h) || /^board/.test(h) || /^vocab/.test(h);
+  const TB_ON = h => h === '' || /^(sharh(-(salman|abdullah|talal)(\/[ft])?)?|advisor|me|invite|mkt|skills|plan|notes|badges|words|arena)$/.test(h) || /^board/.test(h) || /^vocab/.test(h);
   function tabbar(h) { try { tabbar0(h); } catch (e) { CERR('tabbar: ' + (e && e.message)); } }
   function tabbar0(h) {
     let el = document.querySelector('.tbar'); const on = !!auth && h != null && TB_ON(h);
     document.documentElement.classList.toggle('tb-on', on);
     if (!on) { if (el) el.remove(); return; }
-    const cur = h === '' ? 'home' : /^sharh/.test(h) ? 'sharh' : h === 'advisor' ? 'adv' : h === 'me' || h === 'invite' || h === 'mkt' ? 'me' : '';
+    const cur = h === '' ? 'home' : /^sharh/.test(h) ? 'sharh' : h === 'advisor' ? 'adv' : h === 'arena' ? 'arena' : h === 'me' || h === 'invite' || h === 'mkt' ? 'me' : '';
     const it = (k, href, ic, t) => `<a class="tb${cur === k ? ' on' : ''}" href="${href}"${cur === k ? ' aria-current="page"' : ''}><span class="tbi" aria-hidden="true">${ic}</span><span class="tbl">${t}</span></a>`;
     if (!el) { el = document.createElement('nav'); el.className = 'tbar'; document.body.appendChild(el); }
     el.setAttribute('dir', EN ? 'ltr' : 'rtl'); el.setAttribute('aria-label', _T('التنقل الرئيسي'));
