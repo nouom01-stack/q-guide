@@ -2152,10 +2152,20 @@ button.fd-it:focus-visible{outline:2px solid var(--royal);outline-offset:2px}
 .vp-volr{width:0;opacity:0;margin:0;transition:width .15s,opacity .15s;accent-color:#F5B83D;cursor:pointer}
 .vp-vol:hover .vp-volr,.vp-volr:focus-visible{width:74px;opacity:1;margin:0 6px 0 2px}
 .vp-rate{width:auto;min-width:48px;padding:0 9px;font:800 14.5px/1 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.02em}
-.vp-menu{position:absolute;right:58px;bottom:58px;z-index:3;background:rgba(12,18,38,.96);border-radius:14px;padding:6px;display:flex;flex-direction:column;min-width:110px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
-.vp-menu[hidden]{display:none}
-.vp-menu button{background:none;border:0;color:#fff;font:700 14px/1.2 inherit;font-family:inherit;padding:8px 12px;border-radius:9px;text-align:left;cursor:pointer}
-.vp-menu button:hover{background:rgba(255,255,255,.1)}.vp-menu button.on{color:#F5B83D}.vp-menu button.on:before{content:"✓ "}
+.vp-menu{position:absolute;right:58px;bottom:58px;z-index:3;background:rgba(12,18,38,.96);border-radius:14px;padding:10px 10px 9px;width:256px;max-width:calc(100vw - 16px);overflow:auto;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;box-shadow:0 10px 30px rgba(0,0,0,.45);overscroll-behavior:contain}
+.vp-menu[hidden]{display:none}.vp-menu>*{flex:none}
+/* ⚡ v164 سرعة أدق: شريط 0.5×–3× بخطوة 0.05 + − + واختيارات سريعة */
+.vp-mh{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 2px;font-size:13px;font-weight:700;color:rgba(255,255,255,.78)}
+html[dir=rtl] .vp-mh{direction:rtl}
+.vp-rv{font:800 19px/1 system-ui,-apple-system,"Segoe UI",sans-serif;color:#F5B83D;font-variant-numeric:tabular-nums;direction:ltr}
+.vp-rs{display:flex;align-items:center;gap:8px;direction:ltr}
+.vp-rs button{flex:none;width:34px;height:34px;border-radius:50%;border:0;padding:0;background:rgba(255,255,255,.13);color:#fff;font:800 21px/1 system-ui,-apple-system,"Segoe UI",sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;touch-action:manipulation}
+.vp-rs button:hover{background:rgba(255,255,255,.24)}.vp-rs button:disabled{opacity:.35;cursor:default;background:rgba(255,255,255,.08)}
+.vp-rr{flex:1;min-width:0;height:28px;margin:0;cursor:pointer;accent-color:#F5B83D;direction:ltr;touch-action:none}
+.vp-chips{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;direction:ltr}
+.vp-chips button{background:rgba(255,255,255,.09);border:0;color:#fff;font:700 12.5px/1 inherit;font-family:inherit;padding:8px 0;border-radius:8px;cursor:pointer;white-space:nowrap;font-variant-numeric:tabular-nums;touch-action:manipulation;direction:ltr;unicode-bidi:isolate}
+.vp-chips button:hover{background:rgba(255,255,255,.18)}.vp-chips button.on{background:#F5B83D;color:#1B1405}
+.vp-menu button:focus-visible,.vp-rr:focus-visible{outline:2px solid #F5B83D;outline-offset:1px}
 .vp-big{position:absolute;left:50%;top:50%;width:76px;height:76px;margin:-38px 0 0 -38px;border-radius:50%;background:rgba(14,36,88,.82);border:2px solid rgba(255,255,255,.28);display:flex;align-items:center;justify-content:center;color:#fff;cursor:pointer;padding:0;transition:opacity .2s,transform .2s;box-shadow:0 8px 26px rgba(0,0,0,.35)}
 .vp-big svg{width:36px;height:36px;fill:currentColor}
 .vp-big:hover{background:rgba(35,80,196,.92)}
@@ -2171,7 +2181,7 @@ button.fd-it:focus-visible{outline:2px solid var(--royal);outline-offset:2px}
 .vp-keys b{display:inline-block;min-width:22px;padding:0 6px;margin:0 2px;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;background:var(--card);color:var(--ink);font:800 12px/1.7 system-ui,-apple-system,"Segoe UI",sans-serif;text-align:center;direction:ltr;unicode-bidi:isolate}
 .vp-keys[hidden]{display:none}
 @media (hover:none),(pointer:coarse){.vp-keys{display:none}.vp-vol .vp-volr{display:none}}
-@media (max-width:560px){.vp-bar{padding:0 6px 3px}.vp-row{height:42px;gap:0}.vp-b{width:38px;height:38px}.vp-b svg{width:23px;height:23px}.vp-time{font-size:12.5px;padding:0 4px}.vp-rate{min-width:40px;padding:0 6px;font-size:13px}.vp-big{width:64px;height:64px;margin:-32px 0 0 -32px}.vp-big svg{width:30px;height:30px}.vp-menu{right:44px;bottom:50px}}
+@media (max-width:560px){.vp-bar{padding:0 6px 3px}.vp-row{height:42px;gap:0}.vp-b{width:38px;height:38px}.vp-b svg{width:23px;height:23px}.vp-time{font-size:12.5px;padding:0 4px}.vp-rate{min-width:40px;padding:0 6px;font-size:13px}.vp-big{width:64px;height:64px;margin:-32px 0 0 -32px}.vp-big svg{width:30px;height:30px}.vp-menu{right:6px;bottom:50px;padding:8px 8px 7px;gap:6px}.vp-rs button{width:32px;height:32px}.vp-chips button{padding:7px 0}}
 @media (max-width:380px){.vp-vol{display:none}}
 .wvbox.fs .vp-bar,.wvbox:fullscreen .vp-bar{padding:0 22px 14px}.wvbox.fs .vp-row,.wvbox:fullscreen .vp-row{height:54px}.wvbox.fs .vp-b,.wvbox:fullscreen .vp-b{width:50px;height:50px}.wvbox.fs .vp-b svg,.wvbox:fullscreen .vp-b svg{width:29px;height:29px}.wvbox.fs .vp-time,.wvbox:fullscreen .vp-time{font-size:16px}
 .wvbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:14px 2px 0}
@@ -4527,3 +4537,127 @@ htmlhtml.qgapp:not(.qgiap) [data-sub]:not(.fd-it),html.qgapp .s-sub,html.qgapp .
 [data-theme="dark"] .bc-desk-bar{background:#232E47}[data-theme="dark"] .bc-desk-bar span{color:#9DA8C3}
 [data-theme="dark"] .bc-ntf{background:#232E47;color:#E7EBF5;border-color:#334166}
 [data-theme="dark"] .bc-ntf > div > span{color:#B9C3DC}[data-theme="dark"] .bc-ntf .h{color:#9DA8C3}
+/* 🔀🙈 v157 لخبطة الخيارات + خبّ الخيارات · 🧩 دمج الأقسام */
+.otgs{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0 2px}
+.otg{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--mut);font:inherit;font-size:calc(13px * var(--fs));font-weight:700;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.otg:hover{border-color:var(--gold3)}
+.otg.on{background:var(--stampbg);border-color:var(--gold3);color:var(--ink2)}
+.orv{display:flex;align-items:center;gap:12px;width:100%;padding:18px 16px;border:2px dashed var(--gold3);border-radius:14px;background:var(--card);color:var(--ink);font:inherit;text-align:start;cursor:pointer}
+.orv>span:first-child{font-size:calc(26px * var(--fs));line-height:1}
+.orv b{display:block;font-family:var(--disp);font-weight:800;font-size:calc(16px * var(--fs));color:var(--ink2)}
+.orv small{display:block;font-size:calc(13px * var(--fs));color:var(--mut)}
+.orv:hover{background:var(--stampbg)}
+button.rvid.mixb{font:inherit;cursor:pointer;background:none;border:0}
+.modal .m.mixw{max-width:440px}
+.mixw p.mut{margin:0 0 14px;line-height:1.6}
+.mixg{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;direction:ltr}
+.mixc{aspect-ratio:1;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:800;font-size:calc(16px * var(--fs));cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.mixc.on{background:var(--royal);border-color:var(--royal);color:#fff}
+.mixn{margin:12px 0 0;min-height:1.4em;color:var(--mut);font-size:calc(13.5px * var(--fs))}
+.mixw .btn[disabled]{opacity:.5;cursor:not-allowed}
+@media (max-width:420px){.mixg{grid-template-columns:repeat(5,1fr)}}
+.opts[hidden]{display:none}
+.ohid .qt-o{display:none}
+
+/* ---------- 📘 v158 مذكرة الدرس تحت المقطع ---------- */
+.lwb{margin:18px 2px 0;padding:16px;border:1px solid var(--line);border-radius:18px;background:var(--card);box-shadow:var(--sh)}
+.lwb-hd{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap}
+.lwb-ti{display:flex;align-items:center;gap:12px;min-width:0}
+.lwb-ic{flex:none;width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px;background:color-mix(in srgb,var(--royal) 10%,var(--card));border:1px solid color-mix(in srgb,var(--royal) 22%,var(--line))}
+.lwb-ti h3{margin:0;font-family:var(--disp);font-weight:800;font-size:calc(18px * var(--fs));color:var(--ink2);line-height:1.3}
+.lwb-ti small{display:block;color:var(--mut);font-size:calc(13px * var(--fs));line-height:1.5}
+.lwb-pr{display:grid;gap:5px;min-width:150px;flex:0 1 220px}
+.lwb-pr:empty{display:none}
+.lwb-prt{font-size:calc(13px * var(--fs));font-weight:700;color:var(--ink2)}
+.lwb-prb{display:block;height:7px;border-radius:9px;background:var(--dotbg);overflow:hidden}
+.lwb-prb span{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--mint),#3CCB8F);transition:width .3s}
+.lwb-tabs{display:flex;gap:6px;overflow-x:auto;padding:12px 2px 4px;margin-top:4px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.lwb-c{flex:none;position:relative;min-width:46px;height:40px;padding:0 10px;border-radius:11px;border:1px solid var(--line);background:var(--bg);color:var(--ink2);font:inherit;font-weight:800;font-variant-numeric:tabular-nums;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:3px;transition:border-color .15s,background .15s}
+.lwb-c:hover{border-color:var(--royal)}
+.lwb-c i{font-style:normal;font-size:11px;line-height:1}
+.lwb-c i:empty{display:none}
+.lwb-c.ink i{color:var(--royal)}
+.lwb-c.done{background:color-mix(in srgb,var(--mint) 12%,var(--card));border-color:color-mix(in srgb,var(--mint) 45%,var(--line));color:var(--okt)}
+.lwb-c.on{background:var(--navy);border-color:var(--navy);color:#fff;box-shadow:0 4px 12px rgba(14,36,88,.25)}
+.lwb-c.on i{color:#fff}
+.lwb-c:focus-visible,.lwb-b:focus-visible,.lwb-done:focus-visible{outline:2px solid var(--royal);outline-offset:2px}
+.lwb-tb{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:10px 0}
+.lwb-tb .sp{flex:1}
+.lwb-b{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 12px;border-radius:11px;border:1px solid var(--line);background:var(--card);color:var(--ink2);font:inherit;font-weight:700;font-size:calc(14px * var(--fs));text-decoration:none;cursor:pointer;white-space:nowrap}
+.lwb-b:hover{border-color:var(--royal)}
+.lwb-b.on{background:var(--royal);border-color:var(--royal);color:#fff}
+.lwb-pen{background:var(--gold3);border-color:var(--gold3);color:#1a1a1a}
+.lwb-pen.on{background:var(--coral);border-color:var(--coral);color:#fff}
+.lwb-z{display:inline-flex;align-items:center;height:38px;border:1px solid var(--line);border-radius:11px;overflow:hidden;direction:ltr;background:var(--card)}
+.lwb-z button{height:100%;min-width:36px;border:0;background:none;color:var(--ink2);font:800 17px/1 system-ui,-apple-system,"Segoe UI",sans-serif;cursor:pointer}
+.lwb-z #lwbzv{font-size:13px;min-width:54px;font-variant-numeric:tabular-nums;border-left:1px solid var(--line);border-right:1px solid var(--line)}
+.lwb-z button:disabled{opacity:.35;cursor:default}
+.lwb-z button:hover:not(:disabled){background:var(--dotbg)}
+.lwb-warn{margin:0 0 10px}
+.lwb-warn[hidden]{display:none}
+.lwb-view{border-radius:12px}
+.lwb-ld{padding:90px 0}.lwb-ld .spin{margin:0 auto}
+.lwb-ft{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
+.lwb-ft .btn:disabled{opacity:.4;pointer-events:none}
+.lwb-done{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:999px;border:1.5px dashed color-mix(in srgb,var(--mint) 60%,var(--line));background:transparent;color:var(--okt);font:inherit;font-weight:800;font-size:calc(14px * var(--fs));cursor:pointer}
+.lwb-done .ck{width:20px;height:20px;border-radius:50%;border:2px solid currentColor;display:inline-flex;align-items:center;justify-content:center;font-size:12px}
+.lwb-done.on{border-style:solid;background:var(--mint);border-color:var(--mint);color:#fff}
+.lwb-done.on .ck::before{content:"✓"}
+.lwb-note{margin:10px 0 0;color:var(--mut);font-size:calc(12.5px * var(--fs));text-align:center}
+.lwb-vc{display:none}
+/* 🔒 مقفلة */
+.lwb.lk{box-shadow:none;border-style:dashed}
+.lwb-lk{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--bg)}
+.lwb-lki{font-size:22px}.lwb-lk p{flex:1;min-width:200px;margin:0;color:var(--ink2);line-height:1.7;font-size:calc(14px * var(--fs))}
+/* ⛶ ركّز: المذكرة تملا الشاشة وتحتها أزرار المقطع */
+body.lwb-lock{overflow:hidden}
+.lwb.fs{position:fixed;inset:0;z-index:60;margin:0;border-radius:0;border:0;overflow-y:auto;overscroll-behavior:contain;padding:12px max(12px,env(safe-area-inset-right)) calc(86px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:var(--bg)}
+.lwb.fs .lwb-view,.lwb.fs .lwb-hd,.lwb.fs .lwb-tabs,.lwb.fs .lwb-tb,.lwb.fs .lwb-ft{max-width:980px;margin-left:auto;margin-right:auto}
+.lwb.fs .lwb-note{display:none}
+.lwb.fs .lwb-vc{display:flex;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:61;align-items:center;gap:4px;padding:5px;border-radius:999px;background:rgba(14,36,88,.95);box-shadow:0 8px 24px rgba(0,0,0,.3);direction:ltr}
+.lwb-vc button{height:40px;min-width:48px;padding:0 10px;border:0;border-radius:999px;background:none;color:#fff;font:800 14px/1 system-ui,-apple-system,"Segoe UI",sans-serif;cursor:pointer;white-space:nowrap}
+.lwb-vc button:hover{background:rgba(255,255,255,.15)}
+.lwb-vc .pp{background:var(--gold3);color:#1a1a1a;min-width:52px;font-size:16px}
+.lwb-vc .t{color:#C9D3E8;font-size:12px;font-variant-numeric:tabular-nums;padding:0 6px}.lwb-vc .t:empty{display:none}
+.lwb-vc .x{font-family:inherit;font-size:13px}
+.lwb-vc.nov button:not(.x){display:none}
+@media (max-width:640px){
+  .lwb{margin:16px 0 0;border-radius:0;border-left:0;border-right:0;padding:14px 0}
+  .lwb-hd,.lwb-tabs,.lwb-tb,.lwb-ft,.lwb-note,.lwb-warn,.lwb-lk{margin-left:12px;margin-right:12px}
+  .lwb-tabs{padding-left:0;padding-right:0}
+  .lwb-view,.lwb-view .wbwrap{border-radius:0}.lwb-view .wbwrap{border-left:0;border-right:0}
+  .lwb-pr{flex-basis:100%}
+  .lwb-b .tx{display:none}.lwb-pen .tx,.lwb-b.on .tx{display:inline}
+  .lwb-b{padding:0 11px}
+  .lwb-done{padding:0 12px;font-size:13px}
+  .lwb.fs{padding-left:0;padding-right:0}
+}
+[data-theme="dark"] .lwb-c.on{background:var(--royal);border-color:var(--royal)}
+[data-theme="dark"] .lwb-ti h3,[data-theme="dark"] .lwb-prt,[data-theme="dark"] .lwb-lk p{color:#DCE4FF}
+[data-theme="dark"] .lwb-c,[data-theme="dark"] .lwb-b,[data-theme="dark"] .lwb-z button{color:#DCE4FF}
+[data-theme="dark"] .lwb-pen{color:#1a1a1a}
+[data-theme="dark"] .lwb-c.done,[data-theme="dark"] .lwb-done{color:#7FE0B4}
+[data-theme="dark"] .lwb-done.on{color:#fff}
+.lwb{scroll-margin-top:72px}
+@media (min-width:900px){.lwb-view{max-width:860px;margin-left:auto;margin-right:auto}}
+@media (max-width:640px){.lwb-z #lwbzv{display:none}.lwb-z button{min-width:34px}.lwb-tb{gap:5px}.lwb-b{height:36px}.lwb-z{height:36px}.lwb-vc .t{display:none}.lwb-vc button{min-width:42px;padding:0 8px}}
+@media (max-width:640px){.lwb.fs #lwbfull{display:none}}
+body.lwb-lock{--qgpen-top:8px;--qgpen-bot:74px}
+
+/* 📜 v162: زر يرجّع شريط السكربت لما يكون مخفي */
+.stsay-back{position:absolute;left:14px;bottom:14px;z-index:31;font:inherit;font-size:14px;font-weight:700;padding:8px 14px;border-radius:999px;border:1px solid rgba(245,184,61,.7);background:rgba(7,18,48,.92);color:#F5B83D;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.stsay-back:hover{background:#F5B83D;color:#0E2458}
+.stsay-back[hidden]{display:none}
+.rec.bare .stsay-back{opacity:0;transition:opacity .2s}
+.rec.bare:hover .stsay-back{opacity:1}
+
+/* 🧰 v163 لوحة الأقلام الجديدة في استوديو التيك توك: تطلع من فوق الشاشة مباشرة، وتختفي في «البطاقة بس» */
+.rec{--qgpen-top:6px}
+.rec.bare .qgpen-bar.rich{display:none!important}
+/* 🍎 v165 أزرار أبل/قوقل في تطبيق الآيفون — تنضاف آخر p/app.css */
+.login .nauth{display:flex;flex-direction:column;gap:10px;margin:6px 0 4px}
+.login .nab{display:flex;align-items:center;justify-content:center;gap:10px;height:48px;border-radius:12px;font:600 16px/1 inherit;font-family:inherit;cursor:pointer;width:100%}
+.login .nab.apl{background:#000;color:#fff;border:0}
+.login .nab.ggl{background:#fff;color:#1f1f1f;border:1px solid #dadce0}
+.login .nab.busy{opacity:.6;pointer-events:none}
+@media (prefers-color-scheme:dark){.login .nab.apl{background:#fff;color:#000}}

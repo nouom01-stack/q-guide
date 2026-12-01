@@ -53,10 +53,10 @@
   const SAL_SS = 'qg_salla';   // متى فتح صفحة الدفع في سلة (نتحقق من طلبه لين 45 دقيقة)
   const SAL_FAST = 600e3;      // ⚡ أول 10 دقايق: نسأل كل 3 ثواني والخادم يفحص إيميل سلة بسرعة
   const sallaOn = () => !!(auth && auth.role !== 'admin' && auth.salla && auth.salla.on && auth.salla.url);
-  // 📦 الباقتين (نوفمبر 2026): train = «التدريب» (شهر) · full = «التأسيس والتدريب» (شهرين) — السعر والرابط من الخادم (auth.salla.pk / auth.pay.pk)، وبدون بوابة دفع: السعرين الافتراضيين والاشتراك بواتساب
+  // 📦 الباقتين (نوفمبر 2026): train = «التدريب والمحاكيات» (شهر) · full = «التأسيس الكمي واللفظي + التدريب» (شهرين) — السعر والرابط من الخادم (auth.salla.pk / auth.pay.pk)، وبدون بوابة دفع: السعرين الافتراضيين والاشتراك بواتساب
   //    auth.plan = اللي مفتوح للمشترك الحين: 'train' = بدون التأسيس (دروس التأسيس بالفيديو واختباراتها ومذكرتا التأسيس) · غيرها = كل شي. المشترك من قبل الباقات يبقى له كل شي.
-  //    auth.pkg = الباقة اللي اشتراها ('' = قديم) · auth.fu = التأسيس باقي مفتوح له لين هالوقت (جدّد «التدريب» وكان عنده كل شي)
-  const PKN = k => (k === 'full' ? _T('التأسيس والتدريب') : _T('التدريب'));
+  //    auth.pkg = الباقة اللي اشتراها ('' = قديم) · auth.fu = التأسيس باقي مفتوح له لين هالوقت (جدّد «التدريب والمحاكيات» وكان عنده كل شي)
+  const PKN = k => (k === 'full' ? _T('التأسيس الكمي واللفظي + التدريب') : _T('التدريب والمحاكيات'));
   // 🎁 f = الشهور المجانية فوق مدة الباقة وقت العرض (v116، طلب المالك 19 نوفمبر 2026: «شهر وشهر مجاناً» و«شهرين وشهرين مجاناً»، والسعر 149 / 239)
   const mDur = n => EN ? enN(n, 'month', 'months') : n === 1 ? 'شهر' : n === 2 ? 'شهرين' : n <= 10 ? n + ' شهور' : n + ' شهر';   // i18n:skip — 📅 v144: أي مدة (كانت شهر وشهرين بس)
   const mArA = n => n === 1 ? 'شهر' : n === 2 ? 'شهرين' : n <= 10 ? n + ' شهور' : n + ' شهر';   // i18n:skip — نفسها بالعربي دايماً (صفحات المالك)
@@ -69,7 +69,7 @@
     return L; };
   // 🏷 وقت العرض الكتابة «عرض لفترة محدودة» (طلب المالك 14 نوفمبر: بدون تاريخ، والعرض فعلاً ينتهي لحاله في until — صندوق المالك يعرض التاريخ)   // «30 نوفمبر»
   const pkTwo = () => pkList().length > 1;
-  const noFound = () => !!(auth && auth.role !== 'free' && auth.role !== 'admin' && auth.plan === 'train');   // 🔒 مشترك باقته «التدريب»: التأسيس مقفل عنه
+  const noFound = () => !!(auth && auth.role !== 'free' && auth.role !== 'admin' && auth.plan === 'train');   // 🔒 مشترك باقته «التدريب والمحاكيات»: التأسيس مقفل عنه
   const foundRoute = h => /^watch-(af|sf|ss|ts|tf|tb)\d{1,2}$/.test(h) || /^fq-[1-4]$/.test(h) || /^wb-t[qv](@\d{1,3})?$/.test(h);
   const PK_SS = 'qg_pkg';   // الباقة اللي اختارها في نافذة الاشتراك (لو رجع من صفحة الدفع نكمل عليها)
   const pkSel = () => { try { return sessionStorage.getItem(PK_SS) === 'full' ? 'full' : 'train'; } catch (e) { return 'train'; } };
@@ -108,7 +108,7 @@
   // i18n:on
   const abdOf = n => ABD_P.find(x => x.n === +n);
   // 👨‍🏫 سلمان الفرج: «التأسيس» = الوحدة 0 «مهارات قبل التأسيس» (ss:1–5) + دروس «قواعد الكمي» الـ24 (sf:1–24) — بنفس ترتيب مذكرة تأسيس الكمي وعرض الشرح
-  //    «التدريب» = شرح الأقسام والنماذج (q/v)
+  //    «التدريب والمحاكيات» = شرح الأقسام والنماذج (q/v)
   //    كل درس: [عربي، إنجليزي، صفحته في مذكرة التأسيس #wb-tq، الوحدة] — بالإنجليزي يطلع الاسم الإنجليزي (المذكرة v2 = 271 صفحة، 15 نوفمبر 2026)
   // i18n:off
   const QR_S_U = ['مهارات قبل التأسيس', 'Pre-Foundation Skills'];   // 🧱 الوحدة 0 (رقم المهارة 1–5، والدروس تبدأ من 1 في الوحدة 1 مثل المذكرة)
@@ -422,7 +422,41 @@
   function goalGet() { const g = lsGet(GOAL_LS, 40); return GOALS.indexOf(g) >= 0 ? g : 40; }
   window.addEventListener('pagehide', () => { if (skillsT && skillsPulled) { clearTimeout(skillsT); skillsT = 0; try { navigator.sendBeacon && auth && navigator.sendBeacon(window.QG.API, new Blob([JSON.stringify({ op: 'skills_set', session: auth.session, data: syncPayload() })], { type: 'text/plain' })); } catch (e) {} } });
   // مجموعات التدريب الموجّه: t-<موضوع> أو t-wrong-q / t-wrong-v
+  // 🧩 v157 دمج الأقسام / النماذج (اقتراح طالبة): t-mix-q-7-8-9 = أسئلة الأقسام المختارة كلها بترتيب ملخبط · كل إجابة تنحسب لسؤالها الأصلي
+  const MIX_ID = /^t-mix-([qv])-(\d{1,2}(?:-\d{1,2})+)$/;
+  async function loadMixSet(id) {
+    const m = MIX_ID.exec(id), k = m[1], nums = [...new Set(m[2].split('-').map(Number))].filter(n => n >= 1 && n <= 14).sort((a, b) => a - b);
+    if (nums.length < 2) throw new Error('bad set');
+    let got = 0; const el = () => document.getElementById('ldmsg');
+    const parts = await Promise.all(nums.map(n => loadSet(k + n).then(p => { got++; const e = el(); if (e) e.textContent = _T('تجهيز الأسئلة… ') + got + ' / ' + nums.length; return p; })));
+    const title = (k === 'q' ? _T('🧩 دمج الأقسام') : _T('🧩 دمج النماذج')) + ' ' + nums.join(EN ? ', ' : '، ');
+    let obj;
+    if (k === 'q') obj = { kind: 'quant', id, title, sub: 'Mixed', items: [].concat(...parts.map(p => p.items.map((it, j) => Object.assign({}, it, { src: p.id, sidx: j })))) };
+    else obj = { kind: 'verbal', id, title, sub: 'Mixed', groups: [].concat(...parts.map(p => originGroups(p))) };
+    obj.topicSet = true; obj.mix = true; cache[id] = obj;
+    return obj;
+  }
+  function mixDlg(k) {
+    const S = new Set(lsGet('qg_mix_' + k, [])), box = document.createElement('div'); box.className = 'modal mixm';
+    const nmK = k === 'q' ? _T('الأقسام') : _T('النماذج');
+    box.innerHTML = _T`<div class="m mixw" role="dialog" aria-modal="true" aria-labelledby="mixh"><h3 id="mixh">🧩 ادمج ${nmK}</h3>
+      <p class="mut">اختر ${k === 'q' ? _T('قسمين أو أكثر') : _T('نموذجين أو أكثر')}، وتجيك أسئلتها كلها ملخبطة مع بعض. كل إجابة تنحسب في نقاط قوتك وضعفك، والغلط يروح لأخطائي.</p>
+      <div class="mixg" role="group" aria-label="${nmK}">${Array.from({ length: 14 }, (_, i) => i + 1).map(n => `<button type="button" class="mixc${S.has(n) ? ' on' : ''}" data-n="${n}" aria-pressed="${S.has(n)}">${n}</button>`).join('')}</div>
+      <p class="mixn" id="mixn"></p>
+      <div class="acts"><button type="button" class="btn gold" id="mixgo">ابدأ ▶</button><button type="button" class="btn ghost" id="mixx">إلغاء</button></div></div>`;
+    document.body.appendChild(box);
+    const paint = () => { const L = [...S].sort((a, b) => a - b), g = box.querySelector('#mixgo'); g.disabled = L.length < 2;
+      box.querySelector('#mixn').textContent = L.length < 2 ? _T('اختر 2 على الأقل') : _T('المختار: ') + L.join(EN ? ', ' : '، '); };
+    const onK = e => { if (e.key === 'Escape') close(); };
+    const close = () => { box.remove(); document.removeEventListener('keydown', onK); };
+    document.addEventListener('keydown', onK); box.onclick = e => { if (e.target === box) close(); };
+    box.querySelector('.mixg').onclick = e => { const b = e.target.closest('.mixc'); if (!b) return; const n = +b.dataset.n; if (S.has(n)) S.delete(n); else S.add(n); b.classList.toggle('on', S.has(n)); b.setAttribute('aria-pressed', S.has(n)); paint(); };
+    box.querySelector('#mixx').onclick = close;
+    box.querySelector('#mixgo').onclick = () => { const L = [...S].sort((a, b) => a - b); if (L.length < 2) return; lsSet('qg_mix_' + k, L); const id = 't-mix-' + k + '-' + L.join('-'); close(); progSet(id, progFresh(progGet(id).best)); location.hash = id; };   // كل دمج يبدأ محاولة جديدة بترتيب جديد
+    paint(); box.querySelector('#mixgo').focus();
+  }
   async function loadTopicSet(id) {
+    if (MIX_ID.test(id)) return loadMixSet(id);
     const m = id.match(/^t-(?:(wrong|star)-([qv])|([a-z]+))$/); if (!m) throw new Error('bad set');
     const mode = m[1] || '', topic = m[3], kind = m[2] ? (m[2] === 'q' ? 'quant' : 'verbal') : (TOPICS[topic] || {}).k; if (!kind) throw new Error('bad set');
     const k = kind === 'quant' ? 'q' : 'v'; let got = 0; const el = () => document.getElementById('ldmsg');
@@ -491,8 +525,8 @@
   // ⏰ كم يوم باقي على نهاية اشتراك الطالب (بتقويم الرياض) — auth.renew = {until, nag: قرب يخلص أو خلص, auto: ينتهي تلقائياً, grace} من الخادم
   const renewLeft = () => { const R = auth && auth.renew; return R && R.until ? rDay(R.until) - rDay(Date.now()) : null; };
   // نافذة وحدة للاشتراك (الزائر) وللتجديد (المشترك): الدفع من الموقع — سلة أول لو المالك شغّلها، وإلا تاب، وإلا واتساب الدعم
-  //    📦 لو فيه باقتين: بطاقتين يختار منهم (الافتراضي «التدريب»)، وزر الدفع بسعر اللي اختارها. pkg0 = الباقة المختارة من برا (زر باقة في صفحة الموقع، أو الترقية)
-  //    up = ترقية: مشترك باقته «التدريب» ضغط شي من التأسيس (upDlg) — نفس نافذة التجديد و«التأسيس والتدريب» مختارة
+  //    📦 لو فيه باقتين: بطاقتين يختار منهم (الافتراضي «التدريب والمحاكيات»)، وزر الدفع بسعر اللي اختارها. pkg0 = الباقة المختارة من برا (زر باقة في صفحة الموقع، أو الترقية)
+  //    up = ترقية: مشترك باقته «التدريب والمحاكيات» ضغط شي من التأسيس (upDlg) — نفس نافذة التجديد و«التأسيس الكمي واللفظي + التدريب» مختارة
   const upDlg = what => subDlg(what || _T('التأسيس'), '', 1, 'full', 1);
   function bindUp(root) { (root || document).querySelectorAll('[data-up]').forEach(b => b.onclick = e => { e.preventDefault(); upDlg(b.dataset.up ? _T(b.dataset.up) : ''); }); }
   // 📱 التطبيق: بدل نافذة الاشتراك — نافذة صغيرة تقول إن الشي للمشتركين، بدون سعر ولا باقة ولا دفع ولا رابط ولا «اشترك»
@@ -500,8 +534,8 @@
     document.querySelectorAll('.subdlg').forEach(x => x.remove());
     const ov = document.createElement('div'); ov.className = 'qgdlg subdlg apl'; ov.setAttribute('dir', EN ? 'ltr' : 'rtl');
     const ended = isFree() && auth && auth.ended, upg = !!up && isSub();
-    const head = upg ? _T('ضمن باقة «التأسيس والتدريب»') : _T('للمشتركين في الدورة');
-    const body = upg ? _T('باقتك الحين «التدريب»: فيها كل الأقسام والنماذج والاختبارات المحاكية.')
+    const head = upg ? _T('ضمن باقة «التأسيس الكمي واللفظي + التدريب»') : _T('للمشتركين في الدورة');
+    const body = upg ? _T('باقتك الحين «التدريب والمحاكيات»: فيها كل الأقسام والنماذج والاختبارات المحاكية.')
       : ended ? _T('انتهت مدة اشتراكك، وحسابك الحين مجاني: القسم 1 والنموذج 1 والاختبار المحاكي 1 والساحة مفتوحة لك.')
       : _T('لو عندك اشتراك في الدورة، سجّل دخولك بنفس الإيميل اللي اشتركت فيه وينفتح لك كل شي.');
     ov.innerHTML = _T`<div class="qgdlg-box sub-box apl-box" role="dialog" aria-modal="true" aria-labelledby="aplh">
@@ -522,7 +556,7 @@
   // عملية ما انقفلت (انقطع النت…) ترجع مع أول فتح للتطبيق (iapResume) أو من حدث «tx» (موافقة ولي الأمر). ضمان الدرجة ما يطلع هنا:
   // استرجاع مشتريات آبل يتم عند آبل نفسها. موقع الويب وتطبيق Google Play ما تغيّروا (appLock).
   const IAP_FEATS = () => ({ train: [_T('14 قسم كمي و14 نموذج لفظي بالشرح والفيديو'), _T('17 اختبار محاكي بنفس نظام قياس'), _T('مرشدك الأكاديمي ومذكرات التدريب')],
-    full: [_T('كل اللي في باقة «التدريب»'), _T('تأسيس اللفظي بالفيديو واختبار بعد كل درس'), _T('مذكرتا التأسيس: قواعد الكمي واللفظي')] });
+    full: [_T('كل اللي في باقة «التدريب والمحاكيات»'), _T('تأسيس اللفظي بالفيديو واختبار بعد كل درس'), _T('مذكرتا التأسيس: قواعد الكمي واللفظي')] });
   let iapBusy = 0;
   async function iapSend(t, quiet) {   // معاملة موقّعة من آبل → الخادم يتحقق ويفتح الباقة → نقفلها في الجهاز
     if (!t || !t.jws || !auth || !auth.session) return null;
@@ -568,9 +602,9 @@
         <b class="pkg-n">${PKN(x.k)}</b>${x.k === 'full' ? `<span class="pkg-top">${_T('⭐ الأكثر طلباً')}</span>` : ''}
         <span class="pkg-p"><b>${esc(x.p.displayPrice)}</b> <span class="pkg-d">${pkDur(x.months, 0)}</span></span>
         <span class="pkg-l">${(F[x.k] || []).map(f => `<span>${f}</span>`).join('')}${x.k === 'train' ? `<span class="no">${_T('بدون التأسيس')}</span>` : ''}</span></label>`;
-    const head = up2 ? `<p class="sub-lock">${_T`🔒 ${esc(what)} ضمن باقة «التأسيس والتدريب»`}</p><h3 id="subh">${_T('رقّ باقتك وافتح التأسيس')}</h3><p class="sub-rn">${_T('التأسيس ينفتح لك على طول، ومدة الباقة تنضاف على نهاية اشتراكك الحالي.')}</p>`
+    const head = up2 ? `<p class="sub-lock">${_T`🔒 ${esc(what)} ضمن باقة «التأسيس الكمي واللفظي + التدريب»`}</p><h3 id="subh">${_T('رقّ باقتك وافتح التأسيس')}</h3><p class="sub-rn">${_T('التأسيس ينفتح لك على طول، ومدة الباقة تنضاف على نهاية اشتراكك الحالي.')}</p>`
       : renew ? `<h3 id="subh">${_T('جدّد اشتراكك')}</h3><p class="sub-rn">${_T('مدة الباقة اللي تختارها تنضاف على اشتراكك.')}</p>`
-      : (what ? `<p class="sub-lock">${up ? _T`🔒 ${esc(what)} ضمن باقة «التأسيس والتدريب»` : _T`🔒 ${esc(what)} للمشتركين في الدورة`}</p>` : '') + `<h3 id="subh">${_T('اشترك في دورة Q-Guide')}</h3><p class="sub-pick">${_T('اختر باقتك:')}</p>`;
+      : (what ? `<p class="sub-lock">${up ? _T`🔒 ${esc(what)} ضمن باقة «التأسيس الكمي واللفظي + التدريب»` : _T`🔒 ${esc(what)} للمشتركين في الدورة`}</p>` : '') + `<h3 id="subh">${_T('اشترك في دورة Q-Guide')}</h3><p class="sub-pick">${_T('اختر باقتك:')}</p>`;
     const paint = (note, bad) => {
       box.innerHTML = X() + head + `<div class="pkgs" role="radiogroup" aria-label="${_T('اختر باقتك')}">${PK.map(card).join('')}</div>
         <div class="sub-pay"><button type="button" class="btn gold sub-paygo" id="iapgo">${renew ? _T`جدّد بـ ${esc(sel.p.displayPrice)}` : _T`اشترك بـ ${esc(sel.p.displayPrice)}`}</button>
@@ -616,25 +650,25 @@
     const ov = document.createElement('div'); ov.className = 'qgdlg subdlg' + (renew ? ' rn' : ''); ov.setAttribute('dir', EN ? 'ltr' : 'rtl');
     const SL0 = sallaOn() ? auth.salla : null, SL = SL0, PAY = !SL && payOn() ? auth.pay : null;   // 🛍 سلة أول (لو المالك شغّلها)، وإلا 💳 الدفع من الموقع (تاب)
     const PK = pkList(), two = PK.length > 1, fnd = !!(up && two); up = fnd && renew;   // fnd = جا من قفل شي من التأسيس (زائر أو مشترك) · up = مشترك يرقّي
-    let sel = PK.find(x => x.k === (pkg0 || (renew && auth.pkg === 'full' ? 'full' : ''))) || PK[0];   // المشترك في «التأسيس والتدريب» يجدّد نفسها · الباقي يبدأ على «التدريب»
+    let sel = PK.find(x => x.k === (pkg0 || (renew && auth.pkg === 'full' ? 'full' : ''))) || PK[0];   // المشترك في «التأسيس الكمي واللفظي + التدريب» يجدّد نفسها · الباقي يبدأ على «التدريب والمحاكيات»
     const price = PK[0].price, R = (renew && auth.renew) || {}, left = renew ? renewLeft() : null;
     const waOf = () => WA((renew ? _T('السلام عليكم، أبي أجدد اشتراكي في دورة Q-Guide') : _T('السلام عليكم، أبي أشترك في دورة Q-Guide')) + (two ? ' — ' + _T('باقة') + ' ' + PKN(sel.k) : '') + (auth && auth.email ? _T('\nإيميلي في الموقع: ') + auth.email : ''));
     // 📦 بطاقتا الباقات (راديو): الاسم والمدة والسعر ووش تفتح
     const feats = { train: [_T('14 قسم كمي و14 نموذج لفظي بالشرح والفيديو'), _T('17 اختبار محاكي بنفس نظام قياس'), _T('مرشدك الأكاديمي ومذكرات التدريب')],
-      full: [_T('كل اللي في باقة «التدريب»'), _T('تأسيس اللفظي بالفيديو واختبار بعد كل درس'), _T('مذكرتا التأسيس: قواعد الكمي واللفظي')] };
-    const trPk = PK.find(p => p.k === 'train');   // 💡 الباقة الطويلة: كم تطلع بالشهر وكم يوفّر مقابل «التدريب» (السعر الحالي، عرض أو أصلي)
+      full: [_T('كل اللي في باقة «التدريب والمحاكيات»'), _T('تأسيس اللفظي بالفيديو واختبار بعد كل درس'), _T('مذكرتا التأسيس: قواعد الكمي واللفظي')] };
+    const trPk = PK.find(p => p.k === 'train');   // 💡 الباقة الطويلة: كم تطلع بالشهر وكم يوفّر مقابل «التدريب والمحاكيات» (السعر الحالي، عرض أو أصلي)
     const perM = x => { if (!trPk || x.k !== 'full') return ''; const pm = Math.round(x.price / (x.months + (x.free || 0))), sv = Math.round(trPk.price / ((trPk.months || 1) + (trPk.free || 0))) - pm; return sv > 0 ? `<span class="pkg-m">${_T`تطلع ${pm} ريال بالشهر، وتوفّر ${sv} ريال كل شهر`}</span>` : ''; };
     const card = x => `<label class="pkg${x.k === sel.k ? ' on' : ''}" data-pk="${x.k}"><input type="radio" name="qgpkg" value="${x.k}"${x.k === sel.k ? ' checked' : ''}>
         <b class="pkg-n">${PKN(x.k)}</b>${x.k === 'full' ? `<span class="pkg-top">${_T('⭐ الأكثر طلباً')}</span>` : ''}
         <span class="pkg-p">${x.was ? `<s class="pkg-was" aria-label="${_T`بدل ${x.was} ريال`}">${x.was}</s>` : ''}<b>${x.price}</b> ${_T('ريال')} <span class="pkg-d">${pkDur(x.months, x.free)}</span></span>${x.was || x.free ? `<span class="pkg-off">${offTag(x)}</span>` : ''}${perM(x)}
         <span class="pkg-l">${feats[x.k].map(f => `<span>${f}</span>`).join('')}${x.k === 'train' ? `<span class="no">${_T('بدون التأسيس')}</span>` : ''}</span></label>`;
     const cards = two ? `<div class="pkgs" role="radiogroup" aria-label="${_T('اختر باقتك')}">${PK.map(card).join('')}</div>` : '';
-    const head = up ? _T`<p class="sub-lock">🔒 ${esc(what)} ضمن باقة «التأسيس والتدريب»</p>
+    const head = up ? _T`<p class="sub-lock">🔒 ${esc(what)} ضمن باقة «التأسيس الكمي واللفظي + التدريب»</p>
       <h3 id="subh">رقّ باقتك وافتح التأسيس</h3>
       <p class="sub-rn">التأسيس ينفتح لك على طول، ومدة الباقة تنضاف على نهاية اشتراكك الحالي.</p>${cards}`
       : renew ? _T`<h3 id="subh">جدّد اشتراكك</h3>
       <p class="sub-rn${left != null && left < 0 ? ' over' : ''}">${left == null ? (two ? _T('مدة الباقة اللي تختارها تنضاف على اشتراكك.') : _T('التجديد يضيف شهر كامل على اشتراكك.')) : left < 0 ? _T`انتهت مدة اشتراكك ${meDay(R.until)}. جدّد الحين عشان ما ينقطع دخولك للدورة.` : two ? _T`اشتراكك ينتهي ${meDay(R.until)}. مدة الباقة اللي تختارها تنضاف على هذا التاريخ، فما يضيع عليك ولا يوم.` : _T`اشتراكك ينتهي ${meDay(R.until)}. التجديد يضيف شهر على هذا التاريخ، فما يضيع عليك ولا يوم.`}</p>${cards}`
-      : two ? _T`${what ? (fnd ? _T`<p class="sub-lock">🔒 ${esc(what)} ضمن باقة «التأسيس والتدريب»</p>` : _T`<p class="sub-lock">🔒 ${esc(what)} للمشتركين في الدورة</p>`) : ''}
+      : two ? _T`${what ? (fnd ? _T`<p class="sub-lock">🔒 ${esc(what)} ضمن باقة «التأسيس الكمي واللفظي + التدريب»</p>` : _T`<p class="sub-lock">🔒 ${esc(what)} للمشتركين في الدورة</p>`) : ''}
       <h3 id="subh">اشترك في دورة Q-Guide</h3>
       <p class="sub-pick">اختر باقتك:</p>${cards}`
       : _T`${what ? _T`<p class="sub-lock">🔒 ${esc(what)} للمشتركين في الدورة</p>` : ''}
@@ -642,8 +676,8 @@
       <ul class="sub-l"><li><b>14</b> قسم كمي و<b>14</b> نموذج لفظي بالشرح والفيديو</li><li>دروس التأسيس واختباراتها مع مدرسين الدورة</li><li><b>17</b> اختبار محاكي بنفس نظام قياس</li><li>مرشدك الأكاديمي الذكي وخطة مذاكرة على موعد اختبارك</li><li>الساحة 1v1 بدون حد، والمذكرات ولوحات الصدارة</li></ul>`;
     // زر الدفع وما تحته: ينرسم من جديد كل ما غيّر الباقة (السعر والمدة يتبعونها)
     const goTxt = () => renew ? _T`💳 ادفع ${sel.price} ريال وجدّد ${pkDur(sel.months, sel.free)}` : _T`💳 ادفع ${sel.price} ريال واشترك الحين`;
-    const keep = () => !(two && renew && auth.plan !== 'train' && sel.k === 'train') ? '' : `<p class="pkg-keep">${left != null && left >= 0 ? _T`التأسيس يبقى مفتوح لك لين ${meDay(auth.pkg === 'train' && auth.fu > Date.now() ? auth.fu : R.until)}، وبعدها تكمّل على «التدريب» بدون التأسيس.` : _T('باقة «التدريب» بدون التأسيس: دروس التأسيس واختباراتها ومذكرتا التأسيس تنقفل عنك.')}</p>`;
-    const grt = () => _T`<p class="sub-grt"><b>🛡 ضمان الدرجة:</b> حل كل أسئلة الأقسام والنماذج، وإذا جبت أقل من 90 نرجّع لك اشتراكك. <a href="/terms/#refund" target="_blank" rel="noopener">الشروط</a></p>` + (two && sel.k === 'full' ? _T`<p class="sub-grt g95"><b>🛡 ضمان 95:</b> خلّص التأسيس كامل مع التدريب، وإذا جبت أقل من 95 نرجّع لك اشتراكك. <a href="/terms/#g95" target="_blank" rel="noopener">الشروط</a></p>` : '');   // 🛡 v126: ضمان 95 لباقة «التأسيس والتدريب» (المالك 19 نوفمبر 2026)   // 🛡 الرسالة الأساسية (طلب المالك 14 نوفمبر): تحت زر الدفع على طول (الزر يبقى أول وقفة بعد الباقات بالكيبورد)
+    const keep = () => !(two && renew && auth.plan !== 'train' && sel.k === 'train') ? '' : `<p class="pkg-keep">${left != null && left >= 0 ? _T`التأسيس يبقى مفتوح لك لين ${meDay(auth.pkg === 'train' && auth.fu > Date.now() ? auth.fu : R.until)}، وبعدها تكمّل على «التدريب والمحاكيات» بدون التأسيس.` : _T('باقة «التدريب والمحاكيات» بدون التأسيس: دروس التأسيس واختباراتها ومذكرتا التأسيس تنقفل عنك.')}</p>`;
+    const grt = () => _T`<p class="sub-grt"><b>🛡 ضمان الدرجة:</b> حل كل أسئلة الأقسام والنماذج، وإذا جبت أقل من 90 نرجّع لك اشتراكك. <a href="/terms/#refund" target="_blank" rel="noopener">الشروط</a></p>` + (two && sel.k === 'full' ? _T`<p class="sub-grt g95"><b>🛡 ضمان 95:</b> خلّص التأسيس كامل مع التدريب، وإذا جبت أقل من 95 نرجّع لك اشتراكك. <a href="/terms/#g95" target="_blank" rel="noopener">الشروط</a></p>` : '');   // 🛡 v126: ضمان 95 لباقة «التأسيس الكمي واللفظي + التدريب» (المالك 19 نوفمبر 2026)   // 🛡 الرسالة الأساسية (طلب المالك 14 نوفمبر): تحت زر الدفع على طول (الزر يبقى أول وقفة بعد الباقات بالكيبورد)
     const bodyOf = () => { const SL = SL0 && (!two || sel.url) ? SL0 : null;   // 📦 الباقة اللي ما لها رابط منتج في سلة (المالك ما حطه): تنطلب بواتساب
       return keep() + (SL ? _T`<div class="sub-pay"><button type="button" class="btn gold sub-paygo" id="sallago">${goTxt()}</button>
         <p class="sub-payn">${two ? (renew ? (SL.link ? _T('مدى · Apple Pay · فيزا وماستركارد، عن طريق متجرنا في سلة. بعد الدفع ترجع هنا ويتمدد اشتراكك.') : _T('مدى · Apple Pay · فيزا وماستركارد، عن طريق متجرنا في سلة. بعد الدفع تلصق رقم الطلب هنا، ويتمدد اشتراكك.')) : SL.link ? _T('مدى · Apple Pay · فيزا وماستركارد، عن طريق متجرنا في سلة. بعد الدفع ترجع هنا وتنفتح لك باقتك على طول.') : _T('مدى · Apple Pay · فيزا وماستركارد، عن طريق متجرنا في سلة. بعد الدفع تلصق رقم الطلب هنا، وتنفتح لك باقتك.'))
@@ -826,9 +860,9 @@
     if (g) { auth.rg = 0; auth.inv = null; lsSet(LS.auth, auth); }
     const end = until ? new Date(until).toLocaleDateString(EN ? 'en-GB' : 'ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Riyadh' }) : '';
     const named = pkg === 'full' || (pkg === 'train' && pkTwo());   // 📦 نسمّي الباقة لما فيه باقتين (ومع باقة وحدة يبقى الكلام مثل قبل)
-    if (renew) show('🎉', 'ok', _T`<h2>تم تجديد اشتراكك</h2><p>انضاف ${months === 2 ? _T('شهرين') : months > 1 ? _T`${months} شهور` : _T('شهر')} على اشتراكك، وتقدّمك ونتائجك كلها مثل ما هي.</p>${opened ? _T('<p class="pdpk">📦 باقتك صارت «التأسيس والتدريب»: دروس التأسيس واختباراتها ومذكرتا التأسيس انفتحت لك.</p>') : ''}${end ? _T`<p class="pdend">اشتراكك الحين ينتهي <b>${end}</b></p>` : ''}
+    if (renew) show('🎉', 'ok', _T`<h2>تم تجديد اشتراكك</h2><p>انضاف ${months === 2 ? _T('شهرين') : months > 1 ? _T`${months} شهور` : _T('شهر')} على اشتراكك، وتقدّمك ونتائجك كلها مثل ما هي.</p>${opened ? _T('<p class="pdpk">📦 باقتك صارت «التأسيس الكمي واللفظي + التدريب»: دروس التأسيس واختباراتها ومذكرتا التأسيس انفتحت لك.</p>') : ''}${end ? _T`<p class="pdend">اشتراكك الحين ينتهي <b>${end}</b></p>` : ''}
       <div class="pdact"><a class="btn gold" href="#">كمّل مذاكرتك</a>${opened ? _T('<a class="btn ghost" href="#sharh">🧱 دروس التأسيس</a>') : ''}</div>`);
-    else show('🎉', 'ok', _T`<h2>تم الاشتراك بنجاح</h2><p>${!named ? _T('الدورة كاملة مفتوحة لك الحين: كل الأقسام والنماذج بالشرح، والاختبارات المحاكية، والمذكرات.') : pkg === 'full' ? _T('باقة «التأسيس والتدريب» مفتوحة لك الحين: دروس التأسيس واختباراتها ومذكرتا التأسيس، وكل الأقسام والنماذج بالشرح، والاختبارات المحاكية.') : _T('باقة «التدريب» مفتوحة لك الحين: كل الأقسام والنماذج بالشرح، والاختبارات المحاكية، ومذكرات التدريب.')}</p>${g ? _T`<p class="pdgift">🎁 وانضاف لك ${refDays(g)} مجاناً لأن صديقك دعاك.</p>` : ''}${end ? (months > 1 || g ? _T`<p class="pdend">اشتراكك مفعّل وينتهي <b>${end}</b></p>` : _T`<p class="pdend">اشتراكك لمدة شهر وينتهي <b>${end}</b></p>`) : ''}
+    else show('🎉', 'ok', _T`<h2>تم الاشتراك بنجاح</h2><p>${!named ? _T('الدورة كاملة مفتوحة لك الحين: كل الأقسام والنماذج بالشرح، والاختبارات المحاكية، والمذكرات.') : pkg === 'full' ? _T('باقة «التأسيس الكمي واللفظي + التدريب» مفتوحة لك الحين: دروس التأسيس واختباراتها ومذكرتا التأسيس، وكل الأقسام والنماذج بالشرح، والاختبارات المحاكية.') : _T('باقة «التدريب والمحاكيات» مفتوحة لك الحين: كل الأقسام والنماذج بالشرح، والاختبارات المحاكية، ومذكرات التدريب.')}</p>${g ? _T`<p class="pdgift">🎁 وانضاف لك ${refDays(g)} مجاناً لأن صديقك دعاك.</p>` : ''}${end ? (months > 1 || g ? _T`<p class="pdend">اشتراكك مفعّل وينتهي <b>${end}</b></p>` : _T`<p class="pdend">اشتراكك لمدة شهر وينتهي <b>${end}</b></p>`) : ''}
       <div class="pdact">${obDone() ? _T('<a class="btn gold" href="#">ابدأ المذاكرة</a>') : _T('<button type="button" class="btn gold" id="pdob">🧭 جهّز مسارك (دقيقتين)</button><a class="btn ghost" href="#">الرئيسية</a>')}</div>`);
     confetti(); if (window.QGT) QGT.ev('paid', 'تم الدفع'); lsDel(PAYTRY_LS); lsDel(WHY_LS);
     const ob = $('#pdob'); if (ob) { ob.onclick = () => obDlg(); setTimeout(() => { if ($('#pdob') && !document.querySelector('.obm')) obDlg(); }, 1600); }   // 🧭 v116: بعد الدفع يجهّز مساره (اسمه ومستواه وموعده)
@@ -856,7 +890,7 @@
     if (r && r.ok && r.paid) {
       payDone(); if (r.auth) { auth = authFrom(r.auth); lsSet(LS.auth, auth); P = null; cryptoKey = null; Object.keys(cache).forEach(k => delete cache[k]); }   // مفتاح الدورة الكامل بدل مفتاح الزائر
       else if (was && r.until) { auth.renew = Object.assign({}, auth.renew || {}, { until: r.until, nag: 0 }); lsSet(LS.auth, auth); }   // 🔁 جدّد: موعده الجديد
-      const opened = was && r.pkg === 'full' && auth.plan === 'train';   // 📦 رقّى لباقة «التأسيس والتدريب»: التأسيس ينفتح على طول
+      const opened = was && r.pkg === 'full' && auth.plan === 'train';   // 📦 رقّى لباقة «التأسيس الكمي واللفظي + التدريب»: التأسيس ينفتح على طول
       if (opened) { auth.plan = 'full'; auth.pkg = 'full'; auth.fu = 0; lsSet(LS.auth, auth); }
       if (was) setTimeout(heartbeat, 800);
       return paidOk(show, r.until, r.months || 1, was, r.pkg || '', opened ? 1 : 0);
@@ -875,7 +909,7 @@
     const ag = $('#pdagain'); if (ag) ag.onclick = () => renderPaid();
   }
   // أي زر فيه data-lock أو data-sub يفتح نافذة الاشتراك
-  function bindSub(root) { (root || document).querySelectorAll('[data-lock],[data-sub]').forEach(b => b.onclick = e => { e.preventDefault(); const w = b.dataset.lock || '', fd = b.dataset.pk === 'full'; if (w && isFree() && window.QGT) QGT.ev('lock', w); subDlg(w && _T(w), '', 0, fd ? 'full' : '', fd); }); }   // data-pk="full" = شي من التأسيس: النافذة تفتح على باقة «التأسيس والتدريب»   // 🌐 اسم المقفول بالإنجليزي لو له ترجمة
+  function bindSub(root) { (root || document).querySelectorAll('[data-lock],[data-sub]').forEach(b => b.onclick = e => { e.preventDefault(); const w = b.dataset.lock || '', fd = b.dataset.pk === 'full'; if (w && isFree() && window.QGT) QGT.ev('lock', w); subDlg(w && _T(w), '', 0, fd ? 'full' : '', fd); }); }   // data-pk="full" = شي من التأسيس: النافذة تفتح على باقة «التأسيس الكمي واللفظي + التدريب»   // 🌐 اسم المقفول بالإنجليزي لو له ترجمة
   const lockTool = (i, b, s) => _T`<button type="button" class="tool lk" data-lock="${esc(b)}"><span class="ti">${i}</span><span class="tx"><b>${b}<span class="lkb">🔒 للمشتركين</span></b><small>${s}</small></span></button>`;
   // ⏰ اشتراكه قرب يخلص (أو خلص وما جدّد): شريط فوق الرئيسية فيه زر التجديد — متى يطلع يحدده المالك (auth.renew.nag من الخادم)
   function renewBar() { try { return renewBar0(); } catch (e) { CERR('renewBar: ' + (e && e.message)); return ''; } }
@@ -987,13 +1021,13 @@
   function mkMeCard(m, R) {
     const T = m.T, now = R.now || Date.now(), live = !m.end || now < m.end, F = R.fees || {}, PM = MK_PM();
     const kindT = k => k === 'renew' ? _T('تجديد') : k === 'again' ? _T('اشتراك ثاني بكوبونك') : _T('أول اشتراك');
-    const pkgT = (p, n) => (p === 'full' ? _T('التأسيس والتدريب') : _T('التدريب')) + (n ? ' · ' + mDur(n) : '');
+    const pkgT = (p, n) => (p === 'full' ? _T('التأسيس الكمي واللفظي + التدريب') : _T('التدريب والمحاكيات')) + (n ? ' · ' + mDur(n) : '');
     const fr = k => F[k] ? `${mkPct(F[k][0])}% + ${mkPct(F[k][1])}` : '';
     const tile = (ic, v, t, cls) => `<div class="mk-t${cls ? ' ' + cls : ''}"><span class="mk-ti" aria-hidden="true">${ic}</span><b>${v}</b><span>${t}</span></div>`;
     const tiles = tile('👥', T.stu, _T('طلاب استخدموا كوبونك'))
       + tile('🧾', T.orders, T.renew ? _T`طلبات (منها ${T.renew} تجديد)` : _T('طلبات'))
       + tile('💳', mkM(T.amt), _T('اللي دفعوه (ريال)'))
-      + tile('➖', mkM(T.fee + T.fv), _T('رسوم الدفع وضريبتها'))
+      + tile('➖', mkM(T.fee + T.fv), F.vat > 0 ? _T('رسوم الدفع وضريبتها') : _T('رسوم الدفع'))
       + tile('📊', mkM(T.net), _T('صافي الربح'))
       + tile('💰', mkM(T.share), _T`نصيبك (${mkPct(m.pct)}%)`, 'gold')
       + tile('✅', mkM(T.out), _T('وصلك'))
@@ -1020,7 +1054,7 @@
       ${m.pays.length ? `<section class="mk-c"><h2>${_T('اللي وصلك')}</h2><ul class="mk-pays">${m.pays.map(p => `<li><span>${mkDayS(p.at)}</span><b>${mkM(p.amt)} ${_T('ريال')}</b></li>`).join('')}</ul></section>` : ''}
       <section class="mk-c"><h2>${_T('كيف ينحسب نصيبك؟')}</h2><ol class="mk-how">
         <li>${_T('المبلغ اللي ينحسب هو اللي دفعه الطالب بعد خصم كوبونك.')}</li>
-        <li>${_T`ننقص منه رسوم الدفع اللي تاخذها سلة: مدى ${fr('mada')} ريال، والبطاقة الائتمانية ${fr('credit_card')} ريال، وإس تي سي باي ${fr('stc_pay')} ريال، وفوقها ضريبة ${mkPct(F.vat)}% على الرسوم نفسها.`}</li>
+        <li>${F.vat > 0 ? _T`ننقص منه رسوم الدفع اللي تاخذها سلة: مدى ${fr('mada')} ريال، والبطاقة الائتمانية ${fr('credit_card')} ريال، وإس تي سي باي ${fr('stc_pay')} ريال، وفوقها ضريبة ${mkPct(F.vat)}% على الرسوم نفسها.` : _T`ننقص منه رسوم الدفع اللي تاخذها سلة: مدى ${fr('mada')} ريال، والبطاقة الائتمانية ${fr('credit_card')} ريال، وإس تي سي باي ${fr('stc_pay')} ريال.`}</li>
         <li>${_T`الباقي هو صافي الربح، ونصيبك ${mkPct(m.pct)}% منه.`}</li>
         <li>${_T('لو الطالب اللي جا من كوبونك جدّد اشتراكه بعدين، التجديد ينحسب لك حتى بعد ما يخلص العقد.')}</li>
         <li>${_T('الطلب اللي ينسترجع مبلغه ما ينحسب.')}</li></ol></section>`;
@@ -1068,7 +1102,7 @@
   const payTried = () => { if (!isFree()) return; const t = lsGet(PAYTRY_LS, null) || {}; t.t = Date.now(); t.n = (t.n || 0) + 1; lsSet(PAYTRY_LS, t); };   // ضغط «ادفع»: لو رجع وما اشترك تذكّره الرئيسية
   const whyMark = k => { const w = lsGet(WHY_LS, {}); w[k] = Date.now(); lsSet(WHY_LS, w); };
   const subPrice = () => (sallaOn() && auth.salla.price) || (payOn() && auth.pay.price) || PRICE;
-  const subFrom = () => APP ? '' : (pkTwo() ? _T`من ${subPrice()} ريال` : _T`${subPrice()} ريال`);   // 📦 على الأزرار: أقل سعر (باقة «التدريب»)
+  const subFrom = () => APP ? '' : (pkTwo() ? _T`من ${subPrice()} ريال` : _T`${subPrice()} ريال`);   // 📦 على الأزرار: أقل سعر (باقة «التدريب والمحاكيات»)
   // الرد على كل سبب: كلام قصير صادق + أزرار تحل اللي وقّفه
   function whyReply(stage, code) {
     const price = subPrice(), pay = ['pay', stage === 'pay' ? _T('💳 جرّب الدفع مرة ثانية') : stage === 'renew' ? _T('↻ جدّد اشتراكك') : _T('💳 اشترك الحين')], wa = ['wa', _T('💬 كلّمنا على واتساب')];
@@ -1079,7 +1113,7 @@
       case 'parent': return { t: sallaOn() ? _T('أرسل رابط الدفع لولي أمرك أو أي أحد بيدفع عنك: يدفع من جواله، واشتراكك يتفعّل على حسابك.') : _T('كلّمنا على واتساب ونرتّب الدفع مع ولي أمرك.'), a: sallaOn() ? [['share', _T('🔗 انسخ رابط الدفع')], wa] : [wa] };
       case 'price': { const F = pkList().find(x => x.k === 'full'), T = pkList()[0];   // 📦 باقتين: نذكر الاثنين بسعرهم ومدتهم (🏷 ووقت العرض: الأصلي ونهاية العرض)
         const offT = T.was ? _T` (بدل ${T.was}، عرض لفترة محدودة)` : '', offF = F && F.was ? _T` (بدل ${F.was})` : '';
-        return { t: F ? _T`باقة «التدريب» ${price} ريال (${pkDur(T.months || PKM.train, T.free)})${offT}: 14 قسم كمي و14 نموذج لفظي بشروحاتها، و17 اختبار محاكي، ومرشدك الذكي. وباقة «التأسيس والتدريب» ${F.price} ريال (${pkDur(F.months || PKM.full, F.free)})${offF} ومعها دروس التأسيس. عندك سؤال عن السعر؟ كلّمنا.`
+        return { t: F ? _T`باقة «التدريب والمحاكيات» ${price} ريال (${pkDur(T.months || PKM.train, T.free)})${offT}: 14 قسم كمي و14 نموذج لفظي بشروحاتها، و17 اختبار محاكي، ومرشدك الذكي. وباقة «التأسيس الكمي واللفظي + التدريب» ${F.price} ريال (${pkDur(F.months || PKM.full, F.free)})${offF} ومعها دروس التأسيس. عندك سؤال عن السعر؟ كلّمنا.`
           : _T`الاشتراك ${price} ريال للشهر كامل، يعني أقل من ${Math.floor(price / 30) + 1} ريال في اليوم: 14 قسم كمي و14 نموذج لفظي بشروحاتها، و17 اختبار محاكي، ودروس التأسيس، ومرشدك الذكي. عندك سؤال عن السعر؟ كلّمنا.`, a: [pay, wa] }; }
       case 'later': return { t: _T('تمام 👌 حسابك المجاني يبقى شغّال، ووقت ما تبي تكمل اضغط «اشترك» من فوق.'), a: [] };
       case 'far': return { t: _T('خذ راحتك 👌 حسابك المجاني يبقى شغّال (القسم 1 والنموذج 1 والاختبار المحاكي 1). وأول ما يقرب اختبارك اشترك ونرتّب لك خطة مذاكرة على موعده.'), a: [] };
@@ -1206,7 +1240,7 @@
       else { history.replaceState(null, '', location.pathname); h = ''; joinDlg = isFree() && !APP; } }
     // 📣 v150: رابط تنبيه الإعلان (/p/#an-<id>): الرئيسية + نافذة الإعلان (حتى لو شافها قبل) · الزائر بس الرئيسية
     const anm = /^an-(\d{1,9})$/.exec(h); if (anm) { history.replaceState(null, '', location.pathname); h = ''; if (!isFree()) anOpen(+anm[1]); }
-    // 📦 باقته «التدريب» وفتح شي من التأسيس (درس، اختبار درس، مذكرة تأسيس): الرئيسية + نافذة الترقية لباقة «التأسيس والتدريب»
+    // 📦 باقته «التدريب والمحاكيات» وفتح شي من التأسيس (درس، اختبار درس، مذكرة تأسيس): الرئيسية + نافذة الترقية لباقة «التأسيس الكمي واللفظي + التدريب»
     if (noFound() && foundRoute(h)) { upNm = lockName(h) || _T('التأسيس'); history.replaceState(null, '', location.pathname); h = ''; }
     if (h === 'qall' || h === 'vall' || (!RULES_ON && /^rules(-v)?(\/|$)/.test(h))) { history.replaceState(null, '', location.pathname); return route(); }   // 🗑 الاختبار الشامل وملخص القوانين/القواعد انشالوا: الروابط القديمة ترجع للرئيسية
     if (!salOn() && /^(sharh-salman(\/[ft])?|watch-(q|v|ss|sf)\d{1,2})$/.test(h)) { history.replaceState(null, '', location.pathname + '#sharh'); h = 'sharh'; }   // 🙈 v137: صفحة سلمان ومقاطعه للمشترك والمالك بس (الزائر والمشرف → المدرسين)
@@ -1216,7 +1250,7 @@
     if (h !== 'arena' && !/^duel-/.test(h)) arLeave();
     if (window.QGAI) QGAI.fab(helpOn(isFree() && !freeRoute(h) ? '' : h));   // 🎓 الزر العائم «مرشدك الأكاديمي»
     tabbar(isFree() && !freeRoute(h) ? '' : h);   // 📱 شريط التنقل تحت (الجوال)
-    if (isFree() && !freeRoute(h)) { const nm = lockName(h), fd = foundRoute(h); if (h !== 'sub' && window.QGT) QGT.ev('lock', nm || h); history.replaceState(null, '', location.pathname); renderHome(); return subDlg(nm, h === 'sub' ? _T('الاختبارات المحاكية') : '', 0, fd ? 'full' : '', fd); }   // 🔒 للمشتركين (شي من التأسيس: على باقة «التأسيس والتدريب»)
+    if (isFree() && !freeRoute(h)) { const nm = lockName(h), fd = foundRoute(h); if (h !== 'sub' && window.QGT) QGT.ev('lock', nm || h); history.replaceState(null, '', location.pathname); renderHome(); return subDlg(nm, h === 'sub' ? _T('الاختبارات المحاكية') : '', 0, fd ? 'full' : '', fd); }   // 🔒 للمشتركين (شي من التأسيس: على باقة «التأسيس الكمي واللفظي + التدريب»)
     if (isFree() && window.QGT) QGT.page(h === '' ? 'home' : /^duel-/.test(h) ? 'duel' : h.replace(/@\d+$/, ''));   // 👀 وش فتح الزائر
     if (h === 'paid') return renderPaid();
     if (h === 'arena') return renderArena();
@@ -1245,7 +1279,7 @@
     if (h === 'board' || h === 'board-week' || h === 'board-month' || h === 'board-exam') return renderBoard(h === 'board-exam' ? 'exam' : 'week');   // 🏆 الافتراضي: هذا الأسبوع
     if (/^board-set-[qv]\d{1,2}$/.test(h)) return renderBoard('set:' + h.slice(10));
     if (h === 'plan') return renderPlan();
-    if (/^t-[a-z-]+$/.test(h)) return renderPlayer(h);
+    if (/^t-[a-z-]+$/.test(h) || MIX_ID.test(h)) return renderPlayer(h);
     if (h === 'skills') return renderSkills();
     if (/^vocab(-v\d{1,2})?$/.test(h)) return renderVocab(h.length > 5 ? h.slice(6) : '');
     if (h === 'words') return renderWords();   // 📚 كلماتي
@@ -1303,7 +1337,8 @@
       <img src="/assets/logo.png" alt="Q-Guide">
       <h1>${mem ? _T('دخول المشتركين') : _T('منصة تدريب Q-Guide')}</h1>
       <p class="sub">${mem ? _T('سجّل بنفس الإيميل اللي اشتركت فيه، وتنفتح لك الدورة كاملة.') : _T('أسئلة القدرات الإنجليزي — الكمي واللفظي — مع الشرح')}</p>
-      ${IOS ? '' : _T`<div class="gbtn" id="gbtn"><div class="spin"></div></div>
+      ${IOS ? (NAUTH() ? _T`<div class="nauth" id="nauth"><button type="button" class="nab apl" id="nbapl"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.2 1-4 2.5-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8 1.5 0 1.9.8 3.2.8 1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8-.1 0-2.5-1-2.5-4zM14 5.4c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1.1.1 2.1-.6 2.8-1.4z"/></svg><span>تسجيل الدخول بـ Apple</span></button><button type="button" class="nab ggl" id="nbggl"><svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span>تسجيل الدخول بـ Google</span></button></div>
+      <div class="lg-or" aria-hidden="true"><span>أو</span></div>` : '') : _T`<div class="gbtn" id="gbtn"><div class="spin"></div></div>
       <div class="lg-or" aria-hidden="true"><span>أو</span></div>`}
       <div class="emw" id="emw"></div>
       ${err ? `<div class="${good ? 'okm' : 'err'}">${err}</div>` : ''}
@@ -1313,7 +1348,7 @@
       <p class="note" style="margin-top:10px"><a class="btn sm ghost" style="gap:6px" href="https://wa.me/966508003683?text=${encodeURIComponent(_T('السلام عليكم، أحتاج مساعدة في الدخول لمنصة Q-Guide'))}" target="_blank" rel="noopener">💬 دعم فني عبر واتساب</a></p>
       <p class="note" style="margin-top:8px">${IOS ? _T('<a href="/privacy/">سياسة الخصوصية</a>') : _T('<a href="/privacy/">سياسة الخصوصية</a> · <a href="/terms/">الشروط</a>')}</p>
     </div></div>`;
-    if (!IOS) mountGoogle(); emPaint();
+    if (!IOS) mountGoogle(); else mountNative(); emPaint();
   }
   // ✉️ الدخول بالإيميل: يكتب إيميله ← يوصله رمز من 6 أرقام ← يكتبه ويدخل (API: em_code / em_login، نفس جلسة Google)
   const EM_SS = 'qg_em', EMV_RE = /^[a-z0-9._%+'-]{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,24}$/;
@@ -1412,6 +1447,24 @@
     }
     emSt = null; emSave();   // مشكلة في الحساب نفسه (موقوف…): نفس رسالة الدخول بـ Google
     renderLogin(esc(r.msg || _T('تعذّر تسجيل الدخول.')) + _T('<br><a href="https://wa.me/966508003683" target="_blank" rel="noopener">تواصل معنا على واتساب 0508003683</a>'));
+  }
+  // 🍎 v165: الدخول بأبل وقوقل داخل تطبيق الآيفون عن طريق الجهاز نفسه (QGN.auth في نسخة التطبيق 1.1+) — قوقل يرفض WebView فما نستخدم gsi هنا
+  const NAUTH = () => IOS && !!(window.QGN && QGN.auth && QGN.auth.apple);
+  function mountNative() {
+    const go = async (kind, btn) => {
+      const w = $('#nauth'); if (!w || w.dataset.busy) return; w.dataset.busy = '1'; btn.classList.add('busy');
+      try {
+        const t = await QGN.auth[kind]();   // رفض المستخدم = {cancel:1}
+        if (!t || t.cancel || !t.idToken) { delete w.dataset.busy; btn.classList.remove('busy'); return; }
+        const r = await api(kind === 'apple' ? { op: 'apple_login', idToken: t.idToken, nonce: t.nonce || '', name: t.name || '', ua: navigator.userAgent.slice(0, 120) } : { op: 'login', idToken: t.idToken, ua: navigator.userAgent.slice(0, 120) });
+        if (!r.ok) return renderLogin(esc(r.msg || _T('تعذّر تسجيل الدخول (') + esc(r.error || '') + ').') + _T('<br><a href="https://wa.me/966508003683" target="_blank" rel="noopener">تواصل معنا على واتساب 0508003683</a>'));
+        loginOk(r);
+        if (r.relay && isFree()) setTimeout(() => toast(_T('دخلت بإيميل Apple المخفي، فما يبان اشتراكك. لو أنت مشترك: اطلع وادخل بإيميل اشتراكك.')), 900);   // «إخفاء بريدي» ما يطابق إيميل الاشتراك
+      } catch (e) { renderLogin(_T('تعذّر تسجيل الدخول، حاول مرة أخرى أو ادخل بالإيميل.')); }
+    };
+    const a = $('#nbapl'), g = $('#nbggl');
+    if (a) a.onclick = () => go('apple', a);
+    if (g) { if (QGN.auth.google) g.onclick = () => go('google', g); else g.remove(); }
   }
   let gTries = 0;
   function mountGoogle() {
@@ -1517,7 +1570,7 @@
       ${FR ? freeHero() + payNudge() + resStrip() : `<div id="rnw">${renewBar()}</div>`}<div id="rz">${rzHtml()}</div>
       ${FR ? '' : '<div id="trip"></div>'}<div id="focus">${focusHtml()}</div>${FR ? '' : '<div id="pth">' + pathStrip() + '</div>'}${FR ? '' : invStrip()}
       <div class="hrow"><div class="tabs" role="tablist"><button role="tab" data-t="quant" class="${tab === 'quant' ? 'on' : ''}" aria-selected="${tab === 'quant'}">📐 الكمي <small>14 قسم</small></button><button role="tab" data-t="verbal" class="${tab === 'verbal' ? 'on' : ''}" aria-selected="${tab === 'verbal'}">📖 اللفظي <small>14 نموذج</small></button></div>
-        <span class="sp"></span><a class="rvid rl" href="#sharh"><span class="i">👨‍🏫</span><span>الشرح والمدرسين</span></a>${!RULES_ON ? '' : tab === 'quant' ? _T('<a class="rvid rl" href="#rules"><span class="i">📐</span><span>ملخص القوانين</span></a>') : _T('<a class="rvid rl" href="#rules-v"><span class="i">📘</span><span>ملخص القواعد</span></a>')}</div>
+        <span class="sp"></span><button type="button" class="rvid rl mixb" id="mixb" title="${tab === 'quant' ? _T('اختر أقسام وتجيك أسئلتها ملخبطة مع بعض') : _T('اختر نماذج وتجيك أسئلتها ملخبطة مع بعض')}"><span class="i">🧩</span><span>${tab === 'quant' ? _T('ادمج الأقسام') : _T('ادمج النماذج')}</span>${FR ? ' 🔒' : ''}</button><a class="rvid rl" href="#sharh"><span class="i">👨‍🏫</span><span>الشرح والمدرسين</span></a>${!RULES_ON ? '' : tab === 'quant' ? _T('<a class="rvid rl" href="#rules"><span class="i">📐</span><span>ملخص القوانين</span></a>') : _T('<a class="rvid rl" href="#rules-v"><span class="i">📘</span><span>ملخص القواعد</span></a>')}</div>
       <div class="sheets" id="grid"></div>
       <h2 class="h2">أدوات المذاكرة</h2>
       <section class="tgroups">
@@ -1554,6 +1607,7 @@
       if (isFree() && FREE_SETS.indexOf(s.id) < 0) return _T`<button class="sheet lk" data-id="${s.id}"><span class="sh-h"><b>${SET_NAME(s.id)}</b><span class="lkb">🔒</span></span><span class="sh-s">${sub}</span><span class="sh-lk">${s.n} سؤال مع الشرح للمشتركين</span></button>`;
       return `<button class="sheet ${st.done ? 'done' : st.ans ? 'doing' : ''}${isFree() ? ' fr' : ''}" data-id="${s.id}"><span class="sh-h"><b>${SET_NAME(s.id)}</b>${stamp}</span><span class="sh-s">${sub}</span><span class="sh-dots" aria-hidden="true" style="--c:${cols(s.n, 16)};--cm:${cols(s.n, 12)}">${dotsHtml(s.id, s.n, -1)}</span><span class="sh-f">${foot}</span></button>`;
     }).join('');
+    $('#mixb').onclick = () => { if (isFree()) { if (window.QGT) QGT.ev('lock', 'mix'); return subDlg(tab === 'quant' ? _T('دمج الأقسام') : _T('دمج النماذج')); } mixDlg(tab === 'quant' ? 'q' : 'v'); };   // 🧩 v157
     grid.querySelectorAll('.sheet').forEach(b => b.onclick = () => { if (b.classList.contains('lk')) { if (window.QGT) QGT.ev('lock', SET_NAME(b.dataset.id)); return subDlg(SET_NAME(b.dataset.id)); } location.hash = b.dataset.id; });
     bindSub(app); payNudgeBind();
     const ix = $('#istx'); if (ix) ix.onclick = () => { lsSet(INVX_LS, Date.now() + 30 * 864e5); const st = ix.closest('.istrip'); if (st) st.remove(); };   // 🎁 ✕ = يختفي 30 يوم
@@ -1583,7 +1637,7 @@
     const card = (title, icon, desc, k, more) => _T`<div class="wbc"><div class="ic">${icon}</div><div class="tx"><b>${title}</b><span class="mut">${desc}</span></div>
         <div class="ac"><a class="btn sm" href="#wb-${k}">📖 افتح المذكرة التفاعلية (مع القلم)</a><a class="btn sm ghost wbsol" href="#wb-${k}s">📗 النسخة المحلولة</a>${more || ''}</div></div>`;
     // 🧱 مذكرات التأسيس (لكل المشتركين): تنقرا وينكتب عليها بالقلم داخل الموقع، وما تتحمّل
-    const pkl = noFound();   // 📦 باقة «التدريب»: مذكرتا التأسيس مقفلتين (زر الترقية)
+    const pkl = noFound();   // 📦 باقة «التدريب والمحاكيات»: مذكرتا التأسيس مقفلتين (زر الترقية)
     const fcard = (k, icon, desc, more) => pkl ? _T`<div class="wbc lk"><div class="ic">${icon}</div><div class="tx"><b>${WB_T[k][0]} <span class="lkb">🔒 باقة التأسيس</span></b><span class="mut">${desc}</span></div>
         <div class="ac"><button type="button" class="btn sm ghost" data-up="${WB_T[k][0]}">⬆️ رقّ باقتك</button></div></div>`
       : _T`<div class="wbc"><div class="ic">${icon}</div><div class="tx"><b>${WB_T[k][0]}</b><span class="mut">${desc}</span></div>
@@ -1631,7 +1685,7 @@
       if (k === 'ArrowLeft') go(WB.page + 1); else if (k === 'ArrowRight') go(WB.page - 1);
       else if (k === '+' || k === '=') wbZoom((WB.z || 1) * 1.25); else if (k === '-' || k === '_') wbZoom((WB.z || 1) / 1.25); else if (k === '0') wbZoom(1); };   // 🔍 v138
     $('#penfab').onclick = () => { const on = WB.pen.toggle(); $('#penfab').classList.toggle('on', on); $('#penfab').textContent = on ? '✕' : '✎'; };
-    WB.pen = QGPen.attach($('#wbwrap'), { storageKey: null, onToggle: on => { $('#penfab').classList.toggle('on', on); $('#penfab').textContent = on ? '✕' : '✎'; } });
+    WB.pen = QGPen.attach($('#wbwrap'), { storageKey: null, rich: true, text: true, onToggle: on => { $('#penfab').classList.toggle('on', on); $('#penfab').textContent = on ? '✕' : '✎'; } });   // 🧰 v160
     WB.go = d => go(WB.page + d); wbZoomInit(); wbOffPaint();   // 🔍📥 v138
     showPage(page);
   }
@@ -1711,18 +1765,66 @@
     try { const c = await caches.open(WBC); for (const r of await c.keys()) { const u = new URL(r.url); if (L.has(u.pathname + u.search) || u.pathname === '/p/wb/' + WB.kind + '/meta.json') await c.delete(r); } } catch (e) {}
     toast(_T('انحذفت المذكرة من جهازك')); wbOffPaint();
   }
-  async function pageBitmap(kind, n) {
-    const dir = WB.solved && WB.sp.has(n) ? kind + 's' : kind, key = dir + n; if (WB.cache[key]) return WB.cache[key];
-    const ver = dir !== kind ? WB.meta.sv || 1 : WB.meta.v || 0;   // v = نسخة المذكرة (لما تنبدّل صفحاتها، ما نقرأ القديمة من كاش المتصفح)
+  // 🟩 v161 (owner 29 Nov 2026 «كيف الاخضر على الاجابة B و D»): in the solved verbal pages the green answer box is often drawn too tall
+  // (it runs over the next option row, or below the last row). The page pictures stay as they are; here we trim each box to its own row.
+  function vsFix(ctx, W, H) {
+    const im = ctx.getImageData(0, 0, W, H), d = im.data;
+    const isG = i => { const r = d[i], g = d[i + 1], b = d[i + 2]; return g - r > 40 && g - b > 15 && g < 200; };
+    const isInk = i => { const r = d[i], g = d[i + 1], b = d[i + 2]; return Math.max(r, g, b) < 150 && Math.abs(r - g) < 30 && Math.abs(g - b) < 40; };
+    const isL = i => { const r = d[i], g = d[i + 1], b = d[i + 2]; return g - r > 10 && g > 200 && r < 245 && g - b > 3; };
+    function comps(test) {   // round letter badges (18–40 px squares)
+      const lab = new Uint8Array(W * H), out = [];
+      for (let p = 0; p < W * H; p++) {
+        if (lab[p] || !test(p * 4)) continue;
+        const st = [p]; let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1, n = 0; lab[p] = 1;
+        while (st.length) { const q = st.pop(); n++; const qx = q % W, qy = (q - qx) / W; if (qx < x0) x0 = qx; if (qx > x1) x1 = qx; if (qy < y0) y0 = qy; if (qy > y1) y1 = qy; if (n > 5000) continue;
+          for (const o of [q - 1, q + 1, q - W, q + W]) { if (o < 0 || o >= W * H || lab[o]) continue; if (test(o * 4)) { lab[o] = 1; st.push(o); } } }
+        const w = x1 - x0 + 1, h = y1 - y0 + 1; if (w >= 18 && w <= 40 && h >= 18 && h <= 40 && Math.abs(w - h) < 6) out.push({ x0, x1, y0, y1, n });
+      }
+      return out;
+    }
+    const ans = comps(isG); if (!ans.length) return 0;
+    const all = ans.concat(comps(isInk).filter(c => c.n < (c.x1 - c.x0 + 1) * (c.y1 - c.y0 + 1) * 0.55));
+    let fixed = 0;
+    for (const a of ans) {
+      const nA = ans.filter(c => c.y0 > a.y1 + 20).sort((p, q) => p.y0 - q.y0)[0];
+      const nxt = all.filter(c => c !== a && c.y0 > a.y1 && c.y0 < a.y1 + 120).sort((p, q) => p.y0 - q.y0)[0];
+      let limit;
+      if (nxt) limit = nxt.y0 - 6;   // the next option row starts here
+      else {   // last row: end under the lowest text line of this row
+        const mates = all.filter(c => c !== a && Math.abs(c.y0 - a.y0) < 8), xs = [a, ...mates].map(c => c.x1 + 4), xL = Math.min(...xs), xR = Math.min(W - 1, Math.max(...xs) + 300);
+        let last = a.y1, emp = 0;
+        for (let y = a.y0; y <= a.y1 + 200 && y < H; y++) { let ink = false; for (let x = xL; x < xR; x++) if (isInk((y * W + x) * 4)) { ink = true; break; } if (ink) { if (emp >= 12) break; last = y; emp = 0; } else emp++; }
+        limit = last + 7;
+      }
+      const end = Math.min(nA ? nA.y0 - 12 : H - 1, limit + 220);
+      let xR = a.x1; for (let x = a.x1; x < W; x++) { if (isL(((a.y1 + 3) * W + x) * 4)) xR = x; else if (x - xR > 20) break; }
+      let n = 0;
+      for (let y = limit + 1; y <= end + 1 && y < H; y++) for (let x = Math.max(0, a.x0 - 6); x <= Math.min(W - 1, xR + 6); x++) {
+        const i = (y * W + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2]; if (g <= r + 3) continue;
+        const al = Math.max(0, Math.min(1, (232 - g) / 190));
+        if (al < 0.05) d[i] = d[i + 1] = d[i + 2] = 255; else { d[i] = Math.round(r + (1 - al) * 34); d[i + 1] = Math.round(g + (1 - al) * 15); d[i + 2] = Math.round(b + (1 - al) * 29); }
+        n++;
+      }
+      if (n) fixed++;
+    }
+    if (fixed) ctx.putImageData(im, 0, 0);
+    return fixed;
+  }
+  async function pageBitmap(kind, n, S) {
+    S = S || WB;   // 📘 v158: S = عارض المذكرة الكامل (WB) أو مذكرة الدرس تحت المقطع (LW)
+    const dir = S.solved && S.sp.has(n) ? kind + 's' : kind, key = dir + n; if (S.cache[key]) return S.cache[key];
+    const ver = dir !== kind ? S.meta.sv || 1 : S.meta.v || 0;   // v = نسخة المذكرة (لما تنبدّل صفحاتها، ما نقرأ القديمة من كاش المتصفح)
     const u = wbUrl(dir, n, ver); let r = null;
     try { if (window.caches) r = await caches.match(u); } catch (e) {}   // 📥 v138: محفوظة في جهازه؟ (تنفتح بدون نت)
     if (!r) { try { r = await fetch(u, { cache: 'force-cache' }); } catch (e) { throw new Error('page net'); } }   // 🐞 v138: النت انقطع غير المفتاح الغلط (قبل كان يطلّعه من حسابه)
     if (!r.ok) throw new Error('page ' + r.status);
-    const buf = new Uint8Array(await r.arrayBuffer()); const k = WB.meta.key === 2 ? await getKey2() : await getKey();
+    const buf = new Uint8Array(await r.arrayBuffer()); const k = S.meta.key === 2 ? await getKey2() : await getKey();
     let plain; try { plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, k, buf.slice(12)); } catch (e) { throw new Error('bad key'); }
-    const bmp = await createImageBitmap(new Blob([plain], { type: 'image/jpeg' }));
-    const keys = Object.keys(WB.cache); if (keys.length > 12) delete WB.cache[keys[0]];
-    WB.cache[key] = bmp; return bmp;
+    let bmp = await createImageBitmap(new Blob([plain], { type: 'image/jpeg' }));
+    if (dir === 'vs' || dir === 'vas') { try { const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(bmp, 0, 0); if (vsFix(x, c.width, c.height)) bmp = await createImageBitmap(c); } catch (e) {} }   // 🟩 v161
+    const keys = Object.keys(S.cache); if (keys.length > 12) delete S.cache[keys[0]];
+    S.cache[key] = bmp; return bmp;
   }
   // v116 (طلب المالك 19 نوفمبر 2026): انشال ختم «اسم الطالب · رقمه» من رأس كل صفحة والغلاف وأول كل قسم (meta.slots باقية بس ما تنرسم)
   async function showPage(n) {
@@ -1738,6 +1840,150 @@
     } catch (e) { const m = String((e && e.message) || ''); if (m === 'bad key' && navigator.onLine !== false) return logout();   // المفتاح فعلاً غلط (تغيّر): يدخل من جديد
       el.innerHTML = m === 'page net' ? _T('<div class="center wbnet">تعذّر تحميل الصفحة: تأكد من النت.<br><small>إذا حفظت المذكرة في جهازك تنفتح بدون نت.</small><br><button type="button" class="btn sm" id="wbretry">↻ جرّب مرة ثانية</button></div>') : _T('<div class="center">تعذّر تحميل الصفحة</div>');
       const b = $('#wbretry'); if (b) b.onclick = () => showPage(n); }
+  }
+
+  // ---------- 📘 v158 مذكرة الدرس تحت المقطع (طلب المالك 29 نوفمبر 2026: «شيل باقة مداد … طور طريقة ممتازة يكون فيه مميزات حل المذكرة داخل الموقع نفسه مع الشرح
+  //    يعني لو الطالب تابع شرح التأسيس المقطع الخامس يكون فيه تحت البي دي اف عن شرح المقطع الخامس وبطريقة جداً ممتازة ومرتبة») ----------
+  // تحت كل مقطع (#watch-…): صفحات المذكرة اللي تخص نفس الدرس بس (نفس الملفات المشفّرة ونفس المفتاح، صفحة صفحة على canvas، بدون تحميل)
+  //   تأسيس الكمي (ss / ts المهارات · sf / tf الدروس) → tq من صفحة الدرس لين قبل الدرس اللي بعده (QR_S / QR_L)
+  //   تأسيس اللفظي (af / tb) → tv صفحة الدرس (TV_PAGE) · شرح الأقسام (q / tq) → مذكرة الكمي q · النماذج (v / tm / at) → مذكرة اللفظي v (+ 📗 المحلولة)
+  // القلم نفس مفتاح العارض الكامل (qg_wb_<kind>[v<ver>]_<page>): اللي يكتبه هنا يلقاه في المذكرة كاملة والعكس · «✓ خلّصت الصفحة» = qg_lwbd (على الجهاز)
+  // ⛶ «ركّز»: المذكرة تملا الشاشة وتحتها أزرار المقطع (تشغيل/إيقاف، ±10 ثواني) — يسمع الشرح ويحل بنفس الوقت
+  // الزائر: بطاقة مقفلة تفتح نافذة الاشتراك · باقة «التدريب»: مذكرات التأسيس مقفلة (زر الترقية) — نفس قواعد «📘 مذكراتك»
+  const WBQ_PG = [4, 16, 30, 42, 54, 66, 77, 90, 102, 116, 131, 144, 157, 168], WBV_PG = [4, 18, 34, 47, 60, 72, 87, 100, 113, 127, 139, 152, 165, 181];   // أول صفحة لكل قسم / نموذج (meta.slots.owner)
+  const WB_END = { tq: 271, tv: 4, q: 193, v: 192 };   // آخر صفحة فيها محتوى (الأخيرة في q / v = الغلاف الخلفي)
+  const LWD_LS = 'qg_lwbd', LWP_LS = 'qg_lwbp';
+  let LW = null;
+  function lwbFor(k, n, cur) {
+    const rng = (L, i, end) => [L[i], i + 1 < L.length ? L[i + 1] - 1 : end];
+    let kind, a, b, sub;
+    if (k === 'ss' || k === 'ts') { kind = 'tq'; const st = QR_S.map(x => x[2]); [a, b] = rng(st, n - 1, QR_L[0][2] - 1); sub = _T`المهارة ${n}`; }
+    else if (k === 'sf' || k === 'tf') { kind = 'tq'; [a, b] = rng(QR_L.map(x => x[2]), n - 1, WB_END.tq); sub = _T`الدرس ${n}`; }
+    else if (k === 'af' || k === 'tb') { kind = 'tv'; a = b = TV_PAGE[n]; sub = _T`الدرس ${n}`; }
+    else if (k === 'q' || k === 'tq') { if (n > WBQ_PG.length) return null; kind = 'q'; [a, b] = rng(WBQ_PG, n - 1, WB_END.q); sub = _T`القسم ${n}`; }
+    else if (k === 'v' || k === 'tm' || k === 'at') { const m = k === 'at' ? cur.m : n; if (!m || m > WBV_PG.length) return null; kind = 'v'; [a, b] = rng(WBV_PG, m - 1, WB_END.v); sub = _T`النموذج ${m}`; }
+    else return null;
+    if (!a || !b || b < a) return null;
+    const found = kind === 'tq' || kind === 'tv';
+    const name = found ? WB_T[kind][0] : kind === 'q' ? _T('مذكرة الكمي') : _T('مذكرة اللفظي');
+    return { k, n, kind, a, b, sol: !found, found, name, sub, id: k + ':' + (k === 'at' ? cur.m : n), on: !isFree() && !(found && noFound()) };
+  }
+  function lwbBox(lw) {
+    const cnt = lw.b - lw.a + 1, pgs = cnt === 1 ? _T`صفحة ${lw.a}` : _T`الصفحات ${lw.a}–${lw.b}`;
+    const head = `<div class="lwb-ti"><span class="lwb-ic" aria-hidden="true">📘</span><div><h3 id="lwbh">${_T('مذكرة الدرس')}</h3><small>${esc(lw.name)} · ${esc(lw.sub)} · <bdi>${pgs}</bdi></small></div></div>`;
+    if (!lw.on) {
+      const btn = isFree() ? `<button type="button" class="btn sm gold" data-lock="${lw.found ? 'مذكرات التأسيس' : 'المذكرات'}"${lw.found ? ' data-pk="full"' : ''}>${_T('🔓 اشترك وافتحها')}</button>`
+        : `<button type="button" class="btn sm gold" data-up="${WB_T[lw.kind] ? WB_T[lw.kind][0] : ''}">${_T('⬆️ رقّ باقتك')}</button>`;
+      return `<section class="lwb lk" id="lwb" aria-labelledby="lwbh"><div class="lwb-hd">${head}</div>
+        <div class="lwb-lk"><span class="lwb-lki" aria-hidden="true">🔒</span><p>${isFree() ? _T('تحت كل شرح صفحات المذكرة اللي تخص نفس الدرس: تشاهد وتحل تحته بالقلم مباشرة. للمشتركين في الدورة.') : _T('مذكرات التأسيس في باقة «التأسيس والتدريب».')}</p>${btn}</div></section>`;
+    }
+    return `<section class="lwb" id="lwb" aria-labelledby="lwbh">
+      <div class="lwb-hd">${head}<div class="lwb-pr" id="lwbpr" aria-live="polite"></div></div>
+      ${cnt > 1 ? `<div class="lwb-tabs" id="lwbtabs" role="tablist" aria-label="${_T('صفحات الدرس')}"></div>` : ''}
+      <div class="lwb-tb" role="toolbar" aria-label="${_T('أدوات المذكرة')}">
+        <button type="button" class="lwb-b lwb-pen" id="lwbpen" aria-pressed="false"><span aria-hidden="true">✎</span><span class="tx">${_T('اكتب بالقلم')}</span></button>
+        ${lw.sol ? `<button type="button" class="lwb-b" id="lwbsol" aria-pressed="false"><span aria-hidden="true">📗</span><span class="tx">${_T('المحلولة')}</span></button>` : ''}
+        <span class="lwb-z" role="group" aria-label="${_T('تكبير الصفحة')}"><button type="button" id="lwbzo" aria-label="${_T('تصغير')}" disabled>−</button><button type="button" id="lwbzv" title="${_T('ملء العرض')}">100%</button><button type="button" id="lwbzi" aria-label="${_T('تكبير')}">＋</button></span>
+        <span class="sp"></span>
+        <button type="button" class="lwb-b" id="lwbfs" aria-pressed="false"><span aria-hidden="true">⛶</span><span class="tx">${_T('ركّز')}</span></button>
+        <a class="lwb-b" id="lwbfull" href="#wb-${lw.kind}@${lw.a}"><span aria-hidden="true">↗</span><span class="tx">${_T('المذكرة كاملة')}</span></a>
+      </div>
+      <div class="wbwarn lwb-warn" id="lwbwarn" role="note" hidden>${_T('⚠️ نسخة محلولة للمساعدة: لا تعتمد عليها 100%، ممكن يكون فيها أخطاء. إذا شكّيت في إجابة ارجع للشرح فوق.')}</div>
+      <div class="wbview lwb-view" id="lwbview"><div class="wbwrap" id="lwbwrap"><div class="wbpage" id="lwbpage"><div class="center lwb-ld"><div class="spin"></div></div></div></div></div>
+      <div class="lwb-ft">
+        <button type="button" class="btn ghost sm" id="lwbprev">${_T('‹ السابقة')}</button>
+        <button type="button" class="lwb-done" id="lwbdone" aria-pressed="false"><span class="ck" aria-hidden="true"></span><span class="tx"></span></button>
+        <button type="button" class="btn ghost sm" id="lwbnext">${_T('التالية ›')}</button>
+      </div>
+      <p class="lwb-note">${_T('كتابتك بالقلم تنحفظ في جهازك، وتلقاها نفسها لو فتحت المذكرة كاملة.')}</p>
+      <div class="lwb-vc" id="lwbvc" role="group" aria-label="${_T('المقطع')}"><button type="button" id="lwbvb" aria-label="${_T('ارجع 10 ثواني')}">↺ 10</button><button type="button" class="pp" id="lwbvp" aria-label="${_T('تشغيل وإيقاف')}">▶</button><button type="button" id="lwbvf" aria-label="${_T('قدّم 10 ثواني')}">10 ↻</button><span class="t" id="lwbvt" dir="ltr"></span><button type="button" class="x" id="lwbvx">${_T('✕ خروج')}</button></div>
+    </section>`;
+  }
+  function lwbStop() {
+    if (WB && WB.pen) { try { WB.pen.commit(); WB.pen.destroy(); } catch (e) {} WB = null; }   // 🧰 v160
+    if (!LW) return; const me = LW; LW = null;
+    try { if (me.pen) { me.pen.commit(); me.pen.destroy(); } } catch (e) {}
+    if (me.io) me.io.disconnect(); clearInterval(me.vt); document.removeEventListener('keydown', me.key); document.body.classList.remove('lwb-lock');
+  }
+  async function lwbInit(lw) {
+    lwbStop();
+    const box = $('#lwb'); if (!box) return;
+    const go1 = $('[data-lwgo]'); if (go1) go1.onclick = () => box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (!lw.on) { bindSub(box); bindUp(box); return; }
+    const me = LW = { lw, kind: lw.kind, page: 0, cache: {}, solved: false, sp: new Set(), meta: null, pen: null, z: 1 };
+    const P = lsGet(LWP_LS, {}); let start = +P[lw.id] || lw.a; if (start < lw.a || start > lw.b) start = lw.a;
+    const pkey = n => 'qg_wb_' + lw.kind + (me.meta && me.meta.v ? 'v' + me.meta.v : '') + '_' + n;
+    const dkey = n => lw.kind + (me.meta && me.meta.v ? 'v' + me.meta.v : '') + '_' + n;
+    const isDone = n => !!lsGet(LWD_LS, {})[dkey(n)];
+    const hasInk = n => { try { return !!localStorage.getItem(pkey(n)); } catch (e) { return false; } };
+    const paintTabs = () => {
+      const t = $('#lwbtabs'), D = lsGet(LWD_LS, {}); let done = 0;
+      for (let n = lw.a; n <= lw.b; n++) if (D[dkey(n)]) done++;
+      if (t) t.innerHTML = Array.from({ length: lw.b - lw.a + 1 }, (_, i) => { const n = lw.a + i, d = !!D[dkey(n)], ink = !d && hasInk(n);
+        return `<button type="button" role="tab" class="lwb-c${n === me.page ? ' on' : ''}${d ? ' done' : ''}${ink ? ' ink' : ''}" data-p="${n}" aria-selected="${n === me.page}" title="${_T('صفحة ') + n}${d ? ' · ' + _T('خلّصتها') : ink ? ' · ' + _T('كتبت فيها') : ''}"><b>${n}</b><i aria-hidden="true">${d ? '✓' : ink ? '✎' : ''}</i></button>`; }).join('');
+      const all = lw.b - lw.a + 1, pr = $('#lwbpr');
+      if (pr) pr.innerHTML = all > 1 ? `<span class="lwb-prt">${done >= all ? _T('✓ خلّصت صفحات الدرس كلها') : _T`خلّصت ${done} من ${all}`}</span><i class="lwb-prb"><span style="width:${Math.round(done * 100 / all)}%"></span></i>` : '';
+      const db = $('#lwbdone'); if (db) { const d = isDone(me.page); db.classList.toggle('on', d); db.setAttribute('aria-pressed', d); db.querySelector('.tx').textContent = d ? _T('خلّصت هالصفحة') : _T('علّمها: خلّصتها'); }
+      if (t) { const on = t.querySelector('.on'); if (on && t.scrollWidth > t.clientWidth) { const r = on.getBoundingClientRect(), R = t.getBoundingClientRect(); if (r.left < R.left || r.right > R.right) t.scrollLeft += (r.left + r.width / 2) - (R.left + R.width / 2); } }
+      $('#lwbprev').disabled = me.page <= lw.a; $('#lwbnext').disabled = me.page >= lw.b;
+    };
+    const show = async n => {
+      n = Math.min(lw.b, Math.max(lw.a, n)); me.page = n; const P2 = lsGet(LWP_LS, {}); P2[lw.id] = n; lsSet(LWP_LS, P2); paintTabs();
+      const el = $('#lwbpage'); if (!el || LW !== me) return;
+      try {
+        const bmp = await pageBitmap(lw.kind, n, me); if (LW !== me || me.page !== n) return;
+        let cv = el.querySelector('canvas'); if (!cv) { el.innerHTML = ''; cv = document.createElement('canvas'); el.appendChild(cv); }
+        cv.width = me.meta.w; cv.height = me.meta.h; cv.getContext('2d').drawImage(bmp, 0, 0); cv.setAttribute('aria-label', _T('صفحة ') + n);
+        me.pen.setKey(pkey(n)); me.pen.resize();
+        if (n < lw.b) pageBitmap(lw.kind, n + 1, me).catch(() => {});
+      } catch (e) { if (LW !== me) return; const m = String((e && e.message) || '');
+        el.innerHTML = m === 'page net' ? _T('<div class="center wbnet">تعذّر تحميل الصفحة: تأكد من النت.<br><button type="button" class="btn sm" id="lwbretry">↻ جرّب مرة ثانية</button></div>') : m === 'bad key' ? _T('<div class="center wbnet">انتهت جلستك. اطلع من حسابك وادخل مرة ثانية عشان تنفتح المذكرة.</div>') : _T('<div class="center wbnet">تعذّر تحميل الصفحة</div>');
+        const b = $('#lwbretry'); if (b) b.onclick = () => show(n); }
+    };
+    const zoom = z => { const vw = $('#lwbview'), wr = $('#lwbwrap'); if (!vw || !wr) return; const z0 = me.z; z = Math.max(1, Math.min(3, Math.round(z * 100) / 100)); if (Math.abs(z - z0) < .005) return;
+      const mid = vw.scrollLeft + vw.clientWidth / 2; me.z = z; wr.style.width = (z * 100) + '%'; vw.classList.toggle('zoomed', z > 1.01); vw.scrollLeft = mid * z / z0 - vw.clientWidth / 2;
+      $('#lwbzv').textContent = Math.round(z * 100) + '%'; $('#lwbzo').disabled = z <= 1.001; $('#lwbzi').disabled = z >= 2.999; clearTimeout(me.zt); me.zt = setTimeout(() => { if (me.pen) me.pen.resize(); }, 140); };
+    const penUi = on => { const b = $('#lwbpen'); if (!b) return; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.querySelector('.tx').textContent = on ? _T('وقّف القلم') : _T('اكتب بالقلم'); if (!on) setTimeout(paintTabs, 0); };
+    const fs = on => { box.classList.toggle('fs', on); document.body.classList.toggle('lwb-lock', on); const b = $('#lwbfs'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+      b.querySelector('.tx').textContent = on ? _T('رجوع') : _T('ركّز'); if (on) box.scrollTop = 0; else box.scrollIntoView({ block: 'start' }); setTimeout(() => { if (me.pen) me.pen.resize(); }, 60); vSync(); };
+    const vid = () => $('#wvv');
+    const fmt = t => { t = Math.max(0, Math.floor(t || 0)); const m = Math.floor(t / 60), s = t % 60; return m + ':' + String(s).padStart(2, '0'); };
+    const vSync = () => { const v = vid(), p = $('#lwbvp'), t = $('#lwbvt'); if (!v || !p) return; const ok = !!v.currentSrc; $('#lwbvc').classList.toggle('nov', !ok); p.textContent = v.paused ? '▶' : '❚❚'; if (t) t.textContent = ok && isFinite(v.duration) ? fmt(v.currentTime) + ' / ' + fmt(v.duration) : ''; };
+    $('#lwbvp').onclick = () => { const v = vid(); if (!v || !v.currentSrc) return; if (v.paused) v.play().catch(() => {}); else v.pause(); setTimeout(vSync, 50); };
+    $('#lwbvb').onclick = () => { const v = vid(); if (v && v.currentSrc) { v.currentTime = Math.max(0, v.currentTime - 10); vSync(); } };
+    $('#lwbvf').onclick = () => { const v = vid(); if (v && v.currentSrc && isFinite(v.duration)) { v.currentTime = Math.min(v.duration - .5, v.currentTime + 10); vSync(); } };
+    $('#lwbvx').onclick = () => fs(false);
+    me.vt = setInterval(() => { if (box.classList.contains('fs')) vSync(); }, 500);
+    me.key = e => { if (e.key === 'Escape' && box.classList.contains('fs') && !(me.pen && me.pen.editing())) { e.preventDefault(); fs(false); } };
+    document.addEventListener('keydown', me.key);
+    $('#lwbprev').onclick = () => show(me.page - 1); $('#lwbnext').onclick = () => show(me.page + 1);
+    const tabs = $('#lwbtabs'); if (tabs) tabs.onclick = e => { const b = e.target.closest('[data-p]'); if (b) show(+b.dataset.p); };
+    $('#lwbdone').onclick = () => { const D = lsGet(LWD_LS, {}), k = dkey(me.page); if (D[k]) delete D[k]; else D[k] = Date.now(); lsSet(LWD_LS, D); paintTabs();
+      if (D[k] && me.page < lw.b) setTimeout(() => { if (LW === me) show(me.page + 1); }, 350); else if (D[k]) toast(_T('✓ خلّصت صفحات هالدرس')); };
+    $('#lwbpen').onclick = () => { if (me.pen) penUi(me.pen.toggle()); };
+    $('#lwbfs').onclick = () => fs(!box.classList.contains('fs'));
+    $('#lwbzi').onclick = () => zoom(me.z * 1.35); $('#lwbzo').onclick = () => zoom(me.z / 1.35); $('#lwbzv').onclick = () => zoom(1);
+    const sb = $('#lwbsol'); if (sb) sb.onclick = () => { me.solved = !me.solved; sb.classList.toggle('on', me.solved); sb.setAttribute('aria-pressed', me.solved); $('#lwbwarn').hidden = !me.solved; show(me.page); };
+    // 👆 الجوال: سحب يمين / يسار = الصفحة اللي بعدها / قبلها (لما القلم طافي والصفحة بحجمها) · ضغطتين = تكبير
+    const vw = $('#lwbview'); let sw = null, tap = 0;
+    vw.addEventListener('touchstart', e => { sw = e.touches.length === 1 && me.pen && !me.pen.isOn() ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() } : null; }, { passive: true });
+    vw.addEventListener('touchend', e => { if (!sw || e.changedTouches.length !== 1) { sw = null; return; } const t = e.changedTouches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y, dt = Date.now() - sw.t; sw = null;
+      if (Math.abs(dx) < 12 && Math.abs(dy) < 12 && dt < 280) { const now = Date.now(); if (now - tap < 300) { tap = 0; e.preventDefault(); zoom(me.z > 1.05 ? 1 : 2); } else tap = now; return; }
+      if (me.z <= 1.01 && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.8 && dt < 700) show(me.page + (dx < 0 ? 1 : -1)); });
+    // المذكرة تنحمّل لما يقرب منها (ما نصرف نت الطالب لو ما نزل لتحت)
+    const load = async () => {
+      if (me.meta || LW !== me) return; me.meta = 1;
+      const mu = '/p/wb/' + lw.kind + '/meta.json?v=' + WB_V; let meta = null;
+      try { meta = await (await fetch(mu)).json(); } catch (e) { try { const c = window.caches && await caches.match(mu); meta = c ? await c.json() : null; } catch (x) { meta = null; } }
+      if (LW !== me) return;
+      if (!meta) { me.meta = null; $('#lwbpage').innerHTML = _T('<div class="center wbnet">تعذّر تحميل المذكرة: تأكد من النت.<br><button type="button" class="btn sm" id="lwbretry">↻ جرّب مرة ثانية</button></div>'); $('#lwbretry').onclick = load; return; }
+      if (meta.key === 2 && !auth.wbk) { try { const r = await api({ op: 'me', session: auth.session }); if (r && r.wbk) { auth.wbk = r.wbk; lsSet(LS.auth, auth); } } catch (e) {} }
+      me.meta = meta; me.sp = new Set(meta.sp || []); if (lw.b > meta.pages) lw.b = meta.pages;
+      me.pen = QGPen.attach($('#lwbwrap'), { storageKey: null, onToggle: penUi, rich: true, text: true });   // 🧰 v160
+      show(start);
+    };
+    paintTabs(); me.page = start; paintTabs();
+    if ('IntersectionObserver' in window) { me.io = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) { me.io.disconnect(); load(); } }, { rootMargin: '600px 0px' }); me.io.observe(box); } else load();
   }
 
   // ---------- 🎬 مشغّل المقاطع داخل الموقع (المجاني والتحويل) ----------
@@ -1773,14 +2019,19 @@
     YT[k].v.forEach((raw, i) => L.push({ key: k + ':' + (i + 1), h: k + (i + 1), n: i + 1, label: vLabel(k, i + 1), dur: raw.slice(raw.indexOf(':') + 1) }));
     return L;
   }
-  function vidStop() { if (!VID) return; clearInterval(VID.sv); document.removeEventListener('fullscreenchange', VID.fs); document.removeEventListener('webkitfullscreenchange', VID.fs); if (VID.ui) VID.ui.destroy(); try { VID.v.pause(); VID.v.removeAttribute('src'); VID.v.load(); } catch (e) {} VID = null; }
+  function vidStop() { lwbStop(); if (!VID) return; clearInterval(VID.sv); document.removeEventListener('fullscreenchange', VID.fs); document.removeEventListener('webkitfullscreenchange', VID.fs); if (VID.ui) VID.ui.destroy(); try { VID.v.pause(); VID.v.removeAttribute('src'); VID.v.load(); } catch (e) {} VID = null; }
   // ---------- 🎬 v137 مشغّل المقاطع: أزرار مرتبة وواضحة مثل يوتيوب (طلب طالب أرسله المالك، 26 نوفمبر 2026: «مافي زر تكبير وتصغير زي اليوتيوب
   //    حرف F وتخطي خمس ثواني بالاسهم وتوقيف المقطع K ورتبها وخليها واضحه») ----------
   // الشريط تحت: مكان المقطع (اضغط أو اسحب) · تشغيل/إيقاف · رجوع 5 ث · تقديم 5 ث · الصوت · الوقت · السرعة · ملء الشاشة (ترتيبها من اليسار مثل يوتيوب)
   // الكيبورد بمكان الحرف (e.code، فيشتغل والكيبورد عربي): K أو المسافة = تشغيل/إيقاف · ← → = 5 ثواني · J / L = 10 ثواني · F = ملء الشاشة · M = كتم
   // الماوس: ضغطة على المقطع = تشغيل/إيقاف، ضغطتين = ملء الشاشة · اللمس: ضغطة = تظهر الأزرار أو تختفي، ضغطتين على الطرف = 5 ثواني
   // آيفون: ملء الشاشة = مشغّل الآيفون نفسه (ما يسمح بغيره) · الاختيارات (الصوت والسرعة) تنحفظ في qg_vp
-  const VP_RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
+  // ⚡ v164 سرعة أدق (طلب المالك 29 نوفمبر 2026: «ابي تحكم اكثر في السرعة للطلاب يعني زيادة تكون اكثر دقة»):
+  //    من 0.5× إلى 3× بخطوة 0.05 — شريط سحب + زرين − + واختيارات سريعة · الكيبورد: , . = 0.05 ومع Shift = 0.25 · R = عادي · تنحفظ في qg_vp
+  const VP_RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+  const VP_MIN = 0.5, VP_MAX = 3, VP_STEP = 0.05;
+  const vpR = r => { r = +r; if (!isFinite(r) || !r) r = 1; return Math.round(Math.max(VP_MIN, Math.min(VP_MAX, r)) * 20) / 20; };
+  const vpRT = r => { r = vpR(r); return (r === 1 ? '1' : String(r)) + '×'; };
   const VP_I = {
     play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>',
     pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4.2" height="14" rx="1.2"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.2"/></svg>',
@@ -1804,10 +2055,13 @@
           <span class="vp-time"><span class="vp-now">0:00</span> / <span class="vp-dur">0:00</span></span><span class="vp-sp"></span>
           <button type="button" class="vp-b vp-rate" title="${lbl.rate}" aria-label="${lbl.rate}" aria-haspopup="true" aria-expanded="false">1×</button>
           <button type="button" class="vp-b vp-fs" title="${lbl.fs}" aria-label="${lbl.fs}">${VP_I.fs}</button></div>
-        <div class="vp-menu" role="menu" hidden>${VP_RATES.map(r => `<button type="button" role="menuitemradio" data-r="${r}">${r === 1 ? _T('عادي') : r + '×'}</button>`).join('')}</div></div>`;
+        <div class="vp-menu" role="dialog" aria-label="${lbl.rate}" hidden><div class="vp-mh"><span>${_T('السرعة')}</span><b class="vp-rv">1×</b></div>
+          <div class="vp-rs"><button type="button" class="vp-rm" title="${_T('أبطأ')} ( , )" aria-label="${_T('أبطأ')}">−</button><input class="vp-rr" type="range" min="${VP_MIN}" max="${VP_MAX}" step="${VP_STEP}" aria-label="${lbl.rate}"><button type="button" class="vp-rp" title="${_T('أسرع')} ( . )" aria-label="${_T('أسرع')}">+</button></div>
+          <div class="vp-chips">${VP_RATES.map(r => `<button type="button" data-r="${r}" aria-pressed="false">${r === 1 ? _T('عادي') : r + '×'}</button>`).join('')}</div></div></div>`;
     C.hidden = false; if (K) K.hidden = false;
     const $c = s => C.querySelector(s), big = $c('.vp-big'), pb = $c('.vp-play'), mb = $c('.vp-mute'), vr = $c('.vp-volr'), fb = $c('.vp-fs'), rb = $c('.vp-rate'), menu = $c('.vp-menu'), prog = $c('.vp-prog'), track = $c('.vp-track'),
-      cur = $c('.vp-cur'), buf = $c('.vp-buf'), knob = $c('.vp-knob'), tip = $c('.vp-tip'), now = $c('.vp-now'), dur = $c('.vp-dur'), fx = $c('.vp-fx'), hit = $c('.vp-hit');
+      cur = $c('.vp-cur'), buf = $c('.vp-buf'), knob = $c('.vp-knob'), tip = $c('.vp-tip'), now = $c('.vp-now'), dur = $c('.vp-dur'), fx = $c('.vp-fx'), hit = $c('.vp-hit'),
+      rv = $c('.vp-rv'), rr = $c('.vp-rr'), rm = $c('.vp-rm'), rp = $c('.vp-rp');
     let hideT = 0, fxT = 0, tapT = 0, lastTap = 0, shownAt = 0, drag = false, dead = false;
     const set = (b, i, l) => { b.innerHTML = VP_I[i]; b.title = l; b.setAttribute('aria-label', l); };
     const menuOff = () => { menu.hidden = true; rb.setAttribute('aria-expanded', 'false'); };
@@ -1819,15 +2073,17 @@
       prog.setAttribute('aria-valuenow', Math.round(f * 100)); prog.setAttribute('aria-valuetext', vpT(t) + ' / ' + vpT(d));
       try { let e = 0; for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= t + .5) e = Math.max(e, v.buffered.end(i)); buf.style.width = (d ? Math.min(100, e * 100 / d) : 0) + '%'; } catch (e) {} };
     const vol = () => { const m = v.muted || v.volume === 0; set(mb, m ? 'mute' : 'vol', m ? lbl.unmute : lbl.mute); vr.value = v.muted ? 0 : v.volume; };
-    const rate = () => { rb.textContent = (v.playbackRate === 1 ? '1' : v.playbackRate) + '×'; menu.querySelectorAll('[data-r]').forEach(b => { const on = +b.dataset.r === v.playbackRate; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }); };
+    const rate = () => { const r = vpR(v.playbackRate), t = vpRT(r); rb.textContent = t; rv.textContent = t; rr.value = r; rr.setAttribute('aria-valuetext', t); rr.style.setProperty('--p', ((r - VP_MIN) * 100 / (VP_MAX - VP_MIN)) + '%');
+      rm.disabled = r <= VP_MIN; rp.disabled = r >= VP_MAX; menu.querySelectorAll('[data-r]').forEach(b => { const on = +b.dataset.r === r; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }); };
     const fsP = () => { const on = fsOn(); set(fb, on ? 'fsx' : 'fs', on ? lbl.fsx : lbl.fs); C.classList.toggle('isfs', on);
       if (on && screen.orientation && screen.orientation.lock && matchMedia('(pointer: coarse)').matches) screen.orientation.lock('landscape').catch(() => {}); };   // الجوال: ملء الشاشة بالعرض
     const flash = (txt, side) => { fx.textContent = txt; fx.className = 'vp-fx on ' + (side || 'c'); clearTimeout(fxT); fxT = setTimeout(() => { fx.className = 'vp-fx ' + (side || 'c'); }, 650); };
     const toggle = () => { if (v.paused || v.ended) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } else v.pause(); show(); };
     const seek = s => { if (!v.duration || !isFinite(v.duration)) return; v.currentTime = Math.max(0, Math.min(v.duration - .2, (v.currentTime || 0) + s)); time(); show(); flash((s < 0 ? '⏪ ' : '⏩ ') + Math.abs(s) + ' ' + _T('ث'), s < 0 ? 'l' : 'r'); };
     const mute = () => { v.muted = !v.muted; if (!v.muted && v.volume === 0) v.volume = .6; vol(); show(); flash(v.muted ? '🔇' : '🔊'); };
-    const P = lsGet('qg_vp', {}); if (P.v != null) v.volume = Math.max(0, Math.min(1, +P.v || 0)); if (P.m) v.muted = true; if (VP_RATES.indexOf(+P.r) >= 0) v.playbackRate = v.defaultPlaybackRate = +P.r;
-    const save = () => lsSet('qg_vp', { v: v.volume, m: v.muted ? 1 : 0, r: v.playbackRate });
+    const P = lsGet('qg_vp', {}); if (P.v != null) v.volume = Math.max(0, Math.min(1, +P.v || 0)); if (P.m) v.muted = true; if (+P.r >= VP_MIN && +P.r <= VP_MAX) v.playbackRate = v.defaultPlaybackRate = vpR(P.r);
+    const save = () => lsSet('qg_vp', { v: v.volume, m: v.muted ? 1 : 0, r: vpR(v.playbackRate) });
+    const setRate = (r, fl) => { r = vpR(r); try { v.playbackRate = v.defaultPlaybackRate = r; } catch (e) {} rate(); save(); if (fl) flash('⚡ ' + vpRT(r)); show(); };
     // مكان المقطع: اضغط أو اسحب على الشريط
     const at = e => { const r = track.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / (r.width || 1))); };
     const tipAt = e => { const f = at(e), r = track.getBoundingClientRect(); tip.textContent = vpT(f * (v.duration || 0)); tip.style.left = (f * r.width + r.left - prog.getBoundingClientRect().left) + 'px'; };
@@ -1849,8 +2105,11 @@
     C.addEventListener('mouseleave', () => { if (!v.paused && menu.hidden && !drag) { clearTimeout(hideT); C.classList.add('hide'); } });
     big.onclick = toggle; pb.onclick = toggle; $c('.vp-back').onclick = () => seek(-5); $c('.vp-fwd').onclick = () => seek(5); mb.onclick = mute; fb.onclick = () => { fsToggle(); show(); };
     vr.oninput = () => { v.volume = +vr.value; v.muted = v.volume === 0; vol(); save(); show(); };
-    rb.onclick = e => { e.stopPropagation(); menu.hidden = !menu.hidden; rb.setAttribute('aria-expanded', String(!menu.hidden)); show(); };
-    menu.onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; v.playbackRate = v.defaultPlaybackRate = +b.dataset.r; rate(); save(); menuOff(); flash(rb.textContent); show(); };
+    menu.onclick = e => { e.stopPropagation(); const b = e.target.closest('[data-r]'); if (b) setRate(+b.dataset.r, true); };
+    rm.onclick = () => setRate(vpR(v.playbackRate) - VP_STEP, true); rp.onclick = () => setRate(vpR(v.playbackRate) + VP_STEP, true);
+    rr.oninput = () => setRate(+rr.value);
+    rb.onclick = e => { e.stopPropagation(); menu.hidden = !menu.hidden; rb.setAttribute('aria-expanded', String(!menu.hidden)); if (!menu.hidden) { const b = C.getBoundingClientRect().bottom - rb.getBoundingClientRect().top; menu.style.maxHeight = Math.max(96, C.clientHeight - b - 8) + 'px'; } show(); };   // القائمة ما تطلع برا المقطع (جوال صغير = تنسحب) rr.onchange = () => flash('⚡ ' + vpRT(rr.value));
+    menu.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); menuOff(); rb.focus(); } });
     const ev = { play: () => { paint(); show(); }, pause: () => { paint(); show(); }, ended: () => { paint(); C.classList.remove('hide'); }, timeupdate: time, progress: time, durationchange: time,
       loadedmetadata: () => { time(); C.classList.add('ready'); }, volumechange: vol, ratechange: rate,
       waiting: () => C.classList.add('wait'), playing: () => C.classList.remove('wait'), canplay: () => C.classList.remove('wait'), seeked: () => C.classList.remove('wait') };
@@ -1866,6 +2125,9 @@
       else if (c === 'KeyJ' || c === 'KeyL') { e.preventDefault(); seek(c === 'KeyJ' ? -10 : 10); }
       else if (c === 'KeyF') { e.preventDefault(); fsToggle(); }
       else if (c === 'KeyM') { e.preventDefault(); mute(); }
+      else if (c === 'Period' || c === 'Comma') { e.preventDefault(); setRate(vpR(v.playbackRate) + (c === 'Period' ? 1 : -1) * (e.shiftKey ? 0.25 : VP_STEP), true); }
+      else if (c === 'KeyR') { e.preventDefault(); setRate(1, true); }
+      else if (c === 'Escape' && !menu.hidden) menuOff();
     };
     document.addEventListener('keydown', key);
     paint(); time(); vol(); rate(); fsP();
@@ -1884,8 +2146,9 @@
     // 🧱 التأسيس: «📘 قواعد الدرس» في مذكرة التأسيس + رجعة لدروسه · التدريب والشرح: «حل النموذج/القسم»
     const tpH = X ? '#sharh-' + X.page + '/' + X.tab : '';
     const hasQ = (k === 'af' || k === 'tb') && !isFree();   // 📝 الدرس له اختبار (دروس تأسيس اللفظي)
+    const lw = lwbFor(k, n, cur);   // 📘 v158: صفحات المذكرة اللي تخص هالمقطع (تنعرض تحته)
     const hasW = /^(ss|sf|ts|tf)$/.test(k) && !isFree() && !!(auth && auth.wbk) && !noFound();   // 📚 v123: اختبار كلمات درس تأسيس الكمي (بعد ما يشوفه، أو لو المقطع ما نزل)
-    const solve = fd ? (hasQ ? _T`<a class="btn sm gold" href="#fq-${n}">📝 اختبر فهمك</a>` : '') + _T`<a class="btn sm${hasQ ? ' ghost' : ''}" href="${X.wb(n)}">📘 قواعد الدرس</a><a class="btn sm ghost" href="${tpH}">🧱 دروس التأسيس</a>`
+    const solve = fd ? (hasQ ? _T`<a class="btn sm gold" href="#fq-${n}">📝 اختبر فهمك</a>` : '') + (lw && lw.on ? _T`<button type="button" class="btn sm${hasQ ? ' ghost' : ''}" data-lwgo>📘 مذكرة الدرس ↓</button>` : _T`<a class="btn sm${hasQ ? ' ghost' : ''}" href="${X.wb(n)}">📘 قواعد الدرس</a>`) + _T`<a class="btn sm ghost" href="${tpH}">🧱 دروس التأسيس</a>`
       : k === 'at' ? _T`<a class="btn sm" href="#v${cur.m}${cur.q0 ? '@' + cur.q0 : ''}">✍️ حل أسئلة الجزء</a><a class="btn sm ghost" href="${tpH}">🏋️ التدريب</a>`   // 🏋️ v136: يفتح النموذج على أول سؤال في هالجزء
       : X ? _T`<a class="btn sm" href="#${X.sv}${n}">✍️ حل ${vLabel(X.sv, n)}</a><a class="btn sm ghost" href="${tpH}">🏋️ التدريب</a>` : _T`<a class="btn sm" href="#${k}${n}">✍️ حل ${vLabel(k, n)}</a>`;
     const teach = TEACHERS[X ? X.t : 0].name, sub = fd ? (k === 'ss' || k === 'ts' ? _T`المهارة ${n} من ${L.length}` : _T`الدرس ${n} من ${L.length}`) : k === 'at' ? _T`الجزء ${cur.p} من ${cur.of}` : X ? _T`${n} من ${L.length}` : `<bdi dir="ltr">${esc(cur.dur || '')}</bdi>`;
@@ -1904,16 +2167,17 @@
         <div class="wvbox" id="wvbox"><video id="wvv" playsinline preload="metadata" controlslist="nodownload noremoteplayback" disablepictureinpicture disableremoteplayback></video>
           <div class="vpc" id="vpc" hidden></div>
           <div class="wvmsg" id="wvmsg"><div class="spin"></div></div></div>
-        <p class="vp-keys" id="vpkeys" hidden><span aria-hidden="true">⌨️</span> ${_T('اختصارات المقطع:')} <b>K</b> ${_T('تشغيل وإيقاف')} · <b>← →</b> ${_T('خمس ثواني')} · <b>F</b> ${_T('ملء الشاشة')} · <b>M</b> ${_T('كتم الصوت')}</p>
+        <p class="vp-keys" id="vpkeys" hidden><span aria-hidden="true">⌨️</span> ${_T('اختصارات المقطع:')} <b>K</b> ${_T('تشغيل وإيقاف')} · <b>← →</b> ${_T('خمس ثواني')} · <b>F</b> ${_T('ملء الشاشة')} · <b>M</b> ${_T('كتم الصوت')} · <b>, .</b> ${_T('السرعة')} · <b>R</b> ${_T('السرعة العادية')}</p>
         <div class="wvbar"><div class="wvt"><b>${what}</b><span class="mut"><span class="wvteach">👨‍🏫 ${teach}</span> · ${sub}</span></div>
           <div class="wvact">${solve}${prev ? nav(prev, _T('‹ السابق')) : ''}${next ? nav(next, _T('التالي ›')) : ''}</div></div>
         ${hasQ ? _T`<a class="wvq" id="wvq" href="#fq-${n}"${W[cur.key] && W[cur.key].w ? '' : ' hidden'}><span class="wvqi" aria-hidden="true">📝</span><span class="wvqx"><b>خلّصت الدرس؟ اختبر فهمك</b><small>12 سؤال قصير، وبعد كل سؤال شرحه والقاعدة اللي تخصه</small></span><span class="wvqg" aria-hidden="true">${EN ? '›' : '‹'}</span></a>` : ''}
         ${hasW ? wdLesCard(k, n, !!(W[cur.key] && W[cur.key].w)) : ''}
+        ${lw ? lwbBox(lw) : ''}
         ${cmOk ? cmBox() : ''}
         <div class="wvhead">${head}</div>
         <div class="wvlist">${(k === 'at' ? L.filter(x => x.m === cur.m) : L).map(li).join('')}</div>
       </main>`;
-    bindCtl(); window.scrollTo({ top: 0 }); if (cmOk) cmInit(cur.key);
+    bindCtl(); window.scrollTo({ top: 0 }); if (cmOk) cmInit(cur.key); if (lw) lwbInit(lw);
     if (fr) { bindSub(app); app.querySelectorAll('[data-lock]').forEach(b => b.addEventListener('click', () => { try { $('#wvv').pause(); } catch (e) {} })); }   // 🆓 نافذة الاشتراك فوق المقطع: نوقّفه
     const box = $('#wvbox'), v = $('#wvv'), msg = $('#wvmsg');
     const say = (t, link) => { msg.innerHTML = `<div class="wvm">${t}${link || ''}</div>`; msg.hidden = false; };
@@ -1945,7 +2209,7 @@
       let r; try { r = await api({ op: 'vid_url', session: auth.session, v: cur.key }); } catch (e) { r = null; }
       if (!VID || VID.v !== v) return;
       if (r && r.error === 'missing') { soon(fd ? _T('الدرس هذا ينزل قريباً.') : X ? _T('التدريب هذا ينزل قريباً.') : _T('المقطع هذا ينزل للموقع قريباً. لين ينزل، حل أسئلته وشرح كل سؤال مع المرشد الذكي.')); return; }
-      if (r && r.error === 'pkg') { auth.plan = 'train'; lsSet(LS.auth, auth); say(esc(r.msg || '')); upDlg(what); return; }   // 📦 باقته «التدريب»: الدرس من التأسيس
+      if (r && r.error === 'pkg') { auth.plan = 'train'; lsSet(LS.auth, auth); say(esc(r.msg || '')); upDlg(what); return; }   // 📦 باقته «التدريب والمحاكيات»: الدرس من التأسيس
       if (!r || !r.ok) { say(esc((r && r.msg) || _T('تعذّر تشغيل المقطع. تأكد من النت وحدّث الصفحة.'))); return; }
       v.src = r.url; v.load();
     };
@@ -1955,7 +2219,7 @@
   // ---------- 💬 تعليقات مقاطع المدرسين — v113، طلب المالك 16 نوفمبر 2026: «خانة تعليقات بالموقع في مقاطع التأسيس والتدريب عند كل معلم» ----------
   // تحت كل مقطع (#watch-…): المشترك يكتب سؤاله أو تعليقه، مدرس المقطع يرد (شارة «المدرس»)، والفريق يرد باسم «فريق Q-Guide».
   // يحذف: صاحب التعليق، ومدرس المقطع، والمالك (في كل المقاطع). الخادم: cm_list {v, before?} · cm_add {v, x, p?} · cm_del {id} (q-guide-api/src/comments.js)
-  // الزائر ما يشوفها (المقاطع مقفلة عليه)، وصاحب باقة «التدريب» ما يشوف تعليقات دروس التأسيس.
+  // الزائر ما يشوفها (المقاطع مقفلة عليه)، وصاحب باقة «التدريب والمحاكيات» ما يشوف تعليقات دروس التأسيس.
   const CM_MAX = 1000, CM_TOP = 3, CM_GO = 'qg_cm_go';   // CM_TOP = كم تعليق يطلع قبل «عرض كل التعليقات» · CM_GO = تعليق نفتح عليه (من قائمة المدرس)
   let CM = null;   // {v, items, more, n, can: {post, mod}, me: {n, a, r, t}, all, rp = الرد مفتوح تحت هالتعليق, rpx = نص الرد}
   const cmLen = s => [...String(s || '').trim()].length;
@@ -2083,7 +2347,7 @@
   const SUBJ = { q: _T('الكمي'), v: _T('اللفظي') };
   function renderSharh() {
     document.title = _T('الشرح والمدرسين | Q-Guide');
-    // بطاقة المدرس اللي له صفحة: رابط لصفحته (التأسيس والتدريب)
+    // بطاقة المدرس اللي له صفحة: رابط لصفحته (التأسيس الكمي واللفظي + التدريب)
     const tcard = t => { const tag = t.href ? 'a' : 'div';
       return `<${tag} class="tch${t.on ? ' on' : ' soon'}${t.href ? ' go' : ''}"${t.href ? ` href="${t.href}"` : ''}><span class="tav" aria-hidden="true">${t.name[0]}</span>
       <span class="ttx"><b>${t.name}</b><span>${t.s.length > 1 ? _T('الكمي واللفظي') : SUBJ[t.s[0]]}${t.note ? ' · ' + t.note : ''}</span></span><span class="tst">${t.href ? _T('افتح ‹') : t.on ? _T('✓ موجود') : _T('⏳ قريباً')}</span></${tag}>`; };
@@ -2104,7 +2368,7 @@
   };
   function renderTeach(id, tabHint) {
     const C = TP[id], t = TEACHERS[C.t]; document.title = t.name + ' | Q-Guide';
-    const W = lsGet(VW_LS, {}), free = isFree(), adm = auth.role === 'admin', seen = k => W[k] && W[k].w, pkl = noFound();   // 📦 pkl = باقته «التدريب»: التأسيس مقفل (يفتح نافذة الترقية)
+    const W = lsGet(VW_LS, {}), free = isFree(), adm = auth.role === 'admin', seen = k => W[k] && W[k].w, pkl = noFound();   // 📦 pkl = باقته «التدريب والمحاكيات»: التأسيس مقفل (يفتح نافذة الترقية)
     const fkeys = id === 'talal' ? QR_S.map((_, i) => 'ts:' + (i + 1)).concat(QR_L.map((_, i) => 'tf:' + (i + 1)), ABD.found.map(n => 'tb:' + n))
       : Array.from({ length: C.fn }, (_, i) => C.pre ? (i < C.pre ? 'ss:' + (i + 1) : C.fk + ':' + (i - C.pre + 1)) : C.fk + ':' + (i + 1)), fUp = fkeys.filter(vidHas).length, fSeen = fkeys.filter(seen).length;
     // حالة كل درس: الزائر 🔒 (يفتح نافذة الاشتراك) · شاهده ✓ · انرفع ▶ · ما انرفع ⏳
@@ -2129,7 +2393,7 @@
       : id === 'talal' ? _T`<h3 class="tsub">📐 الكمي <small>${qN}</small></h3>` + qUnits('ts', 'tf') + _T`<h3 class="tsub">📖 اللفظي <small>4 دروس</small></h3>` + `<div class="tles wq">${ABD.found.map(n => lesson(n, 'tb')).join('')}</div>`
       : `<div class="tles${C.quiz ? ' wq' : ''}">${ABD.found.map(n => lesson(n)).join('')}</div>`;
     const pct = Math.round(fSeen * 100 / C.fn), fN = C.pre ? (EN ? C.pre + ' skills + ' + (C.fn - C.pre) + ' lessons' : C.pre + ' مهارات و' + (C.fn - C.pre) + ' درس') : EN ? enN(C.fn, 'lesson', 'lessons') : C.fn + (C.fn <= 10 ? ' دروس' : ' درس');   // i18n:skip
-    const fUpg = pkl ? _T`<div class="tpup"><span class="tpup-i" aria-hidden="true">🔒</span><div class="tpup-t"><b>التأسيس ضمن باقة «التأسيس والتدريب»</b><span>باقتك الحين «التدريب». رقّها وتنفتح لك دروس التأسيس واختباراتها ومذكرتا التأسيس.</span></div><button type="button" class="btn gold sm" data-up="${C.ft}">⬆️ رقّ باقتك</button></div>` : '';
+    const fUpg = pkl ? _T`<div class="tpup"><span class="tpup-i" aria-hidden="true">🔒</span><div class="tpup-t"><b>التأسيس ضمن باقة «التأسيس الكمي واللفظي + التدريب»</b><span>باقتك الحين «التدريب والمحاكيات». رقّها وتنفتح لك دروس التأسيس واختباراتها ومذكرتا التأسيس.</span></div><button type="button" class="btn gold sm" data-up="${C.ft}">⬆️ رقّ باقتك</button></div>` : '';
     const fSoon = pkl ? '' : !fUp && !adm ? _T`<div class="tpsoon"><b>⏳ التأسيس ينزل قريباً</b><span>${t.name} يشرح ${C.ft} درس درس (${fN}). لين ينزل، ابدأ من <a href="#wb-${C.wb}">مذكرة التأسيس</a>.</span></div>` : '';
     const WBS = id === 'talal' ? [['tq', _T('📘 مذكرة الكمي')], ['tv', _T('📘 مذكرة اللفظي')]] : [[C.wb, _T('📘 مذكرة التأسيس')]];   // طلال: مذكرتا التأسيس
     const wbBtn = ([w, lab]) => free ? `<button type="button" class="btn sm ghost" data-lock="${C.ft}" data-pk="full">${lab} 🔒</button>` : pkl ? `<button type="button" class="btn sm ghost" data-up="${C.ft}">${lab} 🔒</button>` : `<a class="btn sm ghost" href="#wb-${w}">${lab}</a>`;
@@ -2170,7 +2434,7 @@
         + Array.from({ length: ABD.models }, (_, i) => mod(i + 1)).join('');
     }
     // القسم: من الرابط (/f أو /t) · وإلا آخر واحد فتحه · وإلا التأسيس (سلمان: التدريب لين ينزل تأسيسه)
-    const last = lsGet(C.ls, ''); let tab = tabHint || (pkl ? 't' : last === 'f' || last === 't' ? last : id === 'salman' && !fUp ? 't' : 'f');   // 📦 باقة «التدريب»: يفتح على التدريب
+    const last = lsGet(C.ls, ''); let tab = tabHint || (pkl ? 't' : last === 'f' || last === 't' ? last : id === 'salman' && !fUp ? 't' : 'f');   // 📦 باقة «التدريب والمحاكيات»: يفتح على التدريب
     app.innerHTML = topbar(_T`<span class="ttl">👨‍🏫 ${t.name}</span><span class="sp"></span>`, _T`<a class="ib" href="#sharh" title="المدرسين">→</a>`) +
       _T`<main class="wrap sharh tpage">
         <div class="tphead"><span class="tav" aria-hidden="true">${t.name[0]}</span>
@@ -3355,7 +3619,7 @@
         ${weak.length || strong.length ? `<div class="advts">${weak.length ? _T`<div><h3>يبي لها شغل</h3>${weak.map(x => topic(x, 'weak')).join('')}</div>` : ''}${strong.length ? _T`<div><h3>نقطة قوتك</h3>${strong.map(x => topic(x, 'strong')).join('')}</div>` : ''}</div>` : ''}
         ${R && R.cur.exams ? _T`<p class="advex">🧪 اختبارات محاكية هالأسبوع: <b>${R.cur.exams}</b>${R.cur.exam_best != null ? _T` · أفضل نتيجة <b>${R.cur.exam_best}%</b>` : ''}</p>` : ''}</section>
       ${noFound() ? _T`<section class="advf lk" aria-labelledby="advfh"><div class="advwt"><h2 id="advfh">🧱 التأسيس</h2></div>
-        <div class="tpup"><span class="tpup-i" aria-hidden="true">🔒</span><div class="tpup-t"><b>التأسيس ضمن باقة «التأسيس والتدريب»</b><span>باقتك الحين «التدريب». رقّها وتنفتح لك دروس التأسيس واختباراتها ومذكرتا التأسيس.</span></div><button type="button" class="btn gold sm" data-up="التأسيس">⬆️ رقّ باقتك</button></div></section>`
+        <div class="tpup"><span class="tpup-i" aria-hidden="true">🔒</span><div class="tpup-t"><b>التأسيس ضمن باقة «التأسيس الكمي واللفظي + التدريب»</b><span>باقتك الحين «التدريب والمحاكيات». رقّها وتنفتح لك دروس التأسيس واختباراتها ومذكرتا التأسيس.</span></div><button type="button" class="btn gold sm" data-up="التأسيس">⬆️ رقّ باقتك</button></div></section>`
       : `<section class="advf" aria-labelledby="advfh"><div class="advwt"><h2 id="advfh">${_T('🧱 تأسيسك')}</h2><a class="lnk2" href="#sharh">${_T('كل الدروس')}</a></div>
         <h3 class="advfh3">${_T('اللفظي · عبدالله الشمراني')}</h3><div class="advls">${[1, 2, 3, 4].map(fl).join('')}</div>
         ${salOn() ? `<a class="advsf" href="#sharh-salman/f"><span aria-hidden="true">📐</span><span class="advlx"><b>${_T('الكمي · سلمان الفرج')}</b><small>${_T`شاهدت ${sfSeen} من ${sfKeys.length} درس`}</small></span><i class="pg" aria-hidden="true"><span style="width:${Math.round(sfSeen * 100 / sfKeys.length)}%"></span></i></a>` : ''}</section>`}
@@ -3388,6 +3652,23 @@
   // القطعة (استيعاب المقروء) وأجزاء سؤال الكمي الواحد تبقى مع بعض، والإجابات والمراجع تبقى على رقم السؤال الأصلي
   const SHUF_LS = 'qg_shuf';   // اختياره ينحفظ: كل محاولة جديدة تبدأ ملخبطة لين يرجّعها مرتبة
   const shufOk = id => /^[qv]\d{1,2}$/.test(id);   // الأقسام والنماذج فقط (التدريب الموجّه والدفتر محتواهم يتغيّر)
+  // 🔀 v157 لخبطة الخيارات (اقتراح طالبة): الصح يتنقّل بين A–D عشان يحفظ الإجابة نفسها مو حرفها أو مكانها
+  //   الترتيب ثابت داخل المحاولة (من وقت بدايتها + رقم السؤال) ويتغيّر مع كل محاولة جديدة · الإجابات تنحفظ برقم الخيار الأصلي (الأخطاء والمساعد ما يتأثرون)
+  //   ما نلخبط خيارات «قارن» الأربعة ولا الخيارات اللي تشير لبعضها («كل ما سبق»، «A and B»…)
+  // 🙈 v157 «خبّ الخيارات»: يشوف السؤال بس ويحله بذهنه، بعدين يكشف الخيارات ويختار (الغلط يروح لأخطائي مثل العادة)
+  const OSHUF_LS = 'qg_oshuf', OHIDE_LS = 'qg_ohide';
+  const OPT_FIX = /^(?:[A-D]\)\s*)?(A is greater|B is greater|Equal|Not enough information)$|all of the above|none of the above|\bboth\b|\bneither\b|\b[A-D] (and|or|&) [A-D]\b|كل ما سبق|جميع ما سبق|لا شيء مما سبق|ليس مما سبق/i;
+  const optFixed = it => !it.opts || it.opts.length < 3 || it.opts.some(o => OPT_FIX.test(String(o).trim()));
+  function optPerm(i, it) {
+    const n = (it.opts || []).length, id = Array.from({ length: n }, (_, k) => k);
+    if (!P || !lsGet(OSHUF_LS, 0) || optFixed(it)) return id;
+    let s = (((P.prog.started || 1) % 2147483647) + (i + 1) * 7919) % 2147483647 || 1;
+    const rnd = () => (s = s * 48271 % 2147483647) / 2147483647;
+    const o = id.slice(); for (let k = n - 1; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [o[k], o[j]] = [o[j], o[k]]; }
+    if (o.every((v, x) => v === x)) o.push(o.shift());   // ما يطلع بنفس الترتيب الأصلي
+    return o;
+  }
+  const optL = k => LETTERS[P && P.perm && P.perm.indexOf(k) >= 0 ? P.perm.indexOf(k) : k];   // حرف الخيار k مثل ما يشوفه الطالب الحين
   function shufOrder(set, items) {
     const units = []; let last = null;
     items.forEach((x, i) => {
@@ -3439,9 +3720,9 @@
     if (!items.length) { const star = /^t-star-/.test(id); app.innerHTML = topbar(`<span class="ttl">${esc(set.title)}</span>`, _T`<a class="ib" href="${star ? '#notes' : '#skills'}" title="رجوع">→</a>`) + (star ? _T`<div class="center"><div style="font-size:40px">⭐</div><p>ما حفظت أسئلة في هذا القسم من دفترك.<br><span class="mut">اضغط ⭐ على أي سؤال وأنت تحل عشان ينحفظ هنا وتتدرّب عليه.</span></p><a class="btn" href="#notes">📒 دفتري</a></div>` : _T`<div class="center"><div style="font-size:40px">🎉</div><p>ما عندك أخطاء محفوظة في هذا القسم حالياً.<br><span class="mut">حل أسئلة من الأقسام أو التدريب الموجّه، وأي سؤال تخطئ فيه يُجمع لك هنا.</span></p><a class="btn" href="#skills">🎯 نقاط القوة والضعف</a></div>`); bindCtl(); return; }
     if (!prog.started) prog.started = Date.now();
     // 🔀 ترتيب المحاولة: المحفوظ، أو ترتيب جديد لو الطالب مختار اللخبطة والمحاولة ما بدأت، أو الترتيب الأصلي
-    let ord = shufOk(id) ? ordOf(prog, items.length) : null;
+    let ord = shufOk(id) || set.mix ? ordOf(prog, items.length) : null;
     if (!ord && prog.o) delete prog.o;
-    if (!ord && shufOk(id) && lsGet(SHUF_LS, 0) && !Object.keys(prog.a).length) { ord = shufOrder(set, items); if (ord) prog.o = ord; }
+    if (!ord && ((shufOk(id) && lsGet(SHUF_LS, 0)) || set.mix) && !Object.keys(prog.a).length) { ord = shufOrder(set, items); if (ord) prog.o = ord; }   // 🧩 الدمج دايم ملخبط
     P = { id, set, items, prog, cur: 0, t0: Date.now(), lastAct: Date.now(), hidAt: 0, passOpen: {}, sel: null };
     ordSet(ord);
     let cur = P.ord.find(i => !prog.a[i]); if (cur == null) cur = Math.min(prog.last || 0, items.length - 1);   // أول سؤال بدون إجابة (بترتيب المحاولة)
@@ -3466,7 +3747,7 @@
     const k = (e.key || '').toLowerCase();   // 🐞 v116: Safari يرسل أحياناً keydown بدون key (التعبئة التلقائية) — كان يطيّح الصفحة
     const nav = $('#nav'); if (nav && nav.classList.contains('open')) { if (k === 'escape') nav.classList.remove('open'); return; }
     const idx = 'abcd'.indexOf(k) >= 0 ? 'abcd'.indexOf(k) : ('1234'.indexOf(k) >= 0 ? '1234'.indexOf(k) : -1);
-    if (idx >= 0) { const b = document.querySelectorAll('.opt')[idx]; if (b && !b.disabled) b.click(); }
+    if (idx >= 0) { if ($('#orv')) return; const b = document.querySelectorAll('.opt')[idx]; if (b && !b.disabled) b.click(); }
     else if (k === 'enter' || k === 'arrowleft') { const c = $('#confirm'); if (c && !c.disabled) return c.click(); const n = $('#next'); if (n && !n.disabled) return n.click(); const s = $('#skip'); if (s && k === 'arrowleft') s.click(); }
     else if (k === 'arrowright') { const p = $('#prev'); if (p) p.click(); }
   }
@@ -3478,7 +3759,7 @@
   }
   // أزرار ورقة الإجابة (اللوحة الجانبية + نافذة كل الأسئلة): كل سؤال متاح بضغطة
   // أرقام الأسئلة (ورقة الإجابة + «كل الأسئلة»). في التدريب الموجّه الأسئلة من أقسام/نماذج كثيرة: اسم كل قسم أو نموذج فوق أسئلته عشان يروح له على طول
-  function sheetBtns() { let src = ''; return P.ord.map((i, p) => { const a = P.prog.a[i], sc = P.set.topicSet ? (P.items[i].it.src || '') : '', hd = sc && sc !== src ? `<div class="qg-h">${esc(SET_NAME(sc))}</div>` : ''; src = sc;
+  function sheetBtns() { let src = ''; return P.ord.map((i, p) => { const a = P.prog.a[i], sc = P.set.topicSet && !P.set.mix ? (P.items[i].it.src || '') : '', hd = sc && sc !== src ? `<div class="qg-h">${esc(SET_NAME(sc))}</div>` : ''; src = sc;
     return hd + _T`<button type="button" class="${a ? (a.c ? 'ok' : 'bad') : ''}${i === P.cur ? ' cur' : ''}" data-i="${i}" aria-label="سؤال ${p + 1}${a ? (a.c ? _T('، إجابتك صحيحة') : _T('، إجابتك خاطئة')) : ''}">${p + 1}</button>`; }).join(''); }
   // أقرب سؤال بدون إجابة بعد i بترتيب المحاولة (ويرجع من البداية)، أو -1
   function nextOpen(i) { const n = P.items.length, p0 = P.pos[i]; for (let k = 1; k < n; k++) { const j = P.ord[(p0 + k) % n]; if (!P.prog.a[j]) return j; } return -1; }
@@ -3486,6 +3767,7 @@
     const { set, items, prog } = P; P.cur = i; prog.last = i; progSet(P.id, prog); updateCounter();
     const { it, gi } = items[i]; const a = prog.a[i]; P.sel = null; const p = P.pos[i];
     const mkSrc = it.src || P.id, mkI = it.sidx != null ? it.sidx : i, mk = markOf(mkSrc, mkI);
+    const perm = P.perm = optPerm(i, it), oHide = !a && !!lsGet(OHIDE_LS, 0), oShOn = !!lsGet(OSHUF_LS, 0);
     let html = '';
     // 🔀 قبل أول إجابة في المحاولة: «تبي تصعّبها؟ لخبط الأسئلة» (أو «الأسئلة ملخبطة · رجّعها مرتبة»)
     if (shufOk(P.id) && !Object.keys(prog.a).length) html += P.shuf
@@ -3503,20 +3785,22 @@
     }
     const tag = set.kind === 'quant' ? (it.part ? `Question ${it.n} (Part ${it.part})` : `Question ${it.n}`) : `Q ${it.n}`;
     html += _T`<div class="q"><div class="hd"><span class="n">سؤال ${p + 1}<small>من ${items.length}</small></span><span class="hd-r">${set.kind === 'verbal' ? sayBtn(it.q, 'en') : ''}<button type="button" class="mk st ${mk && mk.s ? 'on' : ''}" id="mkS" aria-pressed="${!!(mk && mk.s)}" title="احفظ السؤال في دفتري" aria-label="احفظ السؤال في دفتري">${STARSVG}</button><button type="button" class="mk nt ${mk && mk.n ? 'on' : ''}" id="mkN" title="اكتب ملاحظتك على السؤال" aria-label="ملاحظتي">${NOTESVG}</button><span class="tag ltr">${tag}</span></span></div>`;
-    if (set.kind === 'quant') html += `<img class="qi" src="${it.img}" width="${it.w}" height="${it.h}" alt="Question ${it.n}">` + qenHtml(it) + qtrHtml(it);
+    if (set.kind === 'quant') html += `<img class="qi" src="${it.img}" width="${it.w}" height="${it.h}" alt="Question ${it.n}">` + qenHtml(it) + qtrHtml(it, perm);
     else html += (it.tag ? `<div class="qtag"><bdi dir="ltr">${esc(EN ? it.tag.split(' – ')[0] : it.tag)}</bdi></div>` : '') + `<p class="txt ltr">${wordsHtml(it.q)}</p>`;
     const two = set.kind === 'quant' || it.opts.every(o => o.length <= 28);
-    html += `<div class="opts ${two ? 'two' : ''}">` + it.opts.map((o, k) => {
-      const lab = set.kind === 'quant' && /^[A-D]\)\s/.test(o) ? o.replace(/^[A-D]\)\s*/, '') : o;
+    if (oHide) html += _T`<button type="button" class="orv" id="orv"><span aria-hidden="true">🙈</span><span><b>حل السؤال بذهنك أول</b><small>لما توصل لإجابتك اضغط هنا وتطلع لك الخيارات</small></span></button>`;
+    html += `<div class="opts ${two ? 'two' : ''}"${oHide ? ' hidden' : ''}>` + perm.map((k, d) => {
+      const o = it.opts[k], lab = set.kind === 'quant' && /^[A-D]\)\s/.test(o) ? o.replace(/^[A-D]\)\s*/, '') : o;
       let cls = ''; if (a) { if (k === it.ans) cls = 'ok'; else if (k === a.s) cls = 'bad'; }
-      return `<button class="opt ${cls}" data-k="${k}" ${a ? 'disabled' : ''}><span class="L">${LETTERS[k]}</span><span>${set.kind === 'quant' ? qOpt(lab) : esc(lab)}</span></button>`;
+      return `<button class="opt ${cls}" data-k="${k}" ${a ? 'disabled' : ''}><span class="L">${LETTERS[d]}</span><span>${set.kind === 'quant' ? qOpt(lab) : esc(lab)}</span></button>`;
     }).join('') + '</div>';
+    html += _T`<div class="otgs"><button type="button" class="otg${oShOn ? ' on' : ''}" id="otS" aria-pressed="${oShOn}" title="ترتيب الخيارات يتغيّر عشان تحفظ الإجابة مو حرفها">🔀 لخبط الخيارات</button><button type="button" class="otg${lsGet(OHIDE_LS, 0) ? ' on' : ''}" id="otH" aria-pressed="${!!lsGet(OHIDE_LS, 0)}" title="تشوف السؤال بس، وتكشف الخيارات بعد ما تحله">🙈 خبّ الخيارات</button></div>`;
     html += _T`<div id="fb">${a ? feedback(it, a) : ''}</div>
       <div class="note ${mk && mk.n ? 'open' : ''}" id="nt"><label for="ntx">${NOTESVG}<b>ملاحظتي</b><small>تنحفظ تلقائياً في دفتري</small></label><textarea id="ntx" dir="auto" maxlength="600" rows="2" placeholder="مثلاً: وش القاعدة؟ وليش غلطت؟">${esc(mk ? mk.n || '' : '')}</textarea></div>
       <div class="acts"><button class="btn ghost sm" id="prev" ${p === 0 ? 'disabled' : ''}>→ السابق</button><span class="sp"></span>
       ${a ? `<button class="btn" id="next">${p + 1 < items.length ? _T('التالي ←') : nextOpen(i) < 0 ? _T('النتيجة 🏁') : _T('التالي ←')}</button>` : _T`${nextOpen(i) >= 0 ? _T('<button class="btn ghost sm" id="skip" title="انتقل لسؤال ما جاوبته وارجع لهذا بعدين">تخطَّ ←</button>') : ''}<button class="btn gold" id="confirm" disabled>✓ تأكيد الإجابة</button>`}</div>
       <div class="kbd" style="margin-top:8px">${a ? _T('Enter للتالي') : _T('اختر إجابة ثم اضغط تأكيد · A–D أو 1–4 للاختيار و Enter للتأكيد')}</div></div>`;
-    $('#pm').innerHTML = html; window.scrollTo({ top: 0, behavior: 'smooth' }); if (window.QGAI) QGAI.fill($('#pm'));
+    $('#pm').innerHTML = html; $('#pm').classList.toggle('ohid', oHide); window.scrollTo({ top: 0, behavior: 'smooth' }); if (window.QGAI) QGAI.fill($('#pm'));
     { const vc = $('#vch'); if (vc) { vc.onclick = () => auPick(vc); auPaint(); } }   // 🗣 v118: اختيار صوت القطعة + تجهيزه
     bindWords();
     const qt = $('#qent'); if (qt) qt.onclick = () => { const on = !lsGet(QEN_LS, 1); lsSet(QEN_LS, on ? 1 : 0); $('#qen').classList.toggle('off', !on); qt.textContent = on ? _T('إخفاء') : _T('إظهار'); qt.setAttribute('aria-expanded', on); };
@@ -3529,6 +3813,9 @@
     $('#prev').onclick = () => { if (p > 0) showQ(P.ord[p - 1]); };
     const nx = $('#next'); if (nx) nx.onclick = () => { if (p + 1 < items.length) showQ(P.ord[p + 1]); else { const o = nextOpen(i); if (o >= 0) showQ(o); else finish(); } };
     const so = $('#shufOn'); if (so) so.onclick = () => shufApply(1);
+    const orv = $('#orv'); if (orv) orv.onclick = () => { orv.remove(); $('#pm').classList.remove('ohid'); const op = $('#pm .opts'); if (op) op.hidden = false; };
+    $('#otS').onclick = () => { const on = !lsGet(OSHUF_LS, 0); lsSet(OSHUF_LS, on ? 1 : 0); showQ(i); toast(on ? _T('🔀 الخيارات صارت ملخبطة: احفظ الإجابة مو حرفها') : _T('رجعت الخيارات لترتيبها')); };
+    $('#otH').onclick = () => { const on = !lsGet(OHIDE_LS, 0); lsSet(OHIDE_LS, on ? 1 : 0); showQ(i); toast(on ? _T('🙈 الخيارات مخفية: حل بذهنك وبعدين اكشفها') : _T('الخيارات تطلع على طول')); };
     const sf = $('#shufOff'); if (sf) sf.onclick = () => shufApply(0);
     const sk = $('#skip'); if (sk) sk.onclick = () => { const o = nextOpen(i); if (o >= 0) showQ(o); };
     const cf = $('#confirm'); if (cf) cf.onclick = () => { if (P.sel == null) return; answer(i, P.sel); };
@@ -3538,7 +3825,7 @@
     const OKS = [_T('✅ إجابة صحيحة، أحسنت!'), _T('✅ صح! كفو عليك'), _T('✅ ممتاز، إجابة صحيحة'), _T('✅ صح عليك 👏'), _T('✅ برافو، إجابة صحيحة')];
     // الشرح المكتوب انشال: الشرح صار من المساعد الذكي بس (زر «اشرح لي أكثر»)
     return `<div class="fb ${ok ? 'ok' : 'bad'}"><div class="h">${ok ? OKS[(it.n || 0) % OKS.length] : _T('❌ إجابة خاطئة')}</div>
-      ${ok ? '' : _T`<div class="ans">الإجابة الصحيحة: <b>${LETTERS[it.ans]}) ${P && P.set.kind === 'quant' ? qOpt(corr.replace(/^[A-D]\)\s*/, '')) : esc(corr.replace(/^[A-D]\)\s*/, ''))}</b></div>`}
+      ${ok ? '' : _T`<div class="ans">الإجابة الصحيحة: <b>${optL(it.ans)}) ${P && P.set.kind === 'quant' ? qOpt(corr.replace(/^[A-D]\)\s*/, '')) : esc(corr.replace(/^[A-D]\)\s*/, ''))}</b></div>`}
       ${fbMeta(it, a)}
       ${aiSlot(it, a)}
       ${ok ? '' : ytLink(it)}
@@ -3549,7 +3836,7 @@
     if (!window.QGAI || !P || !a) return ''; const src = it.src || P.id, idx = it.sidx != null ? it.sidx : P.cur;
     if (!/^[qv]\d{1,2}$/.test(src)) return '';
     const wrong = a.s !== it.ans;
-    return QGAI.slot({ ref: src + ':' + idx, pick: a.s, wrong, label: _T`سؤال ${P.pos[P.cur] + 1} · الإجابة الصحيحة ${LETTERS[it.ans]}${wrong ? _T` · إجابتك ${LETTERS[a.s]} ✗` : ''}` });
+    return QGAI.slot({ ref: src + ':' + idx, pick: a.s, wrong, label: _T`سؤال ${P.pos[P.cur] + 1} · الإجابة الصحيحة ${optL(it.ans)}${wrong ? _T` · إجابتك ${optL(a.s)} ✗` : ''}` });
   }
   function ytLink(it) {
     const yt = ytFor(P && P.id === 'v15' ? 'v15' : it.src || (P && P.id)); if (!yt || yt.soon) return '';
@@ -3690,9 +3977,9 @@
     if (!it.en) return ''; const on = lsGet(QEN_LS, 1);
     return _T`<div class="qen${on ? '' : ' off'}" id="qen"><div class="qen-h"><span class="qen-k">🔤 نص السؤال بالإنجليزي <small>اضغط أي كلمة تشوف معناها</small></span><button type="button" class="lnk" id="qent" aria-expanded="${on ? 'true' : 'false'}">${on ? _T('إخفاء') : _T('إظهار')}</button></div><p class="qen-t ltr" lang="en">${fxWords(it.en, { q: 1, wd: it.wd })}</p></div>`;
   }
-  function qtrHtml(it) {
+  function qtrHtml(it, perm) {
     const ar = it.ar; if (!ar || !ar.q) return ''; const w = (it.wd || []).filter(x => !QNAMES.has(x[0]));
-    const ot = (ar.o || []).some(Boolean) ? `<ol class="qt-o">${it.opts.map((o, k) => ar.o[k] ? `<li><span class="L">${LETTERS[k]}</span><span class="en ltr">${qOpt(o.replace(/^[A-D]\)\s*/, ''))}</span><span class="arr">${qFx(ar.o[k], arMath)}</span></li>` : '').join('')}</ol>` : '';
+    const ot = (ar.o || []).some(Boolean) ? `<ol class="qt-o">${(perm || it.opts.map((_, k) => k)).map((k, d) => { const o = it.opts[k]; return ar.o[k] ? `<li><span class="L">${LETTERS[d]}</span><span class="en ltr">${qOpt(o.replace(/^[A-D]\)\s*/, ''))}</span><span class="arr">${qFx(ar.o[k], arMath)}</span></li>` : ''; }).join('')}</ol>` : '';
     return _T`<details class="qtr" id="qtr" ${lsGet(QTR_LS, 0) ? 'open' : ''}><summary><span class="qt-f" aria-hidden="true">🇸🇦</span>ترجمة السؤال <small>ومعاني الكلمات</small></summary><div class="qt-b"><p class="qt-ar">${qFx(ar.q, arMath)}</p><div class="says">${it.en ? sayBtn(it.en, 'en', _T('اسمع السؤال بالإنجليزي')) : ''}${hasAr() ? sayBtn(ar.q, 'ar', _T('اسمع الترجمة')) : ''}</div>${ot}${w.length ? `<div class="vcs">${w.map(x => vcChip(x[0], x[1])).join('')}</div>` : ''}</div></details>`;
   }
   // 🇸🇦 ترجمة السؤال والخيارات + كلمات السؤال
@@ -3754,7 +4041,7 @@
       <div class="stats"><div class="ok"><b>${correct}</b><span>صحيحة</span></div><div class="bad"><b>${answered - correct}</b><span>خاطئة</span></div><div><b>${n - answered}</b><span>بدون إجابة</span></div><div><b class="ltr">${fmtDur(secs)}</b><span>الوقت الفعلي</span></div></div>
       ${paceHtml}${isFree() && nm ? _T`<div class="s-sub"><div class="s-sub-t"><b>${pct >= 70 ? _T('مستواك يبشّر بالخير 👏 كمّل على باقي الدورة') : _T('كل ما تحل أكثر ترتفع درجتك 💪 كمّل على باقي الدورة')}</b><span>باقي في الدورة 13 قسم كمي و13 نموذج لفظي و16 اختبار محاكي، وكلها بشرح الفيديو ومرشدك الذكي.</span></div><button type="button" class="btn gold" data-sub>${auth.ended ? _T('↻ جدّد اشتراكك') : _T('💳 اشترك وكمّل')} <small>${subFrom()}</small></button></div>` : ''}
       <div class="acts sacts">${nx ? (isFree() && FREE_SETS.indexOf(nx) < 0 ? _T`<button class="btn gold" data-lock="${SET_NAME(nx)}">التالي: ${SET_NAME(nx)} 🔒</button>` : _T`<a class="btn gold" href="#${nx}">التالي: ${SET_NAME(nx)}</a>`) : ''}${wrong.length ? _T`<button class="btn" id="rev">مراجعة الأخطاء (${wrong.length})</button>` : ''}${!nx && !wrong.length ? _T`<a class="btn gold" href="#">الرئيسية</a>` : ''}</div>
-      <div class="slinks"><button class="lnk2" id="again">↻ إعادة ${nm ? (nm[1] === 'q' ? _T('القسم') : _T('النموذج')) : _T('الاختبار')}</button>${shufOk(P.id) ? _T('<button class="lnk2" id="againS">🔀 أعد الحل بترتيب ملخبط</button>') : ''}${nm && !isFree() ? _T`<a class="lnk2" href="#board-set-${set.id}">🏆 ترتيبك في ${SET_NAME(set.id)}</a>` : ''}${ytFor(set.id) && !ytFor(set.id).soon ? _T`<a class="lnk2" href="${ytFor(set.id).url}"${ytTip()}>${vIcon()} شرح ${ytFor(set.id).label} بالفيديو</a>` : ''}<a class="lnk2" href="#skills">🎯 نقاط قوتك وضعفك</a></div>
+      <div class="slinks"><button class="lnk2" id="again">${set.mix ? _T('🔀 أعد الدمج بترتيب جديد') : _T`↻ إعادة ${nm ? (nm[1] === 'q' ? _T('القسم') : _T('النموذج')) : _T('الاختبار')}`}</button>${shufOk(P.id) ? _T('<button class="lnk2" id="againS">🔀 أعد الحل بترتيب ملخبط</button>') : ''}${nm && !isFree() ? _T`<a class="lnk2" href="#board-set-${set.id}">🏆 ترتيبك في ${SET_NAME(set.id)}</a>` : ''}${ytFor(set.id) && !ytFor(set.id).soon ? _T`<a class="lnk2" href="${ytFor(set.id).url}"${ytTip()}>${vIcon()} شرح ${ytFor(set.id).label} بالفيديو</a>` : ''}<a class="lnk2" href="#skills">🎯 نقاط قوتك وضعفك</a></div>
       ${rulesHtml}
       ${wrong.length ? _T`<div class="wl"><h3>الأسئلة الخاطئة — اضغط على الرقم لمراجعة الشرح:</h3><div class="ng">${wrong.map(i => `<button class="bad" data-i="${i}">${P.pos[i] + 1}</button>`).join('')}</div></div>` : ''}
       <p id="saved" class="kbd" style="margin-top:14px"></p></div>`;
@@ -4373,7 +4660,7 @@
       const agg = histAgg(histGet());
       P.weak = TOPIC_ORDER.map(t => ({ k: t, n: agg[t].w + agg[t].r, p: agg[t].w + agg[t].r ? Math.round(agg[t].r * 100 / (agg[t].w + agg[t].r)) : 0 })).filter(r => r.n >= 8).sort((a, b) => a.p - b.p).slice(0, 2).map(r => ({ k: r.k, t: TOPICS[r.k].t, i: TOPICS[r.k].i, p: r.p }));
       const st = planState(), plan = PLANS.find(p => p.id === st.id);
-      if (plan) { const I = planInfo(plan, st); P.lag = Math.max(0, I.lag || 0); if (I.cur) P.task = [...new Set(I.cur.tasks.map(t => t.set ? SET_NAME(t.set) : t.k === 'rest' ? _T('يوم راحة') : _T('مراجعة أخطائك')))].join(EN ? ' and ' : ' و'); }
+      if (plan) { const I = planInfo(plan, st); P.lag = Math.max(0, I.lag || 0); if (I.cur) P.task = [...new Set(I.cur.tasks.map(t => t.set ? SET_NAME(t.set) : t.k === 'f' ? t.s : t.k === 'rest' ? _T('يوم راحة') : _T('مراجعة أخطائك')))].join(EN ? ' and ' : ' و'); }
       if (manifest) { const r = pickResume(); P.next = SET_NAME(r.s.id); P.nextId = r.s.id; }
     } catch (e) {}
     return P;
@@ -4385,7 +4672,7 @@
     me: ['👤', _T('ملفي واشتراكي'), '#me'], advisor: ['🎓', _T('صفحة مرشدي'), '#advisor'], invite: ['🎁', _T('ادعُ صديقك'), '#invite'], 'sharh-salman': ['👨‍🏫', _T('دروس سلمان الفرج'), '#sharh-salman'], 'sharh-abdullah': ['👨‍🏫', _T('دروس عبدالله الشمراني'), '#sharh-abdullah'], 'sharh-talal': ['👨‍🏫', _T('دروس طلال وايل'), '#sharh-talal'] };
   function helpLink(tok) {
     if (!RULES_ON && /^rules/.test(tok)) return '';   // ملخص القوانين/القواعد انشال: الرمز ينشال من الرد
-    if (noFound() && /^(wb-t[qv]|fq-[1-4])$/.test(tok)) return '';   // 📦 باقته «التدريب»: روابط التأسيس ما تنحط له
+    if (noFound() && /^(wb-t[qv]|fq-[1-4])$/.test(tok)) return '';   // 📦 باقته «التدريب والمحاكيات»: روابط التأسيس ما تنحط له
     if (tok === 'invite' && (APP || !(isSub() && auth.ref > 0))) return '';   // 🎁 رابط الدعوة للمشترك بس (والبرنامج شغّال)
     if (tok === 'sharh-salman' && !salOn()) return '';   // 🙈 v137: صفحة سلمان للمشترك والمالك بس
     let m; const a = (ic, t, h) => `<a class="qgai-lk" href="${h}"><span aria-hidden="true">${ic}</span>${t}</a>`;
@@ -4599,7 +4886,7 @@
     const r = remGet(); if (!force && !(r && r.on)) return; if (!IOS && !('caches' in window)) return;
     try {
       const D = daysGet(), keys = Object.keys(D).filter(k => D[k] > 0).sort(), ex = examGet(), st = planState(), plan = PLANS.find(p => p.id === st.id);
-      let task = ''; if (plan) { const I = planInfo(plan, st); if (I.cur) task = [...new Set(I.cur.tasks.map(t => t.set ? SET_NAME(t.set) : t.k === 'rest' ? _T('يوم راحة') : _T('مراجعة أخطائك')))].join(EN ? ' and ' : ' و'); }
+      let task = ''; if (plan) { const I = planInfo(plan, st); if (I.cur) task = [...new Set(I.cur.tasks.map(t => t.set ? SET_NAME(t.set) : t.k === 'f' ? t.s : t.k === 'rest' ? _T('يوم راحة') : _T('مراجعة أخطائك')))].join(EN ? ' and ' : ' و'); }
       let next = ''; try { if (manifest) next = SET_NAME(pickResume().s.id); } catch (e) {}
       const c = { name: firstName(auth && (auth.display || auth.name)), streak: streakOf(D), last: keys[keys.length - 1] || '', exam: ex ? examAt(ex) : 0, task, next, at: Date.now(), lang: EN ? 'en' : 'ar' };
       if (IOS) { if (window.QGN && QGN.rem) QGN.rem.ctx(c); return; }   // 🍎 الغلاف يكتب نصوص الأيام الجاية من نفس البيانات (مثل sw.js)
@@ -4796,7 +5083,7 @@
   function levelResult(set, res, fresh) {
     const L = LEVELS[res.lvl], st = planState(), cur = PLANS.find(p => p.id === st.id);
     const ex = examGet(), exT = ex ? examAt(ex) : 0; let rec = PLANS.find(p => p.id === LVPLAN[res.lvl]);
-    if (exT > Date.now()) { const fits = PLANS.filter(p => dayDiff(addDays(day0(), p.days - 1), exT) >= 1); rec = fits.length ? fits.reduce((x, y) => y.days > x.days ? y : x) : PLANS[0]; }
+    if (exT > Date.now()) { const fits = PLANS.filter(p => !p.f && dayDiff(addDays(day0(), p.days - 1), exT) >= 1); rec = fits.length ? fits.reduce((x, y) => y.days > x.days ? y : x) : PLANS[0]; }
     const tp = TOPIC_ORDER.filter(t => res.topics[t]).map(t => ({ t, ok: res.topics[t][0], n: res.topics[t][1] }));
     const weak = tp.filter(x => x.ok < x.n).sort((x, y) => x.ok / x.n - y.ok / y.n).slice(0, 3);
     app.innerHTML = topbar(_T`<span class="ttl">🧭 نتيجة تحديد المستوى</span>`, _T`<a class="ib" href="#" title="الرئيسية">→</a>`) + _T`<main class="wrap lvl">
@@ -5006,6 +5293,8 @@
   async function stData() {   // 📚 v133: سكربتات «✍️ شرح» المكتوبة تجي من الـ API لو موجودة (تغلب اللي داخل studio.bin): تعديل السكربت يطلع بدون مفتاح البيانات
     const d = await loadSet('studio');
     if (!d.__so) { d.__so = 1; try { const M = JSON.parse((await admCall({ op: 'adm_xa', f: 'st-say' })).t || '{}'); [['q', d.quant], ['v', d.verbal]].forEach(([k, a]) => (a || []).forEach(it => { if (M[k + it.n]) it.say = M[k + it.n]; })); } catch (e) {} }
+    // 🖼 v162 (المالك 29 نوفمبر: «فيه اخطاء في الرسم»): رسمة بطاقة انرسمت من جديد بنفس الأرقام والمعنى (xa-stimg في الـ API الخاص: {q85: {img, w, h}}) تغلب صورة studio.bin
+    if (!d.__si) { d.__si = 1; try { const F = JSON.parse((await admCall({ op: 'adm_xa', f: 'xa-stimg' })).t || '{}'); (d.quant || []).forEach(it => { const o = F['q' + it.n]; if (o && o.img) Object.assign(it, { img: o.img, w: o.w || it.w, h: o.h || it.h }); }); } catch (e) {} }
     return d;
   }
   // 🎬 حالة كل سؤال (طلب المالك 15 نوفمبر 2026): تم التصوير ← جاهز للنشر ← تم النشر — في قاعدة البيانات (جدول studio في الـ API، مع وقت كل مرحلة) ومشتركة بين المشرفين
@@ -5288,6 +5577,9 @@
         <div class="stsay-r ic"><button type="button" class="sb" id="stsayre" title="من البداية: يمسح اللي كتبه القلم ويرجعك لأول سطر" aria-label="من البداية">${SAY_IC.re}</button><button type="button" class="sb" id="stsayview" title="شاشة التسجيل: البطاقة لحالها في نافذة ثانية · V" aria-label="شاشة التسجيل">${SAY_IC.view}</button><button type="button" class="sb" id="stsayhide" title="إخفاء الشريط · S" aria-label="إخفاء الشريط">${SAY_IC.x}</button></div>
       </div><i class="stsay-z" id="stsayz" title="اسحب لتكبير الشريط أو تصغيره"></i>`;
     o.stage.appendChild(bar);
+    // 📜 v162 (المالك 29 نوفمبر: «شلت السكربت ومعد اقدر ارجعه»): لما الشريط مخفي يطلع زر صغير على المسرح يرجّعه بضغطة (أو حرف S)
+    const back = document.createElement('button'); back.type = 'button'; back.className = 'stsay-back'; back.id = 'stsayback'; back.title = 'رجّع شريط السكربت · S'; back.innerHTML = '📜 رجّع شريط السكربت'; back.hidden = true;
+    back.addEventListener('pointerdown', e => e.preventDefault()); o.stage.appendChild(back);
     const Q = s => bar.querySelector(s), R = o.rec;
     const tws = () => [...o.tk.querySelectorAll('.tw')];
     let api = null;
@@ -5326,7 +5618,7 @@
     };
     const sync = () => R.style.setProperty('--sayh', (P.on && !P.free ? bar.offsetHeight + 12 : 0) + 'px');
     const place = () => {
-      bar.hidden = !P.on; bar.classList.toggle('free', !!P.free); R.classList.toggle('sayd', !!P.on && !P.free);
+      bar.hidden = !P.on; back.hidden = !!P.on; bar.classList.toggle('free', !!P.free); R.classList.toggle('sayd', !!P.on && !P.free);
       if (P.free) {
         const w = Math.min(Math.max(320, P.w || 760), innerWidth - 16), h = Math.min(Math.max(96, P.h || 150), innerHeight * .6);
         P.x = Math.min(Math.max(8, P.x), innerWidth - w - 8); P.y = Math.min(Math.max(8, P.y), innerHeight - h - 8);
@@ -5359,7 +5651,7 @@
     const render = () => {
       const ln = lines[S.i], x = Q('#stsayx');
       Q('#stsayk').textContent = S.i < 0 ? 'جاهز؟' : `السطر ${S.i + 1} من ${N}`;
-      x.innerHTML = ln ? QGHand.sayHtml(ln, esc) : `<span class="mute">اضغط مسافة وابدأ: السطر يطلع هنا والكلمة اللي تقولها تنوّر، والقلم يكتب ويرسم على البطاقة مع كلامك.</span>`;
+      x.dir = 'auto'; x.innerHTML = ln ? QGHand.sayHtml(ln, esc) : `<span class="mute">اضغط مسافة وابدأ: السطر يطلع هنا والكلمة اللي تقولها تنوّر، والقلم يكتب ويرسم على البطاقة مع كلامك.</span>`;
       Q('#stsayprev').disabled = S.i < 0; Q('#stsaynext').disabled = S.i >= N - 1; Q('#stsaynl').textContent = S.i < 0 ? 'ابدأ' : 'التالي';
       S.els = [...x.querySelectorAll('.kw')]; S.lit = -2; fit(); cancelAnimationFrame(S.raf); S.raf = 0; kLoop();
     };
@@ -5392,7 +5684,7 @@
     bar.querySelectorAll('.sb').forEach(b => b.addEventListener('pointerdown', e => e.preventDefault()));
     Q('#stsaynext').onclick = next; Q('#stsayprev').onclick = prev; Q('#stsayauto').onclick = () => setAuto(!S.auto);
     Q('#stsayslow').onclick = () => setSpeed(-.1); Q('#stsayfast').onclick = () => setSpeed(.1);
-    Q('#stsayre').onclick = () => { setAuto(false); go(-1, 'jump'); }; Q('#stsayview').onclick = openView; Q('#stsayhide').onclick = () => setBar(false);
+    Q('#stsayre').onclick = () => { setAuto(false); go(-1, 'jump'); }; Q('#stsayview').onclick = openView; Q('#stsayhide').onclick = () => setBar(false); back.onclick = () => setBar(true);
     Q('#stsayspd').textContent = S.sp.toFixed(1) + '×';
     const key1 = e => {
       const c = e.code, k = e.key;
@@ -5414,7 +5706,7 @@
       state: () => { kPaint(); return { key, i: S.i, n: N, auto: S.auto, sp: S.sp, seq: S.seq, lit: S.lit, mine, free: !!P.free, on: !!P.on, hand: !!P.hand }; },
       destroy() {
         S.gone = true; clearTimeout(S.tm); clearTimeout(S.ct); cancelAnimationFrame(S.raf); bro.disconnect(); removeEventListener('resize', place);
-        hand.destroy(); bar.remove(); o.tk.classList.remove('cta'); R.classList.remove('sayd'); R.style.removeProperty('--sayh');
+        hand.destroy(); bar.remove(); back.remove(); o.tk.classList.remove('cta'); R.classList.remove('sayd'); R.style.removeProperty('--sayh');
         if (STV.cur === api) { STV.cur = null; setTimeout(() => { if (!STV.cur) stvIdle(); }, 600); }
       }
     };
@@ -5468,11 +5760,11 @@
     '▫️ 17 اختبار محاكي بنفس شكل اختبار قياس المحوسب، بالوقت، وتراجع إجاباتك مع الشرح',
     '▫️ مرشد أكاديمي ذكي يجاوب أسئلتك ويرتّب خطة مذاكرتك على موعد اختبارك',
     '▫️ تدريب مركّز على نقاط ضعفك، ومذكرات داخل الموقع تكتب عليها بالقلم',
-    '▫️ باقة التأسيس والتدريب: تأسيس اللفظي بالفيديو من الصفر مع اختبار بعد كل درس، ومذكرة تأسيس للكمي وللفظي',
+    '▫️ باقة التأسيس الكمي واللفظي + التدريب: تأسيس اللفظي بالفيديو من الصفر مع اختبار بعد كل درس، ومذكرة تأسيس للكمي وللفظي',
     '▫️ الساحة: تتحدّى طلاب ثانيين مباشرة، وتصوّر أي سؤال ونقولك إذا هو في الدورة ووين',
     '▫️ تقدّمك يتبعك على كل أجهزتك', '',
     '🛡 ضمان الدرجة: حل كل أسئلة الأقسام والنماذج، وإذا جبت أقل من 90 نرجّع لك اشتراكك (الشروط في الموقع)',
-    '🛡 وفي باقة التأسيس والتدريب: خلّص التأسيس كامل مع التدريب، وإذا جبت أقل من 95 نرجّع لك اشتراكك', '',
+    '🛡 وفي باقة التأسيس الكمي واللفظي + التدريب: خلّص التأسيس كامل مع التدريب، وإذا جبت أقل من 95 نرجّع لك اشتراكك', '',
     '🏆 نتائج طلابنا في نوفمبر: 99 و97 و94 و92', '',
     '🎁 جرّب مجاناً قبل ما تشترك: القسم 1 كمي، والنموذج 1 لفظي، والاختبار المحاكي 1، وتحديد المستوى'];
   const chDesc = (kind, it, n) => [chHook(kind, it, n), '', ...CH_ABOUT, '🌐 q-guide.online', '📲 للاشتراك تواصل واتساب: ' + ST_WA.replace(/\s/g, ''), '', CH_TAGS].join('\n');
@@ -5863,17 +6155,22 @@
     const tk = $('#tk'), B = stBubbles(tk), cast = () => { if (SAYC) SAYC.cast(); };
     if (CHM) { chFit(tk); if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (tk.isConnected) chFit(tk); }); } else stFitQ(tk);
     tk.addEventListener('click', e => { if (ST.pen.isOn()) return; const w = B.at(e.clientX, e.clientY); if (w) { B.toggle(w); cast(); } });   // الكتابة مقفلة: الضغط يوصل للكلمة مباشرة
-    ST.pen = window.__stPen = QGPen.attach(tk, { bar: false, storageKey: null, text: true, zMin: true, onTap: (x, y) => { const w = B.at(x, y); if (!w) return false; B.toggle(w); cast(); return true; }, onDraw: c => { if (SAYC) SAYC.draw(c); } });
-    ST.pen.toggle(true); ST.pen.setColor(ST_COLS[0]); ST.pen.setWidth(2.6);
+    let stPenMark = () => {};
+    ST.pen = window.__stPen = QGPen.attach(tk, { rich: true, barHost: tk.closest('.rec') || document.body, storageKey: null, text: true, zMin: true,   // 🧰 v163: لوحة الأقلام الجديدة (جاف، ريشة، فرشاة، رصاص، ماركر) على جنب الاستوديو
+      onPick: p => { stPenMark(p); }, onChange: () => setTimeout(cast, 0), onToggle: on => { const a = $('#rpen'), b = $('#mpen'); if (a) a.checked = on; if (b) b.classList.toggle('on', on); },
+      onTap: (x, y) => { const w = B.at(x, y); if (!w) return false; B.toggle(w); cast(); return true; }, onDraw: c => { if (SAYC) SAYC.draw(c); } });
+    ST.pen.toggle(true); ST.pen.setColor(ST_COLS[0]); ST.pen.setWidth(2.6); ST.pen.sync();
+    if (innerWidth < 700) { const pb = tk.closest('.rec') && tk.closest('.rec').querySelector('.qgpen-bar.rich'); if (pb) { pb.classList.add('folded'); dispatchEvent(new Event('resize')); } }   // 📱 الجوال: اللوحة تبدأ زر صغير عشان ما تغطّي البطاقة (أدوات الاستوديو تحت)
     ['pointerup', 'keyup', 'focusout'].forEach(t => tk.addEventListener(t, () => setTimeout(cast, 0)));   // كتابتك توصل لشاشة التسجيل
     const rec = $('.rec');
     if ($('#rprv')) stRevPaint(kind + n, it);   // 📝 مراجعة سكربت الشرح (المالك)
     // نفس الأداة/اللون/السماكة تتعلّم في اللوحة والعمودين مع بعض
     const mark = (a, v) => rec.querySelectorAll(`[data-${a}]`).forEach(x => { const on = x.dataset[a] === v; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+    stPenMark = p => { mark('tool', p.tool); mark('col', p.color); mark('w', String(p.width)); const m = $('#mtxt'); if (m) m.classList.toggle('on', p.tool === 'text'); };   // 🧰 v163
     const penOn = on => { ST.pen.toggle(on); $('#rpen').checked = on; $('#mpen').classList.toggle('on', on); };
-    const setTool = t => { if (!ST.pen.isOn()) penOn(true); ST.pen.setTool(t); mark('tool', t); $('#mtxt').classList.toggle('on', t === 'text'); };
-    const setCol = c => { ST.pen.setColor(c); mark('col', c); if (ST.pen.tool() !== 'text') setTool('pen'); };
-    const setW = w => { ST.pen.setWidth(+w); mark('w', w); };
+    const setTool = t => { if (!ST.pen.isOn()) penOn(true); ST.pen.setTool(t); ST.pen.sync(); mark('tool', t); $('#mtxt').classList.toggle('on', t === 'text'); };
+    const setCol = c => { ST.pen.setColor(c); ST.pen.sync(); mark('col', c); if (ST.pen.tool() !== 'text') setTool('pen'); };
+    const setW = w => { ST.pen.setWidth(+w); ST.pen.sync(); mark('w', w); };
     const setUI = on => { ST.ui = on; rec.classList.toggle('noui', !on); if (!on) rec.classList.remove('sheet'); };
     const setBare = on => { ST.bare = on; rec.classList.toggle('bare', on); };
     const recMode = () => { setUI(false); setBare(false); };
@@ -6105,11 +6402,11 @@
     else if (S.state === 'ended') { chip = _T('⛔ اشتراك منتهي'); subHtml = _T`<p class="msubtx">انتهى اشتراكك في الدورة. جدّده وترجع لك كل الأقسام والنماذج مع تقدّمك.</p><div class="msubact"><button type="button" class="btn gold" data-sub>↻ جدّد اشتراكك</button></div>`; }
     else {
       const L = SUB_LBL[S.t] || SUB_LBL.yt; chip = L[0] + ' ' + L[1];
-      // 📦 باقته: «التدريب» (مع زر الترقية لو الباقة الثانية تنباع) · «التأسيس والتدريب» · القديم (بدون باقة) = كل المحتوى
-      const pkRow = S.plan === 'train' ? _T`<div class="mepk"><span class="mepk-i" aria-hidden="true">📦</span><div class="mepk-t"><b>باقتك: التدريب</b><span>كل الأقسام والنماذج والاختبارات المحاكية، بدون التأسيس.</span></div>${(pkTwo() && !APP) || IAPOK() ? _T('<button type="button" class="btn sm" data-up="">⬆️ رقّ للتأسيس والتدريب</button>') : ''}</div>`
-        : S.pkg === 'train' && S.fu ? _T`<div class="mepk"><span class="mepk-i" aria-hidden="true">📦</span><div class="mepk-t"><b>باقتك: التدريب</b><span>التأسيس مفتوح لك لين ${meDay(S.fu)}، وبعدها بدون التأسيس.</span></div></div>`
-        : S.pkg === 'full' ? _T`<div class="mepk"><span class="mepk-i" aria-hidden="true">📦</span><div class="mepk-t"><b>باقتك: التأسيس والتدريب</b><span>كل المحتوى مفتوح لك: التأسيس والتدريب والاختبارات المحاكية.</span></div></div>`
-        : S.plan ? _T`<div class="mepk"><span class="mepk-i" aria-hidden="true">📦</span><div class="mepk-t"><b>كل المحتوى مفتوح لك</b><span>التأسيس والتدريب والاختبارات المحاكية.</span></div></div>` : '';
+      // 📦 باقته: «التدريب والمحاكيات» (مع زر الترقية لو الباقة الثانية تنباع) · «التأسيس الكمي واللفظي + التدريب» · القديم (بدون باقة) = كل المحتوى
+      const pkRow = S.plan === 'train' ? _T`<div class="mepk"><span class="mepk-i" aria-hidden="true">📦</span><div class="mepk-t"><b>باقتك: التدريب والمحاكيات</b><span>كل الأقسام والنماذج والاختبارات المحاكية، بدون التأسيس.</span></div>${(pkTwo() && !APP) || IAPOK() ? _T('<button type="button" class="btn sm" data-up="">⬆️ رقّ للتأسيس والتدريب</button>') : ''}</div>`
+        : S.pkg === 'train' && S.fu ? _T`<div class="mepk"><span class="mepk-i" aria-hidden="true">📦</span><div class="mepk-t"><b>باقتك: التدريب والمحاكيات</b><span>التأسيس مفتوح لك لين ${meDay(S.fu)}، وبعدها بدون التأسيس.</span></div></div>`
+        : S.pkg === 'full' ? _T`<div class="mepk"><span class="mepk-i" aria-hidden="true">📦</span><div class="mepk-t"><b>باقتك: التأسيس الكمي واللفظي + التدريب</b><span>كل المحتوى مفتوح لك: التأسيس الكمي واللفظي + التدريب والاختبارات المحاكية.</span></div></div>`
+        : S.plan ? _T`<div class="mepk"><span class="mepk-i" aria-hidden="true">📦</span><div class="mepk-t"><b>كل المحتوى مفتوح لك</b><span>التأسيس الكمي واللفظي + التدريب والاختبارات المحاكية.</span></div></div>` : '';
       if (S.until) {
         const left = rDay(S.until) - rDay(now), span = Math.max(1, S.until - (S.start || S.until - 30 * 864e5)), pct = Math.min(100, Math.max(0, Math.round((now - (S.start || S.until - span)) * 100 / span)));
         const tone = left < 0 ? 'bad' : left <= 3 ? 'warn' : left <= 7 ? 'mid' : 'ok';
@@ -6336,7 +6633,7 @@
       ${isOwner() && (d.student || d.member) && !d.ban ? (() => { const D = d.dates || {}, L = subLeft(D.until);
         return `<div class="sdbox ${d.ended ? 'na' : L.c}"><div class="sdl"><span>📅 بداية الاشتراك <b>${D.start ? admDay(D.start, 1) : '—'}</b></span><span>⏰ ينتهي <b>${D.until ? admDay(D.until, 1) : '—'}</b>${d.ended ? '' : ` <em>${L.t}</em>`}</span></div>
           <div class="sdb"><button class="btn sm" id="a_sm">＋ شهر</button><button class="btn sm ghost" id="a_sd">تعديل التاريخ</button></div></div>
-          ${d.pk ? `<div class="sdpk">📦 الباقة: <b>${d.pk.plan === 'train' ? 'التدريب' : 'التأسيس والتدريب'}</b><small>${d.pk.plan === 'train' ? 'بدون التأسيس' : d.pk.fu ? `اشترى «التدريب»، والتأسيس مفتوح له لين ${admDay(d.pk.fu)}` : d.pk.pkg ? 'كل المحتوى' : 'مشترك من قبل الباقات: كل المحتوى'}</small><a class="lnk" href="#admin-subs" id="a_pk">تغيير الباقة</a></div>` : ''}`; })() : ''}
+          ${d.pk ? `<div class="sdpk">📦 الباقة: <b>${d.pk.plan === 'train' ? 'التدريب والمحاكيات' : 'التأسيس الكمي واللفظي + التدريب'}</b><small>${d.pk.plan === 'train' ? 'بدون التأسيس' : d.pk.fu ? `اشترى «التدريب والمحاكيات»، والتأسيس مفتوح له لين ${admDay(d.pk.fu)}` : d.pk.pkg ? 'كل المحتوى' : 'مشترك من قبل الباقات: كل المحتوى'}</small><a class="lnk" href="#admin-subs" id="a_pk">تغيير الباقة</a></div>` : ''}`; })() : ''}
       <div class="acts">${isOwner() ? `<a class="btn sm gold" href="#admin-report/${encodeURIComponent(email)}" id="a_rep">📊 التقرير الشامل</a>` : ''}<button class="btn sm ghost" id="a_name">✏️ تعديل الاسم المعروض</button><button class="btn sm ghost" id="a_av">🖼 مسح الصورة</button><button class="btn sm ghost" id="a_kick">⎋ طرد الجلسة</button>${isOwner() && !d.ban && !d.ended && (d.student || d.member) ? '<button class="btn sm ghost dang" id="a_send">⛔ إنهاء الاشتراك</button>' : ''}${d.ban ? `<button class="btn sm" id="a_unban">فك الحظر</button>` : `<button class="btn sm danger" id="a_ban">⛔ حظر نهائي</button>`}</div>
       ${skillsBarsHtml(d.skills && d.skills.data ? histAgg(JSON.parse(d.skills.data)) : null, true)}
       <h4>📚 نتائج الأقسام (${d.results.length})${d.results.length ? ' <button class="lnk" id="a_rr">حذف الكل</button>' : ''}</h4>
@@ -6426,7 +6723,7 @@
       card('🔔', 'التذكير اليومي', d.push ? `<p><b>مفعّل</b>${d.push.mins != null ? ` <span class="mut">الساعة <bdi dir="ltr">${String(Math.floor(d.push.mins / 60)).padStart(2, '0')}:${String(d.push.mins % 60).padStart(2, '0')}</bdi></span>` : ''}</p>` : '<p class="mut">مو مفعّل.</p>')].join('');
     W().innerHTML = `<section class="rphead">
         <div class="rpwho">${avatarHtml(w.avatar, nm, 64)}<div class="rpwt"><h1>${esc(nm)}${w.display && w.name && w.display !== w.name ? ` <small>(${esc(w.name)})</small>` : ''}</h1><p class="ltr rpem">${esc(email)}</p><p class="rpch">${status}${chips}</p></div></div>
-        <div class="rpsub ${S.ended || S.ban ? 'na' : L.c}"><div><span>نوع الاشتراك</span><b>${RP_TYPE[S.t] || '—'}</b></div><div><span>📦 الباقة</span><b>${S.plan === 'train' ? 'التدريب' : 'التأسيس والتدريب'}</b>${S.plan === 'train' ? '<em>بدون التأسيس</em>' : S.fu ? `<em>التأسيس لين ${admDay(S.fu)}</em>` : ''}</div><div><span>📅 بداية الاشتراك</span><b>${admDay(S.start, 1)}</b></div><div><span>⏰ ينتهي</span><b>${admDay(S.until, 1)}</b>${S.ended || S.ban || !S.until ? '' : `<em>${L.t}</em>`}</div>
+        <div class="rpsub ${S.ended || S.ban ? 'na' : L.c}"><div><span>نوع الاشتراك</span><b>${RP_TYPE[S.t] || '—'}</b></div><div><span>📦 الباقة</span><b>${S.plan === 'train' ? 'التدريب والمحاكيات' : 'التأسيس الكمي واللفظي + التدريب'}</b>${S.plan === 'train' ? '<em>بدون التأسيس</em>' : S.fu ? `<em>التأسيس لين ${admDay(S.fu)}</em>` : ''}</div><div><span>📅 بداية الاشتراك</span><b>${admDay(S.start, 1)}</b></div><div><span>⏰ ينتهي</span><b>${admDay(S.until, 1)}</b>${S.ended || S.ban || !S.until ? '' : `<em>${L.t}</em>`}</div>
           ${S.ban ? '' : '<div class="rpsb"><button class="btn sm" id="rp_sm">＋ شهر</button><button class="btn sm ghost" id="rp_sd">تعديل التاريخ</button></div>'}</div></section>
       <section class="rptiles">
         <div><span class="i" aria-hidden="true">✍️</span><b>${T.answered || 0}</b><span>سؤال حلّه</span></div>
@@ -6919,7 +7216,7 @@
     const L = ADM.payAll ? PY.rows : PY.rows.slice(0, 6);
     return `<section class="paybox" aria-labelledby="pbh"><div class="pbtop"><h3 id="pbh">💳 الدفع من الموقع</h3>${mode}</div>
       ${openBar}
-      <p class="pbsum">${PY.paid ? `${PY.paid === 1 ? 'عملية ناجحة وحدة' : PY.paid === 2 ? 'عمليتين ناجحة' : PY.paid + ' عمليات ناجحة'} · المجموع <b>${PY.total} ريال</b>` : 'ما فيه دفع حقيقي للحين'} · «التدريب» <b>${PY.price} ريال</b>${PY.price2 ? ` · «التأسيس والتدريب» <b>${PY.price2} ريال</b>` : ''}${PY.test_price ? ` · حساب التجربة يدفع <b>${PY.test_price} ريال</b>` : ''}</p>
+      <p class="pbsum">${PY.paid ? `${PY.paid === 1 ? 'عملية ناجحة وحدة' : PY.paid === 2 ? 'عمليتين ناجحة' : PY.paid + ' عمليات ناجحة'} · المجموع <b>${PY.total} ريال</b>` : 'ما فيه دفع حقيقي للحين'} · «التدريب والمحاكيات» <b>${PY.price} ريال</b>${PY.price2 ? ` · «التأسيس الكمي واللفظي + التدريب» <b>${PY.price2} ريال</b>` : ''}${PY.test_price ? ` · حساب التجربة يدفع <b>${PY.test_price} ريال</b>` : ''}</p>
       ${PY.rows.length ? `<div class="pblist">${L.map(p => { const S = PB_ST[p.status] || ['na', esc(p.status)], m = PB_M[String(p.method || '').toUpperCase()] || p.method || '';
         return `<div class="pbrow" data-e="${esc(p.email)}" role="button" tabindex="0" title="${p.err ? esc('السبب: ' + p.err) : 'بطاقة الطالب'}"><span class="pbwho"><b>${esc(p.display || p.name || p.email.split('@')[0])}</b><small class="ltr">${esc(p.email)}</small></span><span class="pbamt">${p.amount} ريال${m ? `<small>${esc(m)}</small>` : ''}${p.pkg === 'full' ? '<small class="pbpk">📦 تأسيس وتدريب · ' + (p.months > 2 ? p.months + ' شهور' : 'شهرين') + '</small>' : ''}</span><span class="pbst ${S[0]}">${S[1]}${p.live ? '' : '<small>🧪 تجربة</small>'}</span><span class="pbdt">${fmtD(p.paid_at || p.created_at)}</span></div>`; }).join('')}</div>
         ${PY.rows.length > 6 ? `<button type="button" class="lnk" id="pball">${ADM.payAll ? 'عرض أقل' : `عرض كل العمليات (${PY.rows.length})`}</button>` : ''}` : '<p class="mut pbempty">أول ما يدفع أحد من الموقع يطلع هنا.</p>'}
@@ -6963,10 +7260,10 @@
       <form class="slset pk2" id="slform">
         <div class="slpk"><b class="slpk-n">📦 التدريب <small>${mArA((SL.months || PKM).train)}</small></b><label class="slu"><span>رابط المنتج في سلة</span><input id="slurl" type="url" dir="ltr" inputmode="url" placeholder="https://….salla.sa/…" value="${esc(SL.url || '')}" autocomplete="off"></label>
           <label class="slpr"><span>${SL.offer ? 'السعر الأصلي' : 'السعر على الزر'}</span><span class="slpi"><input id="slprice" type="number" min="1" max="5000" step="1" value="${esc(String(SL.price || PRICE))}"><small>ريال</small></span></label></div>
-        <div class="slpk"><b class="slpk-n">📦 التأسيس والتدريب <small>${mArA((SL.months || PKM).full)}</small></b><label class="slu"><span>رابط منتج «تأسيس وتدريب» في سلة</span><input id="slurl2" type="url" dir="ltr" inputmode="url" placeholder="https://….salla.sa/…" value="${esc(SL.url2 || '')}" autocomplete="off"></label>
+        <div class="slpk"><b class="slpk-n">📦 التأسيس الكمي واللفظي + التدريب <small>${mArA((SL.months || PKM).full)}</small></b><label class="slu"><span>رابط منتج «تأسيس وتدريب» في سلة</span><input id="slurl2" type="url" dir="ltr" inputmode="url" placeholder="https://….salla.sa/…" value="${esc(SL.url2 || '')}" autocomplete="off"></label>
           <label class="slpr"><span>${SL.offer ? 'السعر الأصلي' : 'السعر على الزر'}</span><span class="slpi"><input id="slprice2" type="number" min="1" max="5000" step="1" value="${esc(String(SL.price2 || PRICE2))}"><small>ريال</small></span></label></div>
-        ${SL.offer ? `<p class="slpk-h slof">🏷 عرض شغّال لين ${new Date(SL.offer.until).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'long', timeZone: 'Asia/Riyadh' })} الساعة 11:59 الليل: «التدريب» ${SL.offer.p1} بدل ${SL.offer.was1} · «التأسيس والتدريب» ${SL.offer.p2} بدل ${SL.offer.was2}${SL.offer.x > 1 ? ' · 🎁 ومعها شهور مجانية: «التدريب» ' + mArA((SL.months || PKM).train) + ' + ' + mArA(SL.offer.free1 || 1) + '، «التأسيس والتدريب» ' + mArA((SL.months || PKM).full) + ' + ' + mArA(SL.offer.free2 || 2) + ' (الموقع يفتح المدة كاملة لحاله)' : ''}. الطلاب يشوفون السعر الأصلي مشطوب و«عرض لفترة محدودة»، وبعد التاريخ يرجع السعر الأصلي والمدة العادية لحالهم هنا وفي سلة.</p>` : ''}
-        <p class="slpk-h">${SL.url2 ? 'الطالب يختار بين الباقتين في نافذة الاشتراك. السعر هنا لازم يطابق سعر المنتج في سلة، لأن الموقع يعرف الباقة من مبلغ الطلب.' : 'بدون رابط منتج «تأسيس وتدريب»: الطالب يشوف الباقتين، و«التأسيس والتدريب» يطلبها منك على واتساب وتضيفه أنت من «➕ إضافة يدوية».'}</p>
+        ${SL.offer ? `<p class="slpk-h slof">🏷 عرض شغّال لين ${new Date(SL.offer.until).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'long', timeZone: 'Asia/Riyadh' })} الساعة 11:59 الليل: «التدريب والمحاكيات» ${SL.offer.p1} بدل ${SL.offer.was1} · «التأسيس الكمي واللفظي + التدريب» ${SL.offer.p2} بدل ${SL.offer.was2}${SL.offer.x > 1 ? ' · 🎁 ومعها شهور مجانية: «التدريب والمحاكيات» ' + mArA((SL.months || PKM).train) + ' + ' + mArA(SL.offer.free1 || 1) + '، «التأسيس الكمي واللفظي + التدريب» ' + mArA((SL.months || PKM).full) + ' + ' + mArA(SL.offer.free2 || 2) + ' (الموقع يفتح المدة كاملة لحاله)' : ''}. الطلاب يشوفون السعر الأصلي مشطوب و«عرض لفترة محدودة»، وبعد التاريخ يرجع السعر الأصلي والمدة العادية لحالهم هنا وفي سلة.</p>` : ''}
+        <p class="slpk-h">${SL.url2 ? 'الطالب يختار بين الباقتين في نافذة الاشتراك. السعر هنا لازم يطابق سعر المنتج في سلة، لأن الموقع يعرف الباقة من مبلغ الطلب.' : 'بدون رابط منتج «تأسيس وتدريب»: الطالب يشوف الباقتين، و«التأسيس الكمي واللفظي + التدريب» يطلبها منك على واتساب وتضيفه أنت من «➕ إضافة يدوية».'}</p>
         <button type="submit" class="btn sm" id="slsave" disabled>حفظ</button></form>
       ${openBar}
       ${linkBar}
@@ -7042,7 +7339,7 @@
       ${x.t === 'pay' ? `<span class="sbseg pay" aria-label="نوع اشتراك ${esc(nm(x))}: دفع إلكتروني"><span class="sbpay">💳 دفع إلكتروني</span></span>` : `<span class="sbseg" role="radiogroup" aria-label="نوع اشتراك ${esc(nm(x))}"${x.end ? ' aria-disabled="true"' : ''}>${['yt', 'free', 'bank'].map(t => `<button type="button" role="radio" data-t="${t}" class="${x.t === t ? 'on ' + t : ''}" aria-checked="${x.t === t}"${x.end ? ' disabled' : ''}>${SUB_N[t][0]} ${SUB_N[t][1]}</button>`).join('')}</span>`}
       <span class="sbsh">${x.end ? `<small class="sbendst">⛔ انتهى اشتراكه ${fmtD(x.end)}${x.eb === 'auto' ? ' (تلقائي)' : ''}</small>` : ''}${x.end ? '' : (() => { const L = subLeft(x.until);
         return `<span class="sbdt ${L.c}"><span>📅 ينتهي <b>${x.until ? admDay(x.until) : '—'}</b> · ${L.t}</span><span class="sbdtb"><button type="button" class="lnk" data-add title="يمدّد الاشتراك شهر من موعد نهايته (أو من اليوم لو خلص)">＋ شهر</button><button type="button" class="lnk" data-dates>تعديل</button></span></span>
-          <span class="sbpk" role="radiogroup" aria-label="باقة ${esc(nm(x))}"><span class="sbpk-l" aria-hidden="true">📦</span>${[['train', 'التدريب'], ['full', 'التأسيس والتدريب']].map(([k, t]) => `<button type="button" role="radio" data-pk="${k}" class="${(x.plan === 'train' ? 'train' : 'full') === k ? 'on' : ''}" aria-checked="${(x.plan === 'train' ? 'train' : 'full') === k}" title="${k === 'train' ? 'بدون دروس التأسيس واختباراتها ومذكرتي التأسيس' : 'كل المحتوى'}">${t}</button>`).join('')}${x.fu ? `<small>اشترى «التدريب»، والتأسيس مفتوح له لين ${admDay(x.fu)}</small>` : !x.pkg ? '<small>مشترك من قبل الباقات: كل المحتوى</small>' : ''}</span>`; })()}</span>
+          <span class="sbpk" role="radiogroup" aria-label="باقة ${esc(nm(x))}"><span class="sbpk-l" aria-hidden="true">📦</span>${[['train', 'التدريب والمحاكيات'], ['full', 'التأسيس الكمي واللفظي + التدريب']].map(([k, t]) => `<button type="button" role="radio" data-pk="${k}" class="${(x.plan === 'train' ? 'train' : 'full') === k ? 'on' : ''}" aria-checked="${(x.plan === 'train' ? 'train' : 'full') === k}" title="${k === 'train' ? 'بدون دروس التأسيس واختباراتها ومذكرتي التأسيس' : 'كل المحتوى'}">${t}</button>`).join('')}${x.fu ? `<small>اشترى «التدريب والمحاكيات»، والتأسيس مفتوح له لين ${admDay(x.fu)}</small>` : !x.pkg ? '<small>مشترك من قبل الباقات: كل المحتوى</small>' : ''}</span>`; })()}</span>
       <span class="sbend">${x.end ? '<button type="button" class="btn sm ghost" data-restore>↩️ إرجاع الاشتراك</button><button type="button" class="btn sm gone" data-gone title="احذفه من القوائم">🗑 حذف</button>' : '<button type="button" class="btn sm ghost dang" data-end>⛔ إنهاء الاشتراك</button>'}</span></div>`;
     const lifeLine = !LF ? '' : `<div class="rgsync${LF.on ? '' : ' warn'} sblife"><span>${LF.on ? `⏰ الإنهاء التلقائي شغّال: اللي تخلص مدته وما يجدّد ينتهي اشتراكه بعد ${LF.grace ? arDays(LF.grace) : 'نهاية المدة على طول'} (${LF.types.map(t => SUB_N[t] ? SUB_N[t][1] : t).join('، ')}).` : '⏰ الإنهاء التلقائي مطفي: اللي تخلص مدته يبقى مشترك لين تنهيه أنت.'}${LF.remind ? ` الطالب يتذكّر بالتجديد قبل النهاية بـ${arDays(LF.remind)}.` : ''}</span><a class="lnk" href="#admin-settings">⚙️ غيّر الإعداد</a></div>`;
     W.innerHTML = `<div class="stf subs">
@@ -7051,7 +7348,7 @@
       ${B && B.n ? `<div class="rgsync warn sbundo"><span>⛔ أنهيت كل الاشتراكات ${fmtD(B.at)}، واللي باقي اشتراكهم منتهي منها ${nStu(B.n)}.</span><button type="button" class="lnk" id="sbundo">↩️ تراجع وأرجعهم</button></div>` : ''}
       <div class="abar"><input id="sbq" type="search" placeholder="ابحث بالاسم أو الإيميل أو اليوزر…" value="${esc(ADM.sq)}">${f !== 'all' ? `<button type="button" class="btn sm ghost" id="sball">عرض الكل (${all.length})</button>` : ''}</div>
       <div class="slist">${list.length ? list.map(row).join('') : `<div class="sempty">${q ? 'لا نتائج' : 'ما فيه طلاب هنا'}</div>`}</div>
-      <p class="mut sbnote">اللي يدفع من الموقع يطلع «دفع إلكتروني» لحاله وبالباقة اللي دفعها. واللي تضيفه من «➕ إضافة يدوية» يطلع بالنوع والباقة اللي تختارهم هناك. كل المشتركين يشوفون مقاطع الشرح داخل الموقع. 📦 باقة «التدريب» بدون التأسيس (دروس التأسيس واختباراتها ومذكرتي التأسيس)، و«التأسيس والتدريب» تفتح كل شي.</p>
+      <p class="mut sbnote">اللي يدفع من الموقع يطلع «دفع إلكتروني» لحاله وبالباقة اللي دفعها. واللي تضيفه من «➕ إضافة يدوية» يطلع بالنوع والباقة اللي تختارهم هناك. كل المشتركين يشوفون مقاطع الشرح داخل الموقع. 📦 باقة «التدريب والمحاكيات» بدون التأسيس (دروس التأسيس واختباراتها ومذكرتي التأسيس)، و«التأسيس الكمي واللفظي + التدريب» تفتح كل شي.</p>
       <section class="sbdz" aria-labelledby="sbdzh"><div class="sbdzt"><h3 id="sbdzh">⛔ إنهاء كل الاشتراكات</h3><p>ينهي اشتراك كل الطلاب دفعة وحدة: يطلعون من الموقع فوراً، ولو دخلوا مرة ثانية يدخلون بالحساب المجاني. أنت والمشرفين ما تتأثرون، وتقدر تتراجع بعدها.</p></div>
         <button type="button" class="btn sm danger" id="sbendall"${all.some(on) ? '' : ' disabled'}>⛔ إنهاء كل الاشتراكات</button></section></div>`;
     W.querySelectorAll('[data-sf]').forEach(b => b.onclick = () => { ADM.sf = ADM.sf === b.dataset.sf ? 'all' : b.dataset.sf; paintSubs(); });
@@ -7062,9 +7359,9 @@
     W.querySelectorAll('.sbrow').forEach(r => { const x = all.find(y => y.email === r.dataset.e); if (!x) return;
       r.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { const t = b.dataset.t; if (t === x.t || x.end) return; save(x, { t }, { t: x.t }, `${nm(x)}: ${SUB_N[t][0]} ${SUB_N[t][1]} ✓`); });
       r.querySelectorAll('[data-pk]').forEach(b => b.onclick = async () => { const k = b.dataset.pk, cur = x.plan === 'train' ? 'train' : 'full'; if (k === cur && x.pkg && !x.fu) return;   // 📦 باقة الطالب بيد المالك
-        if (k === 'train' && !await QGDlg.confirm(`تحوّل ${nm(x)} لباقة «التدريب»؟\nتنقفل عنه دروس التأسيس واختباراتها ومذكرتا التأسيس من الحين، والباقي يبقى مفتوح.`, { ok: 'حوّله للتدريب' })) return;
+        if (k === 'train' && !await QGDlg.confirm(`تحوّل ${nm(x)} لباقة «التدريب والمحاكيات»؟\nتنقفل عنه دروس التأسيس واختباراتها ومذكرتا التأسيس من الحين، والباقي يبقى مفتوح.`, { ok: 'حوّله للتدريب' })) return;
         const old = { pkg: x.pkg, plan: x.plan, fu: x.fu }; Object.assign(x, { pkg: k, plan: k, fu: 0 }); paintSubs();
-        try { await admCall({ op: 'adm_sub_pkg', email: x.email, pkg: k }); toast(`${nm(x)}: باقة «${k === 'train' ? 'التدريب' : 'التأسيس والتدريب'}» ✓`); ADM.home = null; } catch (e) { Object.assign(x, old); paintSubs(); toast('ما انحفظ: ' + e.message); } });
+        try { await admCall({ op: 'adm_sub_pkg', email: x.email, pkg: k }); toast(`${nm(x)}: باقة «${k === 'train' ? 'التدريب والمحاكيات' : 'التأسيس الكمي واللفظي + التدريب'}» ✓`); ADM.home = null; } catch (e) { Object.assign(x, old); paintSubs(); toast('ما انحفظ: ' + e.message); } });
       const e1 = r.querySelector('[data-end]'); if (e1) e1.onclick = async () => { const at = await subEndOne(x.email, nm(x)); if (at) { x.end = at; x.eb = ''; paintSubs(); } };
       const g1 = r.querySelector('[data-gone]'); if (g1) g1.onclick = async () => { g1.disabled = true; if (await subGoneOne(x.email, nm(x))) { ADM.subs = all.filter(y => y.email !== x.email); ADM.list = null; paintSubs(); } else g1.disabled = false; };
       const r1 = r.querySelector('[data-restore]'); if (r1) r1.onclick = async () => { if (await subRestoreOne(x.email, nm(x))) { x.end = 0; x.eb = ''; if (B) B.n = all.filter(y => y.end && y.eb === B.batch).length; ADM.subs = null; renderSubs(); } };
@@ -7643,7 +7940,7 @@
     $('#engs').onchange = e => { ENGF.s = e.target.value; paintEng(); };
   }
   // 🛡 v126: الضمان في التقرير الشامل — 90: حل كل أسئلة الأقسام الـ14 والنماذج الـ14 (عنده نتيجة لكل واحد = خلّص محاولة كاملة)
-  //   · 95 (باقة «التأسيس والتدريب»): ونفسها + شاهد كل دروس التأسيس (كل درس عند أي مدرس: ss/ts المهارات 5، sf/tf الدروس 24، af/tb اللفظي 4) من vw المتزامن
+  //   · 95 (باقة «التأسيس الكمي واللفظي + التدريب»): ونفسها + شاهد كل دروس التأسيس (كل درس عند أي مدرس: ss/ts المهارات 5، sf/tf الدروس 24، af/tb اللفظي 4) من vw المتزامن
   function grtRpt(d) {
     const done = new Set((d.results || []).map(r => r.set_id)), q = [], v = [];
     for (let i = 1; i <= 14; i++) { if (!done.has('q' + i)) q.push(i); if (!done.has('v' + i)) v.push(i); }
@@ -7659,7 +7956,7 @@
     return `<section class="rpcard"><div class="rph"><h2>🛡 الضمان</h2><span class="mut">من نتائجه المحفوظة والدروس اللي شاهدها كاملة (من نسخة 126 تنزامن مع حسابه)</span></div><div class="rptbl eng-rpt">
       ${li('حل كل الأقسام والنماذج (ضمان 90)', `${st(t90)} الكمي ${14 - q.length} من 14 · اللفظي ${14 - v.length} من 14${q.length ? ` <small>(باقي الأقسام ${q.join('، ')})</small>` : ''}${v.length ? ` <small>(باقي النماذج ${v.join('، ')})</small>` : ''}`)}
       ${li('خلّص التأسيس كامل (ضمان 95)', `${st(f95)} شاهد ${33 - miss.length} من 33 درس${miss.length && miss.length <= 12 ? ` <small>(باقي: ${miss.join('، ')})</small>` : ''}`)}
-      ${li('باقته', pk === 'full' ? '«التأسيس والتدريب»: ضمان 95 يشمله' : pk === 'train' ? '«التدريب»: ضمان 90 بس' : 'قبل الباقات (كل المحتوى مفتوح)')}
+      ${li('باقته', pk === 'full' ? '«التأسيس الكمي واللفظي + التدريب»: ضمان 95 يشمله' : pk === 'train' ? '«التدريب والمحاكيات»: ضمان 90 بس' : 'قبل الباقات (كل المحتوى مفتوح)')}
       </div></section>`;
   }
   // 🔤 قسم الإنجليزي في التقرير الشامل (من نفس البيانات)
@@ -7776,7 +8073,7 @@
     const T = m.T, live = !m.end || now < m.end, n = (v, t, cls) => `<div${cls ? ` class="${cls}"` : ''}><b>${v}</b><span>${t}</span></div>`;
     const orow = r => { const bad = r.st === 'refund'; return `<div class="mk-o${bad ? ' bad' : ''}">
         <span class="mk-od"><b>${mkDay(r.at)}</b><small>#<bdi>${esc(r.ref)}</bdi></small></span>
-        <span class="mk-ok"><b>${MK_KIND[r.kind] || esc(r.kind)}</b><small>${r.pkg === 'full' ? 'التأسيس والتدريب' : 'التدريب'}${r.months ? ' · ' + mArA(r.months) : ''} · ${esc(MK_PMA[r.pm] || r.pm || '—')}${r.email ? ` · <bdi class="ltr">${esc(r.email)}</bdi>` : r.on ? '' : ' · ما تفعّل'}</small></span>
+        <span class="mk-ok"><b>${MK_KIND[r.kind] || esc(r.kind)}</b><small>${r.pkg === 'full' ? 'التأسيس الكمي واللفظي + التدريب' : 'التدريب والمحاكيات'}${r.months ? ' · ' + mArA(r.months) : ''} · ${esc(MK_PMA[r.pm] || r.pm || '—')}${r.email ? ` · <bdi class="ltr">${esc(r.email)}</bdi>` : r.on ? '' : ' · ما تفعّل'}</small></span>
         <span class="mk-ov"><b>${mkM(r.amt)}</b><small>${r.disc ? 'قبل الخصم ' + mkM(r.total) : 'دفع'}</small></span>
         <span class="mk-ov"><b>${bad ? '—' : mkM(r.fee + r.fv)}</b><small>${bad ? 'الرسوم' : mkM(r.fee) + ' + ضريبة ' + mkM(r.fv)}</small></span>
         <span class="mk-ov"><b>${bad ? '—' : mkM(r.net)}</b><small>الصافي</small></span>
@@ -7817,7 +8114,7 @@
   }
   function mkFeesForm(D) {
     const F = D.fees || {}, val = (k, i) => esc(String((F[k] || [0, 0])[i]));
-    return `<form class="mk-f mk-ff" id="mkfeesf"><p class="mut w2">من حسابك في سلة (طرق الدفع ← مدفوعات سلة، 27 نوفمبر 2026): نسبة من المبلغ + مبلغ ثابت، وسلة تخصم فوقها ضريبة على الرسوم نفسها. آبل باي «نفس رسوم البطاقة المستخدمة»، وسلة ما تقول أي بطاقة، فينحسب مثل البطاقة الائتمانية. التحويل البنكي بدون رسوم. لو تغيّرت الرسوم عدّلها هنا، والحساب يتعدّل لكل الطلبات.</p>
+    return `<form class="mk-f mk-ff" id="mkfeesf"><p class="mut w2">من حسابك في سلة (طرق الدفع ← مدفوعات سلة، 27 نوفمبر 2026): نسبة من المبلغ + مبلغ ثابت. ما فيه ضريبة على الرسوم في منتجك (29 نوفمبر 2026)، فخانة «ضريبة على الرسوم» = 0، ولو تغيّر هذا عدّلها. آبل باي «نفس رسوم البطاقة المستخدمة»، وسلة ما تقول أي بطاقة، فينحسب مثل البطاقة الائتمانية. التحويل البنكي بدون رسوم. لو تغيّرت الرسوم عدّلها هنا، والحساب يتعدّل لكل الطلبات.</p>
       ${MK_FEE.map(([k, t]) => `<div class="mk-fr w2"><b>${t}</b><label><span>النسبة %</span><input name="${k}_p" type="number" min="0" max="15" step="0.01" value="${val(k, 0)}"></label><label><span>ثابت (ريال)</span><input name="${k}_f" type="number" min="0" max="10" step="0.01" value="${val(k, 1)}"></label></div>`).join('')}
       <label><span>ضريبة على الرسوم %</span><input name="vat" type="number" min="0" max="30" step="0.5" value="${esc(String(F.vat))}"></label>
       <div class="mk-fa w2"><button type="submit" class="btn sm">حفظ الرسوم</button></div></form>`;
@@ -7864,7 +8161,7 @@
   // 🎁 شهر مجاناً للكل: الحساب قبل (adm_ann_dry، ما يكتب شي) + تأكيد بكتابة العدد · 🧪 تجربة = حسابه هو بس (الهدية فيها ما تغيّر أي تاريخ)
   // معاينة حيّة (جوال / كمبيوتر + شكل التنبيه + وش يصير في تطبيق Google Play) · السجل: كم وصلهم، كم فتحوه، كم ضغطوا الزر، التنبيهات · المسودة في sessionStorage.qg_anf
   const AN_TPL = {
-    medad: ['🎁 مداد بلس', { emo: '🎁', title: 'شهر «مداد بلس» مجاناً لك', body: 'اشتراكك في Q-Guide معه شهر مجاني في «مداد بلس»: دفتر تكتب فيه بالقلم وتحل على ملفات PDF.\nادخل مداد بنفس إيميلك في Q-Guide ويتفعّل لك الشهر.', btn: 'افتح مداد', to: 'x', url: 'https://medad.website', pay: 1 }],
+    lwb: ['📘 المذكرة تحت الشرح', { emo: '📘', title: 'حل المذكرة تحت الشرح مباشرة', body: 'تحت كل مقطع شرح صارت صفحات المذكرة اللي تخص نفس الدرس.\nشاهد الشرح، وحل تحته بالقلم، وعلّم كل صفحة تخلّصها.', btn: 'افتح الشرح', to: '#sharh', url: '', pay: 0 }],
     feat: ['🆕 ميزة جديدة', { emo: '🆕', title: 'جديد في Q-Guide', body: '', btn: '', to: '#', url: '', pay: 0 }],
     rem: ['⏰ تذكير', { emo: '⏰', title: 'لا تنسى خطتك اليوم', body: 'كم سؤال اليوم يقرّبك من درجتك. افتح خطتك وكمّل من وين وقفت.', btn: 'افتح خطتي', to: '#plan', url: '', pay: 0 }],
     blank: ['✍️ فاضي', { emo: '📣', title: '', body: '', btn: '', to: '#', url: '', pay: 0 }],
@@ -7872,11 +8169,11 @@
   const AN_EMO = ['📣', '🎁', '🆕', '⏰', '🎉', '📚'];
   const AN_TO = [['#', 'الرئيسية'], ['#me', 'ملفي'], ['#plan', 'خطتي'], ['#advisor', 'مرشدي'], ['#sharh', 'الشرح والمدرسين'], ['#words', 'كلماتي'], ['#skills', 'مهاراتي'], ['#wb-q', 'مذكرة الكمي'], ['#wb-v', 'مذكرة اللفظي'], ['#arena', 'الساحة'], ['#board', 'لوحة الصدارة'], ['x', '🔗 رابط برّا الموقع']];
   const AN_DAYS = [[3, '3 أيام'], [7, 'أسبوع'], [14, 'أسبوعين'], [30, 'شهر']];
-  const AN_AUD = { test: ['🧪 تجربة', ''], all: ['👥 كل المشتركين', ''], train: ['📦 باقة التدريب', ''], full: ['📦 التأسيس والتدريب', 'ومعهم القدامى'] };
-  const AN_AUD_T = { test: 'حسابك أنت بس', all: 'كل المشتركين', train: 'باقة التدريب', full: 'التأسيس والتدريب' };
+  const AN_AUD = { test: ['🧪 تجربة', ''], all: ['👥 كل المشتركين', ''], train: ['📦 باقة التدريب والمحاكيات', ''], full: ['📦 التأسيس الكمي واللفظي + التدريب', 'ومعهم القدامى'] };
+  const AN_AUD_T = { test: 'حسابك أنت بس', all: 'كل المشتركين', train: 'باقة التدريب والمحاكيات', full: 'التأسيس الكمي واللفظي + التدريب' };
   const AN_PRICE = /ريال|﷼|ر\.\s?س|\bSAR\b|\briyals?\b|[0-9٠-٩]\s*[%٪]|[%٪]\s*[0-9٠-٩]|خصم|تخفيض|سعر/i;   // نفس الخادم (ann.js PRICE_RE): سعر أو خصم = ما يطلع في التطبيق
   const anKey = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
-  const AN0 = () => Object.assign({ tab: 'a', tpl: 'medad', aud: 'test', over: 0, push: 1, days: 14, pv: 'm', months: 1, line: '', gaud: 'test', gover: 0, gpush: 1, k: anKey(), gk: anKey() }, AN_TPL.medad[1]);
+  const AN0 = () => Object.assign({ tab: 'a', tpl: 'lwb', aud: 'test', over: 0, push: 1, days: 14, pv: 'm', months: 1, line: '', gaud: 'test', gover: 0, gpush: 1, k: anKey(), gk: anKey() }, AN_TPL.lwb[1]);
   let ANF = (() => { try { const v = JSON.parse(sessionStorage.getItem('qg_anf') || 'null'); if (v && v.k && v.gk) return Object.assign(AN0(), v); } catch (e) {} return AN0(); })();
   let ANDRY = null, ANDT = 0, ANBUSY = false;
   const anSave = () => { try { sessionStorage.setItem('qg_anf', JSON.stringify(ANF)); } catch (e) {} };
@@ -7938,7 +8235,7 @@
       <div class="bc-blk"><span class="bc-lb">الأيقونة</span><div class="bc-emo" role="radiogroup" aria-label="الأيقونة">${AN_EMO.map(e => `<button type="button" role="radio" aria-checked="${F.emo === e}" data-anemo="${e}" class="${F.emo === e ? 'on' : ''}">${e}</button>`).join('')}</div></div>
       <label class="bc-in"><span>العنوان <small dir="ltr" id="anc-title">${anLen(F.title)} / 60</small></span><input name="title" maxlength="80" value="${esc(F.title)}" placeholder="مثلاً: جديد في Q-Guide" dir="auto"></label>
       <label class="bc-in"><span>النص <small dir="ltr" id="anc-body">${anLen(F.body)} / 400</small></span><textarea name="body" rows="4" maxlength="500" placeholder="اكتب اللي تبي توصله للطلاب" dir="auto">${esc(F.body)}</textarea></label>
-      <div class="bc-row2"><label class="bc-in"><span>زر (اختياري)</span><input name="btn" maxlength="30" value="${esc(F.btn)}" placeholder="مثلاً: افتح مداد" dir="auto"></label>
+      <div class="bc-row2"><label class="bc-in"><span>زر (اختياري)</span><input name="btn" maxlength="30" value="${esc(F.btn)}" placeholder="مثلاً: افتح الشرح" dir="auto"></label>
         <label class="bc-in"><span>يفتح</span><select name="to">${AN_TO.map(([v, t]) => `<option value="${v}"${F.to === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>
       ${ext ? `<label class="bc-in"><span>الرابط</span><input name="url" dir="ltr" inputmode="url" maxlength="300" value="${esc(F.url)}" placeholder="https://"></label>` : ''}
       <label class="bc-chk"><input type="checkbox" name="pay"${F.pay ? ' checked' : ''}><span>🛒 فيه شراء أو اشتراك مدفوع<small>قوقل بلاي يمنع الشراء داخل التطبيق: في تطبيق Google Play يطلع الإعلان بدون الزر.</small></span></label>
@@ -8550,10 +8847,10 @@ ${waBox()}
       <form class="sadd" id="madd" autocomplete="off"><h3>➕ إضافة مشتركين</h3>
         <div class="sgrid"><label class="wide"><span>إيميلات Google — كل إيميل في سطر، وتقدر تكتب اسم الطالب بعد الإيميل</span><textarea id="m_em" rows="5" dir="ltr" spellcheck="false" placeholder="ahmed@gmail.com أحمد محمد&#10;sara@gmail.com"></textarea></label></div>
         <div class="sroles" role="radiogroup" aria-label="نوع اشتراكهم">${[['free', '🎁 مجاني', 'هدية أو استثناء، بدون دفع'], ['bank', '🏦 تحويل بنكي', 'حوّل لك المبلغ على حسابك']].map(([v, b, t]) => `<label class="ropt"><input type="radio" name="m_sub" value="${v}" ${(ADM.msub === 'bank' ? 'bank' : 'free') === v ? 'checked' : ''}><span><b>${b}</b><small>${t}</small></span></label>`).join('')}</div>
-        <div class="sroles" role="radiogroup" aria-label="باقتهم">${[['train', '📦 التدريب · ' + mArA(PKM.train), 'كل شي ما عدا التأسيس'], ['full', '📦 التأسيس والتدريب · ' + mArA(PKM.full), 'كل المحتوى مع دروس التأسيس']].map(([v, b, t]) => `<label class="ropt"><input type="radio" name="m_pkg" value="${v}" ${(ADM.mpkg === 'full' ? 'full' : 'train') === v ? 'checked' : ''}><span><b>${b}</b><small>${t}</small></span></label>`).join('')}</div>
+        <div class="sroles" role="radiogroup" aria-label="باقتهم">${[['train', '📦 التدريب · ' + mArA(PKM.train), 'كل شي ما عدا التأسيس'], ['full', '📦 التأسيس الكمي واللفظي + التدريب · ' + mArA(PKM.full), 'كل المحتوى مع دروس التأسيس']].map(([v, b, t]) => `<label class="ropt"><input type="radio" name="m_pkg" value="${v}" ${(ADM.mpkg === 'full' ? 'full' : 'train') === v ? 'checked' : ''}><span><b>${b}</b><small>${t}</small></span></label>`).join('')}</div>
         <div class="acts"><button class="btn gold" type="submit" id="m_go" disabled>إضافة</button><span class="mcnt" id="m_cnt"></span></div>
         ${resHtml}
-        <p class="mnote">مدة الاشتراك تبدأ من الحين: شهر لباقة «التدريب» وشهرين لباقة «التأسيس والتدريب»، وتقدر تغيّر الباقة أو التاريخ بعدين من «الاشتراكات». يدخلون الموقع فوراً بنفس إيميل Google، وما يحتاج تضيفهم في الشيت. المذكرة تطلع لهم داخل الموقع (التفاعلية والمحلولة).</p></form>
+        <p class="mnote">مدة الاشتراك تبدأ من الحين: شهر لباقة «التدريب والمحاكيات» وشهرين لباقة «التأسيس الكمي واللفظي + التدريب»، وتقدر تغيّر الباقة أو التاريخ بعدين من «الاشتراكات». يدخلون الموقع فوراً بنفس إيميل Google، وما يحتاج تضيفهم في الشيت. المذكرة تطلع لهم داخل الموقع (التفاعلية والمحلولة).</p></form>
       <h3 class="sh">المضافون من اللوحة <small>${M.length}</small></h3>
       ${M.length > 8 ? `<div class="abar"><input id="mq" type="search" placeholder="ابحث بالاسم أو الإيميل…" value="${esc(ADM.mq)}"></div>` : ''}
       <div class="slist">${list.length ? list.map(row).join('') : `<div class="sempty">${M.length ? 'لا نتائج' : 'ما أضفت أحد بعد — اكتب الإيميلات فوق واضغط «إضافة».'}</div>`}</div></div>`;
@@ -8566,7 +8863,7 @@ ${waBox()}
       e.preventDefault(); const p = parseMembers(ta.value); if (!p.items.length) return;
       go.disabled = true; go.textContent = 'جارٍ الإضافة…';
       const sub = ((W.querySelector('input[name=m_sub]:checked') || {}).value) || 'free'; ADM.msub = sub;
-      const pkg = ((W.querySelector('input[name=m_pkg]:checked') || {}).value) === 'full' ? 'full' : 'train'; ADM.mpkg = pkg;   // 📦 الباقة: التدريب (شهر) أو التأسيس والتدريب (شهرين)
+      const pkg = ((W.querySelector('input[name=m_pkg]:checked') || {}).value) === 'full' ? 'full' : 'train'; ADM.mpkg = pkg;   // 📦 الباقة: التدريب (شهر) أو التأسيس الكمي واللفظي + التدريب (شهرين)
       try { const r = await admCall({ op: 'adm_members_add', items: p.items, sub, pkg });
         ADM.draft = p.bad.join('\n'); ADM.members = (await admCall({ op: 'adm_members_list' })).members; ADM.list = null; ADM.subs = null;
         toast(r.added.length ? 'تمت الإضافة ✓' : r.restored && r.restored.length ? '↩️ رجع اشتراكهم ✓' : 'ما فيه إيميلات جديدة'); app.innerHTML = admTop('members'); bindCtl(); $('#admref').onclick = () => { ADM.members = null; renderMembers(); }; paintMembers(r);
@@ -8650,7 +8947,7 @@ ${waBox()}
   const RQ = (a, b, m) => pr(_T`مراجعة الكمي، الأقسام ${rng(a, b)}: أعد حل الأسئلة اللي أخطأت فيها`, [WQ], m);
   const RV = (a, b, m) => pr(_T`مراجعة اللفظي، النماذج ${rng(a, b)}: أعد حل الأسئلة اللي أخطأت فيها`, [WV], m);
   const FINAL = m => [[RQ(1, 7, m), RV(1, 7, m)], [RQ(8, 14, m), RV(8, 14, m)]];   // آخر يومين
-  const taskMin = t => t.k === 'q' || t.k === 'v' ? 60 : t.k === 'r' ? t.m : 0;
+  const taskMin = t => t.k === 'q' || t.k === 'v' ? 60 : t.k === 'r' || t.k === 'f' ? t.m : 0;
   const durLabel = m => { const h = Math.round(m / 30) / 2, w = Math.floor(h), half = h % 1 ? ' ونص' : '';   // i18n:skip
     if (EN) return !h ? 'Rest' : !w ? '≈ 30 min' : '≈ ' + (h % 1 ? h + ' hours' : enN(w, 'hour', 'hours'));
     return !h ? 'راحة' : !w ? '≈ 30 دقيقة' : '≈ ' + (w === 1 ? 'ساعة' : w === 2 ? 'ساعتين' : w + (w <= 10 ? ' ساعات' : ' ساعة')) + half; };   // i18n:skip
@@ -8683,6 +8980,30 @@ ${waBox()}
         d.push({ n: 25, tasks: [pq(13), pv(13)], w: 4 }, { n: 26, tasks: [pq(14), pv(14)], w: 4 });
         FINAL(60).forEach((t, j) => d.push({ n: 27 + j, tasks: t, w: 4 })); return timed(d); } },
   ];
+  // 🧱 خطط التأسيس + التدريب (المالك 29 نوفمبر 2026: «خلها تكون نفس خطط التدريب الخطة المريحة القوية وكذا»): نفس الأسماء الأربعة + التأسيس كامل أول
+  //    كل يوم مكتوب برموز: L تحديد المستوى · sN مهارة · fN درس تأسيس كمي · aN درس تأسيس لفظي · qN قسم · vN نموذج
+  //    R1 مراجعة التأسيس · R2 مراجعة الأخطاء · R3 الاثنين · X راحة · F1/F2 مراجعة آخر يومين · f:1 = خطة فيها تأسيس (مقفلة على باقة التدريب بس)
+  const PFT = { L: () => ({ k: 'f', m: 30, lv: 1, s: _T('تحديد المستوى'), t: _T('اختبار تحديد المستوى: 20 سؤال تعرف منها مستواك'), links: [['#level', _T('🧭 ابدأ الاختبار')]] }),
+    s: i => ({ k: 'f', m: 30, s: qsName(i), t: _T`مهارة ${i}: ${qsName(i)}`, links: [['#watch-ss' + i, _T('🎬 الشرح')]] }),
+    f: i => ({ k: 'f', m: 60, s: qrName(i), t: _T`تأسيس الكمي، الدرس ${i}: ${qrName(i)}`, links: [['#watch-sf' + i, _T('🎬 الشرح')], ['#wb-tq@' + QR_L[i - 1][2], _T('📘 قواعد الدرس')]] }),
+    a: i => ({ k: 'f', m: 60, fq: i, s: PART_AR[i], t: _T`تأسيس اللفظي، الدرس ${i}: ${PART_AR[i]}`, links: [['#watch-af' + i, _T('🎬 الدرس')], ['#fq-' + i, _T('📝 اختبار الدرس')]] }),
+    q: pq, v: pv,
+    R1: () => pr(_T('مراجعة: أعد اختبارات التأسيس اللي ما نجحت فيها، وراجع قواعد دروس هالأسبوع'), [['#wb-tq', _T('📘 مذكرة تأسيس الكمي')]]),
+    R2: () => pr(_T('مراجعة: أعد حل الأسئلة اللي أخطأت فيها هالأسبوع'), [WQ, WV]),
+    R3: () => pr(_T('مراجعة: قواعد دروس التأسيس هالأسبوع، وأعد حل الأسئلة اللي أخطأت فيها'), [['#wb-tq', _T('📘 مذكرة تأسيس الكمي')], WQ, WV]) };
+  function fDays(code, fm) { const d = [];
+    code.split(' ').forEach((c, j) => { const n = j + 1, w = Math.ceil(n / 7);
+      if (c === 'X') d.push({ n, time: _T('راحة'), tasks: [{ k: 'rest', t: _T('يوم راحة: استرجع نشاطك') }], w });
+      else if (c === 'F1' || c === 'F2') d.push({ n, tasks: FINAL(fm)[+c[1] - 1], w });
+      else d.push({ n, w, tasks: c.split('+').map(x => /^R\d$|^L$/.test(x) ? PFT[x]() : PFT[x[0]](+x.slice(1))) }); });
+    return timed(d); }
+  const PFHEAD = F => F ? _T('<h2 style="margin:26px 0 4px">🧱 خطط التأسيس + التدريب</h2><p class="mut" style="margin:0">تبدأ من الأساس: 5 مهارات و24 درس تأسيس كمي و4 دروس تأسيس لفظي، بعدها الأقسام والنماذج.</p>') : _T('<h2 style="margin:20px 0 4px">📘 خطط التدريب</h2><p class="mut" style="margin:0">الأقسام الكمية الـ14 والنماذج اللفظية الـ14 مباشرة.</p>');
+  const PFCONT = _T('5 مهارات · 24 درس تأسيس كمي · 4 دروس تأسيس لفظي · 14 قسم كمي · 14 نموذج لفظي');
+  PLANS.push(
+    { id: 'fstrong', f: 1, name: _T('الخطة القوية مع التأسيس'), days: 14, daily: _T('حوالي 5 ساعات يومياً'), fit: _T('للي اختباره بعد أسبوعين وعنده وقت كامل'), content: PFCONT, rev: 2, build() { return fDays('L+s1+s2+s3+s4+s5+f1+a1 f2+f3+a2+f4+f5 a3+f6+f7+a4+f8 f9+f10+f11+f12+f13 f14+f15+f16+f17+f18 f19+f20+f21+f22+f23 f24+q1+v1+q2 v2+q3+v3+q4+v4 q5+v5+q6+v6+q7 v7+q8+v8+q9+v9 q10+v10+q11+v11+q12 v12+q13+v13+q14+v14 F1 F2', 90); } },
+    { id: 'fintense', f: 1, name: _T('الخطة المكثفة مع التأسيس'), days: 21, daily: _T('حوالي 3 ساعات يومياً'), fit: _T('للي اختباره بعد 3 أسابيع'), content: PFCONT, rev: 2, build() { return fDays('L+s1+s2+s3+s4+s5 f1+a1+f2 f3+a2+f4 f5+a3+f6 f7+a4+f8+f9 f10+f11+f12 f13+f14+f15 f16+f17+f18 f19+f20+f21 f22+f23+f24 q1+v1+q2 v2+q3+v3 q4+v4+q5 v5+q6+v6 q7+v7+q8+v8 q9+v9+q10 v10+q11+v11 q12+v12+q13 v13+q14+v14 F1 F2', 90); } },
+    { id: 'fbalanced', f: 1, name: _T('الخطة المتوازنة مع التأسيس'), days: 45, daily: _T('حوالي ساعتين يومياً · يوم مراجعة ويوم راحة كل أسبوع'), fit: _T('الأنسب لأغلب الطلاب'), content: PFCONT, star: true, rev: 2, build() { return fDays('L+s1+s2+s3 s4+s5+f1 a1+f2 f3+a2 f4+f5 R1 X a3 f6+f7 a4+f8 f9+f10 f11+f12 R1 X f13+f14 f15+f16 f17+f18 f19+f20 f21+f22 R1 X f23 f24+q1 v1+q2 v2+q3 v3+q4 R3 X v4+q5 v5+q6 v6+q7 v7+q8 v8+q9 R2 X v9 q10+v10 q11+v11 q12+v12 q13+v13 R2 X q14+v14 F1 F2', 60); } },
+    { id: 'frelaxed', f: 1, name: _T('الخطة المريحة مع التأسيس'), days: 60, daily: _T('حوالي ساعة ونص يومياً · يوم مراجعة ويوم راحة كل أسبوع'), fit: _T('للي عنده دوام أو مدرسة: شهرين'), content: PFCONT, rev: 2, build() { return fDays('L+s1+s2 s3+s4+s5 f1 a1+f2 f3 R1 X a2 f4+f5 a3 f6+f7 a4 R1 X f8 f9+f10 f11 f12+f13 f14 R1 X f15 f16+f17 f18 f19+f20 f21 R1 X f22+f23 f24 q1 v1+q2 v2 R3 X q3+v3 q4 v4 q5+v5 q6 R2 X v6+q7 v7 q8 v8+q9 v9 R2 X q10+v10 q11 v11 q12+v12 q13 R2 X v13+q14 v14 F1 F2', 60); } });
   const PLAN_LS = 'qg_plan', PSEEN_LS = 'qg_plan_seen';
   function planState() { return lsGet(PLAN_LS, { id: '', done: {} }); }
   const planUp = p => (p && (p.up || p.started)) || 0;
@@ -8696,7 +9017,7 @@ ${waBox()}
     const days = plan.build(), done = st.done || {};
     const start = day0(st.started || Date.now()), end = addDays(start, plan.days - 1), today = day0();
     // المهمة تنعلّم ✓ لحالها: حل القسم كامل · يوم الراحة لما يجي تاريخه · المراجعة يعلّمها الطالب
-    const auto = (d, t) => t.set ? !!progGet(t.set).done : t.k === 'rest' ? addDays(start, d.n - 1) <= today : false;
+    const auto = (d, t) => t.set ? !!progGet(t.set).done : t.lv ? !!lsGet(LVL_LS, null) : t.fq ? ((fqGet()[t.fq] || {}).best || 0) >= FQ_PASS : t.k === 'rest' ? addDays(start, d.n - 1) <= today : false;
     const tDone = (d, i) => !!(done[d.n] && done[d.n][i]) || auto(d, d.tasks[i]);
     const dayDone = d => d.tasks.every((t, i) => tDone(d, i));
     const nDone = days.filter(dayDone).length, cur = days.find(d => !dayDone(d)) || null;
@@ -8778,15 +9099,15 @@ ${waBox()}
     if (!plan) {   // اختيار الخطة
       const today = day0(), endOf = p => addDays(today, p.days - 1);
       let rec = null;
-      if (live) { const fits = PLANS.filter(p => dayDiff(endOf(p), exT) >= 1); rec = fits.length ? fits.reduce((a, b) => b.days > a.days ? b : a) : PLANS[0]; }
+      let frec = null; if (live) { const best = L => { const fits = L.filter(p => dayDiff(endOf(p), exT) >= 1); return fits.length ? fits.reduce((a, b) => b.days > a.days ? b : a) : L[0]; }; rec = best(PLANS.filter(p => !p.f)); frec = best(PLANS.filter(p => p.f)); }
       const dl = live ? dayDiff(now, exT) : 0;
       W.innerHTML = _T`<div class="hero"><div><h1>اختر الخطة اللي تناسب وقتك</h1><p>كل خطة تمشي على مقاطع الشرح (14 كمي و14 لفظي): تشاهد المقطع ثم تحل قسمه هنا في المنصة، وآخر أيامها مراجعة على الأقسام والنماذج كلها. تقدر تغيّر الخطة في أي وقت.</p></div></div>
         <div class="exrow"><span class="exi" aria-hidden="true">🎯</span><div class="ext">${ex ? _T`<b>اختبارك ${fmtDay(exT)}</b><span>${live ? (dl ? _T`باقي ${dLabel(dl)}. علّمنا لك بالنجمة ⭐ الخطة اللي تلحق قبله` : _T('اختبارك اليوم! بالتوفيق')) : _T('الموعد المحفوظ مضى. حدّثه إذا عندك اختبار جديد')}</span>` : _T`<b>متى اختبارك؟</b><span>حدّد الموعد ونعلّم لك الخطة اللي تلحق قبله، ونعرض لك عدّاد تنازلي</span>`}</div><button class="btn sm ${ex ? 'ghost' : ''}" data-exam>${ex ? _T('تعديل الموعد') : _T('حدّد الموعد')}</button></div>
-        <div class="plans">${PLANS.map(p => { const star = rec ? p === rec : !live && p.star; const end = endOf(p); const f = live ? fitInfo(end, exT) : null;
-          return _T`<button class="pcard ${star ? 'star' : ''} ${f && f.c !== 'ok' ? 'late' : ''}" data-p="${p.id}">${star ? `<span class="pstar">⭐ ${rec ? _T('الأنسب لموعد اختبارك') : _T('الأنسب لأغلب الطلاب')}</span>` : ''}<span class="pn">${p.name}</span><span class="pdays">${p.days} يوماً</span><span class="pm">⏱ ${p.daily}</span><span class="pm">🔁 ${p.rev === 1 ? _T('آخر يوم') : _T('آخر يومين')} مراجعة للـ14 قسم والـ14 نموذج</span><span class="pm">🎯 ${p.fit}</span><span class="pm">🏁 تخلص ${fmtDay(end)}</span>${f ? `<span class="pfit ${f.c}">${f.c === 'ok' ? '✓' : '⚠'} ${f.t}</span>` : ''}<span class="btn">ابدأ هذه الخطة</span></button>`; }).join('')}</div>
+        ${[0, 1].map(F => PFHEAD(F) + '<div class="plans">' + PLANS.filter(p => !p.f === !F).map(p => { const R = p.f ? frec : rec, star = R ? p === R : !live && p.star; const end = endOf(p); const f = live ? fitInfo(end, exT) : null;
+          return _T`<button class="pcard ${star ? 'star' : ''} ${f && f.c !== 'ok' ? 'late' : ''}" data-p="${p.id}">${star ? `<span class="pstar">⭐ ${rec ? _T('الأنسب لموعد اختبارك') : _T('الأنسب لأغلب الطلاب')}</span>` : ''}<span class="pn">${p.name}</span><span class="pdays">${p.days} يوماً</span>${p.f ? _T('<span class="pm">🧱 التأسيس كامل أول، بعده الأقسام والنماذج</span>') : ''}<span class="pm">⏱ ${p.daily}</span><span class="pm">🔁 ${p.rev === 1 ? _T('آخر يوم') : _T('آخر يومين')} مراجعة للـ14 قسم والـ14 نموذج</span><span class="pm">🎯 ${p.fit}</span><span class="pm">🏁 تخلص ${fmtDay(end)}</span>${f ? `<span class="pfit ${f.c}">${f.c === 'ok' ? '✓' : '⚠'} ${f.t}</span>` : ''}<span class="btn">ابدأ هذه الخطة</span></button>`; }).join('') + '</div>').join('')}
         ${rec && dayDiff(endOf(rec), exT) < 1 ? _T`<div class="pverd bad">⚠ باقي على اختبارك ${dl ? dLabel(dl) : _T('أقل من يوم')} بس، وأقصر خطة 7 أيام. ابدأ بالخطة القوية وركّز على الأقسام اللي تحس إنك أضعف فيها.</div>` : ''}
         <div class="sum" style="margin-top:16px;text-align:start"><b>طريقة المذاكرة:</b> شاهد المقطع كاملاً ثم حل القسم نفسه هنا في المنصة مباشرة • اقرأ شرح كل سؤال أخطأت فيه، وأخطاؤك تنحفظ لك تلقائياً في «مراجعة أخطائي» • المهام تنعلّم ✓ لحالها لما تحل القسم • إذا فاتك يوم كمّل من مكانك ولا تحاول تعوّض يومين في يوم.</div>`;
-      W.querySelectorAll('.pcard').forEach(b => b.onclick = () => { planStart(b.dataset.p); renderPlan(); });
+      W.querySelectorAll('.pcard').forEach(b => b.onclick = () => { const P = PLANS.find(x => x.id === b.dataset.p); if (P && P.f && noFound()) { upDlg(_T('خطط التأسيس')); return; } planStart(b.dataset.p); renderPlan(); });
       bindExam(W, () => renderPlan({ keep: 1 }));
       return;
     }
@@ -8801,15 +9122,15 @@ ${waBox()}
     lsSet(PSEEN_LS, SN);
     const act = days.filter(d => !I.dayDone(d) || fresh.indexOf(d.n) >= 0), fin = days.filter(d => I.dayDone(d) && fresh.indexOf(d.n) < 0).reverse();   // «إنجازك»: الأحدث فوق (يطلع تحت الأيام الباقية مباشرة)
     const pct = I.pct, from = planPctShown != null && planPctShown !== pct && !calm ? planPctShown : pct; planPctShown = pct;
-    const icon = { q: '🔵', v: '🟢', r: '🟠', rest: '😴' };
-    const autoTip = { q: _T('انعلّمت لحالها لأنك حليت القسم'), v: _T('انعلّمت لحالها لأنك حليت النموذج'), rest: _T('يوم الراحة ينحسب لحاله لما يجي تاريخه') };
+    const icon = { q: '🔵', v: '🟢', r: '🟠', f: '🧱', rest: '😴' };
+    const autoTip = { q: _T('انعلّمت لحالها لأنك حليت القسم'), v: _T('انعلّمت لحالها لأنك حليت النموذج'), rest: _T('يوم الراحة ينحسب لحاله لما يجي تاريخه'), f: _T('انعلّمت لحالها لأنك خلّصتها') };
     const fit = live ? fitInfo(I.end, exT) : null;
     const lagT = !cur ? _T('خلّصت كل الأيام 🎉') : I.lag > 0 ? _T`<span class="fit warn">متأخر ${I.lag === 1 && !EN ? _T('يوم') : dLabel(I.lag)} عن الجدول</span>` : I.lag < 0 ? _T`<span class="fit ok">متقدم ${-I.lag === 1 && !EN ? _T('يوم') : dLabel(-I.lag)} عن الجدول 👏</span>` : cur.n === I.exp + 1 ? _T('<span class="fit ok">خلّصت مهام اليوم ✓</span>') : _T('<span class="fit ok">ماشي على الجدول ✓</span>');
     const leftT = I.left > 0 ? _T`باقي ${dLabel(I.left)}` : I.left === 0 ? _T('اليوم آخر يوم في الخطة') : _T`كان المفروض تخلص قبل ${dLabel(-I.left)}`;
     let verd = '';
     if (fit) verd = fit.c === 'ok' ? _T`✓ خطتك ${fit.t}${fit.gap >= 3 ? _T('. استغل الأيام الزيادة في مراجعة أخطائك') : _T('. التزم بالجدول عشان تلحق')}.`
       : fit.c === 'warn' ? _T('⚠ خطتك تخلص يوم اختبارك نفسه. حاول تسبق الجدول بيوم أو يومين.')
-      : (() => { const sh = PLANS.filter(p => p.days < plan.days && dayDiff(addDays(day0(), p.days - 1), exT) >= 1).sort((a, b) => b.days - a.days)[0]; return _T`⚠ خطتك ${fit.t}. ${sh ? _T`بدّل لـ«${sh.name}» (${dLabel(sh.days)})، أو ضاعف` : _T('حاول تضاعف')} بعض الأيام عشان تلحق.`; })();
+      : (() => { const sh = PLANS.filter(p => !p.f === !plan.f && p.days < plan.days && dayDiff(addDays(day0(), p.days - 1), exT) >= 1).sort((a, b) => b.days - a.days)[0]; return _T`⚠ خطتك ${fit.t}. ${sh ? _T`بدّل لـ«${sh.name}» (${dLabel(sh.days)})، أو ضاعف` : _T('حاول تضاعف')} بعض الأيام عشان تلحق.`; })();
     let lastW = 0;
     const dayHtml = d => { const wk = plan.days > 14 && d.w !== lastW ? _T`<div class="wk">الأسبوع ${d.w}</div>` : ''; lastW = d.w || lastW;
       const fr = fresh.indexOf(d.n) >= 0, isCur = cur && cur.n === d.n, isTod = d.n === I.tn;
