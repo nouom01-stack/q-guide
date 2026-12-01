@@ -18,6 +18,12 @@
   const L = i => 'ABCD'[i] || '';
   const SPARK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 2.6l1.95 5.45 5.45 1.95-5.45 1.95L11 17.4l-1.95-5.45L3.6 10l5.45-1.95z" fill="currentColor"/><path d="M18.6 14.2l.85 2.15 2.15.85-2.15.85-.85 2.15-.85-2.15-2.15-.85 2.15-.85z" fill="currentColor" opacity=".75"/></svg>';
   const SEND = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5m0 0l6-6m-6 6l6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const MIC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0v-5a3 3 0 0 1 3-3zM6 11.5a6 6 0 0 0 12 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>';
+  // 🎙️ v166 المحادثة الصوتية: assets/voice.js (QGV) يتحمّل أول ما تنفتح محادثة المرشد، ويتابع الرد أول بأول عن طريق VOX
+  const VSRC = ((document.currentScript && document.currentScript.src) || '/assets/ai.js').replace(/ai\.js(\?.*)?$/, 'voice.js?v=1');
+  let VOX = null, VLD = null;
+  const vload = () => VLD || (VLD = new Promise((ok, no) => { if (window.QGV) return ok(); const s = document.createElement('script'); s.src = VSRC; s.onload = ok; s.onerror = () => { VLD = null; no(); }; document.head.appendChild(s); }));
+  function vopen() { if (!W || W.C !== H) return; if (window.QGV) return QGV.open(); vload().then(() => window.QGV && W && W.C === H && QGV.open()).catch(() => {}); }
   const CAM = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.6A2.6 2.6 0 0 1 6.6 6h1.5l1.25-1.85c.3-.45.8-.7 1.3-.7h2.7c.5 0 1 .25 1.3.7L15.9 6h1.5A2.6 2.6 0 0 1 20 8.6v7.8a2.6 2.6 0 0 1-2.6 2.6H6.6A2.6 2.6 0 0 1 4 16.4z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="12" cy="12.3" r="3.3" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>';
   const leftTxt = n => window.QGL && QGL.en ? (n <= 0 ? 'No explanations left today' : n === 1 ? '1 explanation left today' : n + ' explanations left today')   // i18n:skip
     : n <= 0 ? 'خلص رصيد الشرح لليوم' : n === 1 ? 'باقي لك شرح واحد اليوم' : n === 2 ? 'باقي لك شرحين اليوم' : `باقي لك ${n} ${n <= 10 ? 'شروحات' : 'شرح'} اليوم`;   // i18n:skip
@@ -81,7 +87,7 @@
       <div class="qgai-ctx">${label.split(' · ').filter(Boolean).map(t => `<span class="${/✗/.test(t) ? 'bad' : /الصحيحة|correct/i.test(t) ? 'ok' : ''}">${esc(t)}</span>`).join('')}</div>
       <div class="qgai-log" aria-live="polite"></div>
       ${help ? '<div class="qgh-ctx" hidden></div>' : ''}
-      <form class="qgai-f" autocomplete="off">${help ? `<button type="button" class="qgh-cam" aria-label="${camL}" title="${camL}">${CAM}</button><input type="file" accept="image/*" hidden>` : ''}<textarea rows="1" maxlength="${help ? 1500 : 300}" aria-label="${help ? _T('اكتب سؤالك') : _T('اكتب سؤالك عن هذا السؤال')}"></textarea><button type="submit" class="qgai-s" aria-label="${_T('أرسل')}">${SEND}</button></form>
+      <form class="qgai-f" autocomplete="off">${help ? `<button type="button" class="qgh-cam" aria-label="${camL}" title="${camL}">${CAM}</button><input type="file" accept="image/*" hidden>` : ''}${help ? `<button type="button" class="qgh-mic" aria-label="${EN() ? 'Voice chat' : 'محادثة صوتية'}" title="${EN() ? 'Voice chat' : 'محادثة صوتية'}">${MIC}</button>` : ''}<textarea rows="1" maxlength="${help ? 1500 : 300}" aria-label="${help ? _T('اكتب سؤالك') : _T('اكتب سؤالك عن هذا السؤال')}"></textarea><button type="submit" class="qgai-s" aria-label="${_T('أرسل')}">${SEND}</button></form>
       <div class="qgai-ft"><span class="qgai-left"></span><span>${_T('المساعد ذكاء اصطناعي وممكن يغلط، والإجابة المعتمدة هي إجابة الدورة.')}</span></div>
     </section>`;
     document.body.appendChild(ov);
@@ -108,6 +114,7 @@
     if (help) {
       const inp = ov.querySelector('input[type=file]'); W.cam = () => { if (!C.busy) inp.click(); };
       ov.querySelector('.qgh-cam').onclick = W.cam;
+      ov.querySelector('.qgh-mic').onclick = vopen; vload().catch(() => {});   // نحمّله من الحين: ضغطة الطالب تفتح الصوت على طول (آيفون يبيها داخل الضغطة)
       inp.onchange = () => { const f = inp.files && inp.files[0]; inp.value = ''; if (f && /^image\//.test(f.type)) seek({ file: f }); };
       ta.addEventListener('paste', e => { const f = [...((e.clipboardData && e.clipboardData.files) || [])].find(x => /^image\//.test(x.type)); if (f && !C.busy) { e.preventDefault(); seek({ file: f }); } });   // لصق صورة (لقطة شاشة)
     }
@@ -117,6 +124,7 @@
     paint();
   }
   function close(quiet) {
+    if (W && window.QGV && QGV.on) QGV.close();
     if (!W) return; const w = W; W = null;   // الشرح اللي قاعد ينكتب يكمل بالخلفية، ولو فتح السؤال مرة ثانية يلقاه
     document.removeEventListener('keydown', w.onK); if (w.onH) window.removeEventListener('hashchange', w.onH); document.documentElement.classList.remove('qgai-lock');
     if (quiet) { w.ov.remove(); return; }
@@ -178,7 +186,7 @@
     // 🎓 v116 (طلب المالك 19 نوفمبر 2026: «ليه كل ذا؟ صور السؤال واكتب سؤالك بس، وحط هلا والاسم»): ترحيب بسطرين + زرّين بس
     if (m.r === 'w') { const P = (CFG.help && CFG.help.profile && CFG.help.profile()) || {}, n = P.name || '';
       return `<div class="qgai-m a qgh-w"><div class="qgai-tx"><b>${n ? _T`هلا ${esc(n)} 👋` : _T('هلا 👋')}</b><div class="qgai-l">${_T('أنا مرشدك الأكاديمي، أساعدك في أي شي.')}</div></div>
-        <div class="qgh-go"><button type="button" class="qgh-gb" data-go="cam"><span class="i" aria-hidden="true">📷</span><b>${_T('صوّر السؤال')}</b><small>${_T('من الكاميرا أو الصور')}</small></button><button type="button" class="qgh-gb" data-go="txt"><span class="i" aria-hidden="true">✍️</span><b>${_T('اكتب سؤالك')}</b><small>${_T('أو اطلب أي شي: خطة، جدول، نصيحة')}</small></button></div></div>`; }
+        <div class="qgh-go"><button type="button" class="qgh-vb" data-go="voice"><span class="vw" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span><b>${EN() ? 'Talk to me' : 'كلّمني بصوتك'}</b><small>${EN() ? 'Voice chat: speak and I answer out loud' : 'محادثة صوتية: تكلّم وأرد عليك بالصوت'}</small></span></button><button type="button" class="qgh-gb" data-go="cam"><span class="i" aria-hidden="true">📷</span><b>${_T('صوّر السؤال')}</b><small>${_T('من الكاميرا أو الصور')}</small></button><button type="button" class="qgh-gb" data-go="txt"><span class="i" aria-hidden="true">✍️</span><b>${_T('اكتب سؤالك')}</b><small>${_T('أو اطلب أي شي: خطة، جدول، نصيحة')}</small></button></div></div>`; }
     if (m.r === 'nf') return `<div class="qgh-nf"><span>${_T('✕ مو من أسئلة الدورة، بس أحلّه لك:')}</span>${m.html}</div>`;
     if (m.r === 'ui') return `<div class="qgai-m u qgh-ui"><img src="${m.src}" alt="${_T('صورة السؤال')}">${m.ocr ? `<small dir="ltr">${esc(m.ocr.length > 240 ? m.ocr.slice(0, 240) + '…' : m.ocr)}</small>` : ''}</div>`;
     if (m.r === 'f') return m.wait ? `<div class="qgai-m a"><div class="qgai-ty"><span class="qgai-dots"><i></i><i></i><i></i></span>${m.img ? _T('أقرأ الصورة وأدوّر السؤال في الدورة…') : _T('أدوّر سؤالك في الدورة…')}</div></div>`
@@ -187,7 +195,7 @@
   }
   function hBind(m, n) {
     const C = H;
-    if (m.r === 'w') { n.querySelector('[data-go="cam"]').onclick = () => W && W.cam(); n.querySelector('[data-go="txt"]').onclick = () => W && W.ta.focus();
+    if (m.r === 'w') { n.querySelector('[data-go="cam"]').onclick = () => W && W.cam(); n.querySelector('[data-go="txt"]').onclick = () => W && W.ta.focus(); const vb = n.querySelector('[data-go="voice"]'); if (vb) vb.onclick = vopen;
       n.querySelectorAll('.qgh-sug [data-q]').forEach(b => b.onclick = () => { if (!C.busy) chat(b.dataset.q); }); }
     if (m.r === 'nf' && m.bind) try { m.bind(n); } catch (e) {}
     if (m.r === 'f' && !m.wait) { if (m.bind) try { m.bind(n); } catch (e) {} const b = n.querySelector('.qgh-exb'); if (b) b.onclick = () => { if (C.busy) return; m.exd = 1; begin(m.ex, m.label); }; }
@@ -231,7 +239,7 @@
     [...log.children].forEach(n => { if (!keep.has(n)) n.remove(); });
     if (atEnd) log.scrollTop = log.scrollHeight; W.stick = false;
     const busy = C.busy, active = C.ref && more;
-    W.ta.disabled = busy; W.ov.querySelector('.qgai-s').disabled = busy; W.ov.querySelector('.qgh-cam').disabled = busy;
+    W.ta.disabled = busy; W.ov.querySelector('.qgai-s').disabled = busy; W.ov.querySelector('.qgh-cam').disabled = busy; W.ov.querySelector('.qgh-mic').disabled = busy && !(window.QGV && QGV.on);
     W.ta.placeholder = active ? (C.ref === 'chat' ? _T('كمّل أو اسأل شي ثاني…') : _T('اسأل عن هذا السؤال…')) : C.ref ? _T('خلصت المتابعات هنا — أرسل سؤال جديد') : _T('اكتب سؤالك هنا أو صوّره…');
     const cx = W.ov.querySelector('.qgh-ctx');
     if (C.ref && C.label) { if (cx.dataset.k !== C.tk) { cx.dataset.k = C.tk; cx.innerHTML = `<span>${_T('تسأل عن:')} <b>${C.label}</b></span><button type="button" class="qgh-nw">${_T('سؤال جديد')}</button>`;
@@ -285,14 +293,15 @@
     const tk = C.tk, ref = C.ref, label = C.label;
     if (text) C.msgs.push({ r: 'u', t: text, x: tk });
     const hist = C.msgs.filter(m => (!C.help || m.x === tk) && ((m.r === 'a' && !m.live && m.t) || m.r === 'u')).map(m => ({ r: m.r, t: m.t }));
+    const vo = VOX;   // 🎙️ في المكالمة؟
     const am = { r: 'a', t: '', live: true, lg: LANG, x: tk, first: !hist.length }; C.msgs.push(am); C.busy = true; W.stick = true; paint();
     const fail = (msg, canRetry) => { const i = C.msgs.indexOf(am); if (i >= 0) C.msgs.splice(i, 1); C.msgs.push({ r: 'e', t: msg, retry: canRetry, q: text, x: tk, tk, ref, label }); };
     const drop = () => { if (C.help && C.tk === tk) { C.ref = ''; C.label = ''; } };   // المساعد العام: ما نقدر نكمل على هذا السؤال → اللي يكتبه بعدها يصير بحث
     try {
       const isChat = C.help && ref === 'chat', P = isChat && CFG.help.profile ? CFG.help.profile() : null;
       const r = await fetch(CFG.api.replace(/\/?$/, '/') + 'ai', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(isChat ? { session: CFG.session(), app: APP() || undefined, chat: 1, msgs: hist, cid: C.cid, lang: am.lg, ctx: Object.assign({ task: P ? P.task : '', next: P ? P.next : '', lag: P ? P.lag || 0 : 0 }, C.cx || {}) }
-          : { session: CFG.session(), app: APP() || undefined, ref, pick: C.pick, msgs: hist.length > 0 ? hist : [], cid: C.cid, lang: am.lg }) });
+        body: JSON.stringify(isChat ? { session: CFG.session(), app: APP() || undefined, chat: 1, voice: vo ? 1 : undefined, msgs: hist, cid: C.cid, lang: am.lg, ctx: Object.assign({ task: P ? P.task : '', next: P ? P.next : '', lag: P ? P.lag || 0 : 0 }, C.cx || {}) }
+          : { session: CFG.session(), app: APP() || undefined, ref, pick: C.pick, voice: vo ? 1 : undefined, msgs: hist.length > 0 ? hist : [], cid: C.cid, lang: am.lg }) });
       if (!/event-stream/.test(r.headers.get('content-type') || '')) {
         const j = await r.json().catch(() => ({ msg: _T('صار خطأ، حاول مرة ثانية.') })); if (j && typeof j.msg === 'string') j.msg = _T(j.msg);   // 🌐
         const i = C.msgs.indexOf(am); if (i >= 0) C.msgs.splice(i, 1);
@@ -310,7 +319,7 @@
           const d = ev.split('\n').filter(l => l.startsWith('data:')).map(l => l.slice(5).trim()).join(''); if (!d) continue;
           let j; try { j = JSON.parse(d); } catch (e) { continue; }
           if (j.start) { C.cid = j.cid || C.cid; C.follow = j.follow || C.follow; ST = Object.assign(ST || {}, { left: j.left, limit: j.limit, on: true }); }
-          if (j.t) { am.t += j.t; showSoon(); }
+          if (j.t) { am.t += j.t; showSoon(); if (vo && VOX === vo) try { vo.t(j.t); } catch (e) {} }
           if (j.end) { am.id = j.id; }
           if (j.err) { fail(_T(j.msg || _T('ما قدر المساعد يكمل الشرح.')), true); }
         }
@@ -323,6 +332,7 @@
       //   المرشد يكتب {{do-…}} في آخر رده، والموقع ينفّذه مرة وحدة هنا (CFG.help.act يرجّع وش انعمل) ويطلع تحت الرد
       if (C.help && am.t && !am.did && CFG.help && CFG.help.act) { const did = []; (am.t.match(/\{\{do-[a-z0-9:-]{1,24}\}\}/gi) || []).slice(0, 4).forEach(t => { try { const d = CFG.help.act(t.slice(2, -2).toLowerCase()); if (d) did.push(d); } catch (e) {} }); am.did = did; }
       show(); if (W && W.C === C && !W.ta.disabled && text) W.ta.focus({ preventScroll: true });
+      if (vo && VOX === vo) { const e = am.t ? null : [...C.msgs].reverse().find(m => m.r === 'e' || m.r === 'lim'); try { vo.end({ err: e ? e.t : '' }); } catch (x) {} }
       if (W && W.C === C && C.wantLg) { const l = C.wantLg; C.wantLg = null; if (l === LANG) reLang(); } }
   }
   async function flag(i) {
@@ -485,6 +495,7 @@ bdi{unicode-bidi:isolate}
 .qgh-nw{margin-inline-start:auto;flex:none;border:1px solid var(--aibd);background:transparent;color:var(--ai);border-radius:999px;padding:4px 12px;font:inherit;font-weight:700;font-size:calc(12.5px * var(--fs,1));cursor:pointer}
 .qgh-nw:hover{background:var(--aibg)}
 .qgh-cam{flex:none;width:44px;height:44px;border-radius:50%;border:1.5px solid var(--aibd);background:var(--aibg);color:var(--ai2);display:grid;place-items:center;cursor:pointer;transition:border-color .15s,background .15s}
+.qgh-mic{flex:none;width:44px;height:44px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;color:#fff;background:linear-gradient(135deg,#2F62E0,#15337A)}.qgh-mic svg{width:22px;height:22px}.qgh-mic:disabled{opacity:.4;cursor:default}
 .qgh-cam svg{width:22px;height:22px}.qgh-cam:hover{border-color:var(--ai);background:var(--aihv)}.qgh-cam:disabled{opacity:.4;cursor:default}
 .qgai-lk{display:inline-flex;align-items:center;gap:5px;margin:2px 2px 2px 0;padding:3px 11px 3px 8px;border-radius:999px;background:var(--aibg);border:1px solid var(--aibd);color:var(--ai2);font-weight:800;font-size:calc(13.5px * var(--fs,1));text-decoration:none;vertical-align:middle;line-height:1.5;transition:background .15s,border-color .15s}
 .qgai-lk:hover{background:var(--aihv);border-color:var(--ai)}
@@ -541,5 +552,13 @@ html.qgh-on body:after{content:"";display:block;height:92px}
 }
 @media (prefers-reduced-motion:reduce){.qgai,.qgai-p,.qgh-bub{transition:none}.qgai-dots i,.qgai-m.a.live .qgai-tx>:last-child:after,.qgh-fab{animation:none}}`;
   document.head.appendChild(css);
-  window.QGAI = { init, status, slot, fill, open, close, render, fab, help, ask: ask1, _conv: CONV, _help: H };
+  // 🎙️ v166: الجسر بين المحادثة الصوتية (voice.js) والمرشد. الصوت ما يدوّر في الدورة (seek): يكمل نفس الموضوع أو محادثة جديدة
+  function vsend(t) {
+    t = String(t || '').trim(); if (!t || !W || W.C !== H || H.busy) return false;
+    if (H.ref && turns(H) < H.follow) ask(t); else chat(t);
+    return H.busy;
+  }
+  const vx = { send: vsend, set: o => { VOX = o || null; }, lang: () => LANG, session: () => CFG.session(), api: () => CFG.api.replace(/\/?$/, '/'), app: () => APP(),
+    panel: () => W && W.C === H ? W.ov : null, tts: () => !!(ST && ST.tts), blocked: () => { const l = H.msgs[H.msgs.length - 1]; return !!l && l.r === 'lim'; } };
+  window.QGAI = { init, status, slot, fill, open, close, render, fab, help, ask: ask1, vx, _conv: CONV, _help: H };
 })();
