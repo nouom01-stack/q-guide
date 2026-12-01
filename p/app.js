@@ -1302,7 +1302,7 @@
   window.addEventListener('hashchange', () => { document.querySelectorAll('.subdlg').forEach(x => (x._qgClose ? x._qgClose() : x.remove())); route(); });   // نافذة الاشتراك المفتوحة تتسكّر مع الانتقال (والمسار يفتحها من جديد لو الصفحة مقفلة)
 
   // 📱 شريط التنقل تحت في الجوال (الصفحات الرئيسية بس، مو داخل حل الأسئلة ولا الساحة ولا الإدارة): الرئيسية · الشرح · مرشدي · الساحة · ملفي
-  //    زر «مرشدي» في النص: المشترك يفتح صفحة مرشده (#advisor)، والزائر يفتح محادثة المرشد. الزر العائم ينخفي في الجوال لما الشريط موجود.
+  //    زر «مرشدي» في النص: يفتح محادثة المرشد مباشرة (v165، قبلها المشترك كان يروح لصفحة #advisor). الزر العائم ينخفي في الجوال لما الشريط موجود.
   const TB_ON = h => h === '' || /^(sharh(-(salman|abdullah|talal)(\/[ft])?)?|advisor|me|invite|mkt|skills|plan|notes|badges|words)$/.test(h) || /^board/.test(h) || /^vocab/.test(h);
   function tabbar(h) { try { tabbar0(h); } catch (e) { CERR('tabbar: ' + (e && e.message)); } }
   function tabbar0(h) {
@@ -1316,7 +1316,7 @@
     el.innerHTML = it('home', '#', '🏠', _T('الرئيسية')) + it('sharh', '#sharh', '🎬', _T('الدروس'))
       + `<button type="button" class="tb mid${cur === 'adv' ? ' on' : ''}" id="tbadv"${cur === 'adv' ? ' aria-current="page"' : ''}><span class="tbi" aria-hidden="true">✦</span><span class="tbl">${_T('مرشدي')}</span></button>`
       + it('arena', '#arena', '⚔️', _T('الساحة')) + it('me', '#me', '👤', _T('ملفي'));
-    el.querySelector('#tbadv').onclick = () => { if (isFree()) { if (window.QGAI) QGAI.help(); } else location.hash = 'advisor'; };
+    el.querySelector('#tbadv').onclick = () => { if (window.QGAI && QGAI.help) QGAI.help(); else location.hash = 'advisor'; };   // 💬 v165: «مرشدي» يفتح المحادثة مع المرشد على طول للكل (طلب المالك 1 ديسمبر 2026)، وصفحة مرشدي من القائمة
   }
   // رمز الدخول القادم من وضع إعادة التوجيه (#gsi=...) — التطبيق المضاف للشاشة الرئيسية (standalone) يدخل بهذا الوضع.
   // رابط الرجوع واحد: <API>/gsi ولازم يكون مسجّل في Google Cloud (OAuth client → Authorized redirect URIs)، وإلا يطلع للطالب redirect_uri_mismatch.

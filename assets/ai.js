@@ -521,9 +521,14 @@ html.qgh-on body:after{content:"";display:block;height:92px}
 @media print{.qgh{display:none}}
 @media (max-width:640px){
   .qgai{align-items:flex-end;padding:0}
-  .qgai-p{width:100%;height:min(88vh,100%);height:88dvh;border-radius:22px 22px 0 0;transform:translateY(40px)}
-  .qgai-h{padding-top:18px;position:relative}
-  .qgai-h:before{content:"";position:absolute;top:7px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:4px;background:var(--line,#E1E6F0)}
+  /* 💬 v165: في الجوال المحادثة تفتح شاشة كاملة (مو نافذة نص الشاشة)، تحت شريط الساعة، والكتابة 16px حتى ما يكبّر آيفون الصفحة لما يضغط على الخانة */
+  .qgai{background:var(--card,#fff)}
+  .qgai-p{width:100%;max-width:none;height:100%;height:100dvh;border-radius:0;box-shadow:none;padding-top:env(safe-area-inset-top,0px);transform:translateY(24px)}
+  .qgai-h{position:relative}
+  .qgai-ht{min-width:0}.qgai-ht b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .qgai-f textarea{font-size:16px}
+  .qgai-log{overscroll-behavior:contain;scrollbar-width:none}
+  .qgai-log::-webkit-scrollbar{display:none}
   .qgai-log{padding:12px 14px 6px}
   .qgai-h{gap:10px}.qgai-ht small{display:none}.qgai-lg button{padding:6px 10px}
   .qgai-ft{padding-bottom:max(10px,env(safe-area-inset-bottom))}
