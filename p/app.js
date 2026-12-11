@@ -616,7 +616,7 @@
     const ov = document.createElement('div'); ov.className = 'qgdlg subdlg' + (renew ? ' rn' : ''); ov.setAttribute('dir', EN ? 'ltr' : 'rtl');
     const SL0 = sallaOn() ? auth.salla : null, SL = SL0, PAY = !SL && payOn() ? auth.pay : null;   // 🛍 سلة أول (لو المالك شغّلها)، وإلا 💳 الدفع من الموقع (تاب)
     const PK = pkList(), two = PK.length > 1, fnd = !!(up && two); up = fnd && renew;   // fnd = جا من قفل شي من التأسيس (زائر أو مشترك) · up = مشترك يرقّي
-    const XD = renew || !SL0 ? 0 : refDisc();   // 🎁 v157 خصم رابط الصديق: ينطبق في سلة بس (سلته الخاصة فيها الكوبون)
+    const XD = renew || !SL0 ? 0 : refDisc();   // 🎁 v157 خصم رابط الصديق: ينطبق في سلة بس (سلته الخاصة فيها المنتج المخفي بعد الخصم)
     let sel = PK.find(x => x.k === (pkg0 || (renew && auth.pkg === 'full' ? 'full' : ''))) || PK[0];   // المشترك في «التأسيس والتدريب» يجدّد نفسها · الباقي يبدأ على «التدريب»
     const price = PK[0].price, R = (renew && auth.renew) || {}, left = renew ? renewLeft() : null;
     const waOf = () => WA((renew ? _T('السلام عليكم، أبي أجدد اشتراكي في دورة Q-Guide') : _T('السلام عليكم، أبي أشترك في دورة Q-Guide')) + (two ? ' — ' + _T('باقة') + ' ' + PKN(sel.k) : '') + (auth && auth.email ? _T('\nإيميلي في الموقع: ') + auth.email : ''));
@@ -905,8 +905,8 @@
   const REF_LS = 'qg_ref', INVX_LS = 'qg_inv_x';
   const refDays = d => EN ? (d === 7 ? 'a week' : d === 14 ? 'two weeks' : enN(d, 'day', 'days')) : d === 7 ? 'أسبوع' : d === 14 ? 'أسبوعين' : d === 1 ? 'يوم' : d === 2 ? 'يومين' : d <= 10 ? d + ' أيام' : d + ' يوم';   // i18n:skip
   const cap1 = s => EN ? s.charAt(0).toUpperCase() + s.slice(1) : s;
-  // 🎁 v157 (المالك 11 ديسمبر 2026: «تخصم 10% للطالب … وتزيد للطالب 10 ايام»): الصديق ياخذ خصم disc% (كوبون سلة ينحط في سلته الخاصة لحاله)، وصاحب الكود ياخذ d أيام
-  //    fd = أيام للصديق فوق الخصم (المالك يحددها، الافتراضي 0) · disc = 0 لما المالك ما حط كوبون سلة (يرجع للأيام بس مثل قبل)
+  // 🎁 v157 (المالك 11 ديسمبر 2026: «تخصم 10% للطالب … وتزيد للطالب 10 ايام»): الصديق ياخذ خصم disc% (نسخة مخفية من منتج الباقة في سلة بالسعر بعد الخصم، تنحط في سلته الخاصة لحالها)، وصاحب الكود ياخذ d أيام
+  //    fd = أيام للصديق فوق الخصم (المالك يحددها، الافتراضي 0) · disc = 0 لما المالك ما حط رابطي المنتجين المخفيين (يرجع للأيام بس مثل قبل)
   const refGet = (d, fd, disc) => { const a = [];   // وش ياخذ الصديق، بكلمات   // i18n:skip
     if (disc > 0) a.push(EN ? `${disc}% off` : `خصم ${disc}%`); if (fd > 0) a.push(EN ? `${refDays(fd)} free` : `${refDays(fd)} مجاناً`);   // i18n:skip
     return a.join(EN ? ' and ' : ' و') || (EN ? `${refDays(d)} free` : `${refDays(d)} مجاناً`); };   // i18n:skip
@@ -8158,26 +8158,30 @@
   const refDaysAr = n => n === 7 ? 'أسبوع' : n === 14 ? 'أسبوعين' : arDays(n);
   function refBox() {
     const R = SET.ref, F = SET.rf; if (!R || !F) return '<section class="setc"><h2>🎁 ادعُ صديقك</h2><p class="mut setd">تعذّر تحميل أرقام الدعوات. حدّث الصفحة.</p></section>';
-    const same = F.on === R.on && F.days === R.days && F.fd === R.fd && F.disc === R.disc && F.coupon === R.coupon, K = R.kpi || {}, opt = v => `<option value="${v}"${v === F.days ? ' selected' : ''}>${refDaysAr(v)}</option>`;
+    const same = F.on === R.on && F.days === R.days && F.fd === R.fd && F.disc === R.disc && F.u1 === R.u1 && F.u2 === R.u2, K = R.kpi || {}, opt = v => `<option value="${v}"${v === F.days ? ' selected' : ''}>${refDaysAr(v)}</option>`;
     const optF = v => `<option value="${v}"${v === F.fd ? ' selected' : ''}>${v ? refDaysAr(v) : 'بدون أيام'}</option>`, optX = v => `<option value="${v}"${v === F.disc ? ' selected' : ''}>${v ? v + '%' : 'بدون خصم'}</option>`;
-    const cw = R.cpw || {};   // استخدام الكوبون بدون رابط صديق (تسرّب الكوبون)
-    const st = r => r.why === 'renew' ? ['', '— كان مشترك قبل (ما ينحسب)'] : r.why === 'off' ? ['', '— اشترك والبرنامج موقّف'] : r.paid ? ['ok', `✓ اشترك ${fmtD(r.paid)}${r.disc ? ` · خصم ${r.disc}% للصديق` + (r.cpn === 0 ? ' (⚠️ الكوبون ما انحط في سلته)' : '') : ''} · ${refDaysAr(r.days)} لصاحب الكود${r.rok ? '' : ' (ينتظر تجديده)'}`] : ['', `⏳ دخل ${fmtD(r.at)} وما اشترك`];
+    const cw = R.cpw || {};   // طلبات بسعر المنتج المخفي من حساب ما جا من رابط صديق (تسرّب رابط المنتج)
+    const px = R.px && R.disc === F.disc ? R.px : null, okU = F.disc ? !!(F.u1 && F.u2) : true;   // السعر اللي لازم يكون على المنتجين المخفيين الحين
+    const st = r => r.why === 'renew' ? ['', '— كان مشترك قبل (ما ينحسب)'] : r.why === 'off' ? ['', '— اشترك والبرنامج موقّف'] : r.paid ? ['ok', `✓ اشترك ${fmtD(r.paid)}${r.disc ? ` · خصم ${r.disc}% للصديق` : ''} · ${refDaysAr(r.days)} لصاحب الكود${r.rok ? '' : ' (ينتظر تجديده)'}`] : ['', `⏳ دخل ${fmtD(r.at)} وما اشترك`];
     const row = r => { const [c, t] = st(r); return `<li><span class="rfp"><b>${esc(r.fname || r.friend.split('@')[0])}</b><small class="ltr">${esc(r.friend)}</small></span><span class="rfby">بدعوة من <b>${esc(r.rname || r.ref.split('@')[0])}</b></span><span class="rfs ${c}">${t}</span></li>`; };
     const rows = (R.rows || []).slice(0, 40);
     return `<section class="setc" aria-labelledby="set6"><h2 id="set6">🎁 ادعُ صديقك</h2>
-        <p class="mut setd">كل مشترك له رابط في صفحة «ادعُ صديقك». صديقه يفتح الرابط ويسجّل دخوله، والموقع يحط كوبون الخصم في سلته الخاصة في سلة لحاله بدون ما يكتب شي. أول ما يدفع أول اشتراك له، تنضاف أيام صاحب الرابط لحالها.</p>
+        <p class="mut setd">كل مشترك له رابط في صفحة «ادعُ صديقك». صديقه يفتح الرابط ويسجّل دخوله، والموقع يحط في سلته الخاصة في سلة نسخة مخفية من الباقة بسعرها بعد الخصم، بدون ما يكتب شي. أول ما يدفع أول اشتراك له، تنضاف أيام صاحب الرابط لحالها.</p>
         <div class="setrow"><div class="setl"><b>البرنامج شغّال</b><small>لو وقّفته يختفي رابط الدعوة من الموقع، واللي ما اشتركوا للحين ما ياخذون شي.</small></div>
           <button type="button" class="sw${F.on ? ' on' : ''}" id="rf-on" role="switch" aria-checked="${!!F.on}" aria-label="«ادعُ صديقك»"><span></span></button></div>
         <div class="setrow"><div class="setl"><b>خصم الصديق</b><small>ينطبق في سلة على أول اشتراك له، فوق سعر العرض الحالي.</small></div>
           <label class="setv"><select id="rf-disc" aria-label="خصم الصديق">${[0, 5, 10, 15, 20].concat([0, 5, 10, 15, 20].includes(F.disc) ? [] : [F.disc]).map(optX).join('')}</select></label></div>
-        <div class="setrow"><div class="setl"><b>كود الكوبون في سلة</b><small>أنشئه في سلة: نسبة ${F.disc || 10}%، على منتجي الدورة، مرة وحدة لكل عميل، ويشتغل على المنتجات المخفّضة. الطلاب ما يشوفونه في الموقع.</small>${F.disc && !F.coupon ? '<small class="tgerr">⚠️ بدون كود الكوبون ما ينطبق الخصم، والصديق ياخذ الأيام بداله.</small>' : ''}</div>
-          <label class="setv"><input id="rf-cpn" type="text" dir="ltr" maxlength="30" value="${esc(F.coupon || '')}" placeholder="FRIEND10" aria-label="كود الكوبون في سلة"></label></div>
+        <div class="setrow"><div class="setl"><b>منتج «التدريب» المخفي</b><small>رابط نسخة مخفية من منتج التدريب في سلة${px ? `، سعرها ${px[0]} ريال` : ''}.</small></div>
+          <label class="setv"><input id="rf-u1" type="url" dir="ltr" maxlength="400" value="${esc(F.u1 || '')}" placeholder="https://" aria-label="رابط منتج التدريب المخفي"></label></div>
+        <div class="setrow"><div class="setl"><b>منتج «التأسيس والتدريب» المخفي</b><small>رابط نسخة مخفية من منتج التأسيس والتدريب${px ? `، سعرها ${px[1]} ريال` : ''}.</small>${F.disc && !okU ? '<small class="tgerr">⚠️ بدون رابطي المنتجين المخفيين ما ينطبق الخصم، والصديق ياخذ الأيام بداله.</small>' : ''}</div>
+          <label class="setv"><input id="rf-u2" type="url" dir="ltr" maxlength="400" value="${esc(F.u2 || '')}" placeholder="https://" aria-label="رابط منتج التأسيس والتدريب المخفي"></label></div>
+        ${F.disc ? `<p class="mut setd">لما ينتهي العرض أو يتغيّر سعر باقة، غيّر سعر المنتج المخفي في سلة يصير سعر الباقة ناقص ${F.disc}%، وإلا ما تتفعّل طلباته.</p>` : ''}
         <div class="setrow"><div class="setl"><b>أيام صاحب الرابط</b><small>تنضاف فوق اشتراكه أول ما يدفع صديقه.</small></div>
           <label class="setv"><select id="rf-days" aria-label="أيام صاحب الرابط">${[3, 5, 7, 10, 14].concat([3, 5, 7, 10, 14].includes(F.days) ? [] : [F.days]).map(opt).join('')}</select></label></div>
         <div class="setrow"><div class="setl"><b>أيام للصديق فوق الخصم</b><small>اختياري. بدون خصم ياخذ الصديق نفس أيام صاحب الرابط مثل قبل.</small></div>
           <label class="setv"><select id="rf-fd" aria-label="أيام الصديق">${[0, 3, 5, 7, 10].concat([0, 3, 5, 7, 10].includes(F.fd) ? [] : [F.fd]).map(optF).join('')}</select></label></div>
-        ${cw.n ? `<p class="rftop tgerr">⚠️ الكوبون انستخدم ${cw.n} مرة بدون رابط صديق (آخرها ${fmtD(cw.last)}). لو صار كثير غيّر كوده في سلة وهنا.</p>` : ''}
-        <div class="setact"><button type="button" class="btn sm" id="rf-save"${same ? ' disabled' : ''}>حفظ</button><span class="mut" id="rf-st">${same ? (R.on ? (R.disc && R.coupon ? `شغّال: خصم ${R.disc}% للصديق${R.fd ? ` و${refDaysAr(R.fd)}` : ''}، و${refDaysAr(R.days)} لصاحب الكود.` : `شغّال: ${refDaysAr(R.days)} مجاناً لكل واحد.`) : 'موقّف.') : 'عندك تغيير ما انحفظ.'}</span></div>
+        ${cw.n ? `<p class="rftop tgerr">⚠️ ${cw.n} طلب مدفوع بسعر المنتج المخفي من حساب ما جا من رابط صديق (آخرها ${fmtD(cw.last)}). لو صار كثير احذف المنتج المخفي وسوّ واحد جديد وحط رابطه هنا.</p>` : ''}
+        <div class="setact"><button type="button" class="btn sm" id="rf-save"${same ? ' disabled' : ''}>حفظ</button><span class="mut" id="rf-st">${same ? (R.on ? (R.disc && R.u1 && R.u2 ? `شغّال: خصم ${R.disc}% للصديق${R.fd ? ` و${refDaysAr(R.fd)}` : ''}، و${refDaysAr(R.days)} لصاحب الكود.` : `شغّال: ${refDaysAr(R.days)} مجاناً لكل واحد.`) : 'موقّف.') : 'عندك تغيير ما انحفظ.'}</span></div>
         <div class="rfk"><div><b>${K.codes || 0}</b><span>رابط انعمل</span></div><div><b>${K.inv || 0}</b><span>دخلوا من رابط</span></div><div><b>${K.paid || 0}</b><span>اشتركوا</span></div><div><b>${Math.round(K.amt || 0)}</b><span>ريال دخلت منهم</span></div><div><b>${K.given || 0}</b><span>يوم انعطى هدية</span></div><div><b>${Math.round(K.disc || 0)}</b><span>ريال خصم للأصدقاء</span></div></div>
         ${(R.top || []).length ? `<p class="rftop"><b>🏅 أكثر اللي جابوا مشتركين:</b> ${R.top.map(t => `${esc(t.name || t.email.split('@')[0])} (${t.n})`).join('، ')}</p>` : ''}
         ${rows.length ? `<ul class="rfl">${rows.map(row).join('')}</ul>` : '<p class="mut ohempty">ما دخل أحد من رابط دعوة للحين.</p>'}
@@ -8189,11 +8193,11 @@
     const dy = $('#rf-days'); if (dy) dy.onchange = e => { F.days = +e.target.value; repaint(); };
     const fdS = $('#rf-fd'); if (fdS) fdS.onchange = e => { F.fd = +e.target.value; repaint(); };
     const dx = $('#rf-disc'); if (dx) dx.onchange = e => { F.disc = +e.target.value; repaint(); };
-    const cp = $('#rf-cpn'); if (cp) cp.onchange = e => { F.coupon = e.target.value.trim().toUpperCase().replace(/\s+/g, ''); repaint(); };
+    ['u1', 'u2'].forEach(k => { const x = $('#rf-' + k); if (x) x.onchange = e => { F[k] = e.target.value.trim(); repaint(); }; });
     const sv = $('#rf-save'); if (sv) sv.onclick = async () => {
       if (!F.on && SET.ref.on && !await QGDlg.confirm('توقّف «ادعُ صديقك»؟\nرابط الدعوة يختفي من الموقع، واللي دخلوا من رابط وما اشتركوا للحين ما ياخذون شي.', { ok: 'إيقاف', danger: true })) return;
       sv.disabled = true;
-      try { SET.ref = await admCall({ op: 'adm_ref_set', on: F.on, days: F.days, fd: F.fd, disc: F.disc, coupon: F.coupon }); SET.rf = { on: SET.ref.on, days: SET.ref.days, fd: SET.ref.fd || 0, disc: SET.ref.disc || 0, coupon: SET.ref.coupon || '' }; await auditReload(); toast('تم الحفظ ✓'); repaint(); }
+      try { SET.ref = await admCall({ op: 'adm_ref_set', on: F.on, days: F.days, fd: F.fd, disc: F.disc, u1: F.u1, u2: F.u2 }); SET.rf = { on: SET.ref.on, days: SET.ref.days, fd: SET.ref.fd || 0, disc: SET.ref.disc || 0, u1: SET.ref.u1 || '', u2: SET.ref.u2 || '' }; await auditReload(); toast('تم الحفظ ✓'); repaint(); }
       catch (e) { sv.disabled = false; toast('ما انحفظ: ' + e.message); } };
   }
 
@@ -8304,7 +8308,7 @@ ${n} صف في ${Object.keys(R).length} جدول (حسابه، تقدّمه، ن
     top();
     try { await admLoadStaff(); if (!isOwner()) { location.hash = '#admin'; return; }
       const [c, a, e, ep, rf, tg, wa, dl] = await Promise.all([admCall({ op: 'adm_cfg' }), admCall({ op: 'adm_audit', kind: SET.ak }), admCall({ op: 'adm_errs' }), ownPushEp(), admCall({ op: 'adm_ref' }).catch(() => null), admCall({ op: 'adm_tg' }).catch(() => null), admCall({ op: 'adm_wa' }).catch(() => null), admCall({ op: 'adm_del_list' }).catch(() => null)]);
-      SET.cfg = c; SET.audit = a.rows || []; SET.errs = e.rows || []; SET.ep = ep; SET.life = Object.assign({}, c.life, { types: (c.life.types || []).slice() }); SET.ref = rf; SET.rf = rf ? { on: rf.on, days: rf.days, fd: rf.fd || 0, disc: rf.disc || 0, coupon: rf.coupon || '' } : null; SET.tg = tg; SET.wa = wa; SET.del = dl; }
+      SET.cfg = c; SET.audit = a.rows || []; SET.errs = e.rows || []; SET.ep = ep; SET.life = Object.assign({}, c.life, { types: (c.life.types || []).slice() }); SET.ref = rf; SET.rf = rf ? { on: rf.on, days: rf.days, fd: rf.fd || 0, disc: rf.disc || 0, u1: rf.u1 || '', u2: rf.u2 || '' } : null; SET.tg = tg; SET.wa = wa; SET.del = dl; }
     catch (e) { const a = $('#adm'); if (a) a.innerHTML = `<div class="sum">تعذّر التحميل: ${esc(e.message)}</div>`; return; }
     if (location.hash !== '#admin-settings') return;
     top(); paintSettings();
