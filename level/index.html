@@ -200,7 +200,7 @@ details.rv[open] summary::after{content:"－"}
   const OFFER = Date.now() < Date.UTC(2027, 0, 29, 20, 59, 59);
   const PK = {
     train: { n: 'التدريب', p: OFFER ? 189 : 237, w: OFFER ? 237 : 0, d: OFFER ? 'شهرين + شهر مجاناً' : 'شهرين', h: SITE + '/p/#join-train' },
-    full: { n: 'التأسيس والتدريب', p: 349, w: 0, d: OFFER ? '4 شهور + شهرين مجاناً' : '4 شهور', h: SITE + '/p/#join-full' }
+    full: { n: 'التأسيس والتدريب', p: OFFER ? 349 : 440, w: OFFER ? 440 : 0, d: OFFER ? '4 شهور + شهرين مجاناً' : '4 شهور', h: SITE + '/p/#join-full' }
   };
 
   const app = document.getElementById('app');
@@ -334,7 +334,7 @@ details.rv[open] summary::after{content:"－"}
       <div class="gap"></div>
       <a class="lb g wide" id="cta" href="${p.h}">اشترك في «${p.n}»</a>
       <a class="alt" id="alt" href="${o.h}">أو باقة «${o.n}»: ${o.p} ريال · ${o.d}</a>
-      <p class="grt">حل كل أسئلة الأقسام والنماذج، وإذا جبت أقل من 90 نرجّع لك اشتراكك. <a href="${SITE}/terms/#refund">الشروط</a></p>
+      <p class="grt">خلّص التأسيس كامل مع التدريب، وإذا جبت أقل من 95 نرجّع لك اشتراكك. <a href="${SITE}/terms/#refund">الشروط</a></p>
       <div class="gap"></div>
       <div class="row"><a class="lb o" id="free" href="${SITE}/p/">جرّب المنصة مجاناً</a><a class="lb o" id="wa" href="https://wa.me/966508003683?text=${encodeURIComponent('السلام عليكم، سويت اختبار تحديد المستوى وجبت ' + r.t + ' من ' + N + '، وأبي أعرف عن الدورة')}" target="_blank" rel="noopener">💬 اسألنا واتساب</a></div>
       <p class="note">واتساب: <span dir="ltr">050 800 3683</span></p></div>
