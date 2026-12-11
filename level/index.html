@@ -1,0 +1,361 @@
+<!doctype html>
+<html translate="no" lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>اختبار تحديد المستوى | Q-Guide</title>
+<meta name="claude:search" content="صفحة اختبار تحديد مستوى مجاني في القدرات الإنجليزي: 16 سؤال كمي ولفظي، والطالب يكتب إيميله ورقم جواله ليشوف نتيجته ومستواه وخطة مذاكرة تناسبه. بطاقات أسئلة بالإنجليزي، شريط تقدم، ونتيجة بحلقة ونسبة لكل قسم. Level test, placement quiz, GAT English.">
+<meta property="og:image" content="https://q-guide.online/assets/og.png">
+<meta name="description" content="اختبار مجاني قصير في القدرات الإنجليزي من Q-Guide: 16 سؤال كمي ولفظي، وتعرف مستواك وخطة المذاكرة اللي تناسبك.">
+<script>try { if (JSON.parse(localStorage.getItem('qg_theme') || '""') === 'dark') document.documentElement.dataset.theme = 'dark'; } catch (e) {}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@700;800&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/land.css?v=9">
+<link rel="icon" href="/assets/logo.png">
+<style>
+/* 🎯 اختبار تحديد المستوى المجاني — /level/ (فكرة 2 من خطة التسويق، طلب المالك 11 ديسمبر 2026)
+   نفس هوية الموقع: كحلي + ذهبي، Baloo Bhaijaan 2 للعناوين و Tajawal للنص (land.css)
+   الأسئلة بالإنجليزي في بلوك لوحده (LTR) والعربي في سطور لحالها: ولا سطر يخلط اللغتين
+   الأسئلة مكتوبة لهذا الاختبار (مو من بنك الدورة): البنك ما ينحط في هذا المستودع العام
+   النتيجة تطلع بعد الإيميل والجوال · يرسلها للـ API (op lead) · بدون API = نسخة تجربة */
+.lh{background:radial-gradient(circle at 1px 1px,rgba(255,255,255,.075) 1px,transparent 0) 0 0/22px 22px,linear-gradient(180deg,var(--n8) 0%,var(--n9) 100%);color:#fff;padding:30px 0 34px}
+.lw{max-width:720px;margin:0 auto;padding:0 18px}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:4px 14px;border-radius:999px;background:rgba(255,255,255,.1);border:1.5px solid rgba(255,255,255,.22);font-weight:700;font-size:15px}
+.lh h1{font-family:var(--disp);font-weight:800;font-size:clamp(30px,6.4vw,46px);line-height:1.2;margin:14px 0 8px;color:var(--gold-l);text-wrap:balance}
+.lh p{margin:0;color:#D5DEF5;font-size:18px;line-height:1.8}
+.facts{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0;padding:0;list-style:none}
+.facts li{padding:6px 14px;border-radius:12px;background:rgba(255,255,255,.08);font-weight:700;font-size:15.5px}
+.facts b{color:var(--gold-l)}
+main{padding-bottom:10px}
+.card{max-width:720px;margin:-18px auto 0;padding:0 18px;position:relative}
+.box{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px 20px;box-shadow:0 10px 30px rgba(14,36,88,.08)}
+.box h2{font-family:var(--disp);font-weight:800;font-size:clamp(24px,5vw,30px);line-height:1.3;margin:0 0 8px;color:var(--h2)}
+.box p{margin:0 0 10px}
+.mut{color:var(--mut)}
+.sm{font-size:15px;line-height:1.7}
+/* أزرار */
+.lb{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:0 24px;border-radius:14px;border:2px solid transparent;font-family:var(--disp);font-weight:700;font-size:19px;line-height:1.2;text-decoration:none;cursor:pointer;background:var(--n8);color:#fff;transition:background .15s,border-color .15s,opacity .15s}
+.lb:hover{background:var(--n7)}
+.lb.g{background:var(--gold);color:#1E1404}.lb.g:hover{background:#F2B04F}
+.lb.o{background:none;color:var(--n7);border-color:var(--line)}.lb.o:hover{border-color:#AFC0E6}
+[data-theme="dark"] .lb.o{color:#DCE4FF}
+.lb:disabled{opacity:.45;cursor:default}
+.lb.wide{width:100%}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row>.lb{flex:1 1 160px}
+/* البداية */
+.parts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0 18px}
+.part{border:1px solid var(--line);border-radius:16px;padding:12px 14px;background:var(--bg)}
+.part b{display:block;font-family:var(--disp);font-size:20px;color:var(--h2)}
+.part span{font-size:15px;color:var(--mut)}
+/* السؤال */
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.sec{display:inline-flex;align-items:center;padding:3px 12px;border-radius:999px;background:var(--n1);color:var(--n7);font-weight:800;font-size:14.5px}
+[data-theme="dark"] .sec{color:#DCE4FF}
+.sec.v{background:var(--gold-t);color:#7A4E07}[data-theme="dark"] .sec.v{color:var(--gold-l)}
+.cnt{font-weight:700;color:var(--mut);font-size:15px}
+.bar{height:8px;border-radius:999px;background:var(--line);overflow:hidden;margin-bottom:18px}
+.bar i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,var(--gold),var(--gold-l));transition:width .3s}
+.en{direction:ltr;text-align:left;font-family:"Segoe UI",Tahoma,Arial,sans-serif}
+.ins{font-size:15px;color:var(--mut);margin:0 0 6px}
+.pas{margin:0 0 12px;padding:12px 14px;border-radius:14px;background:var(--bg);border:1px solid var(--line);font-size:16.5px;line-height:1.7}
+.stem{font-size:clamp(19px,4.8vw,22px);font-weight:600;line-height:1.55;margin:0 0 14px;color:var(--ink)}
+.cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.cmp div{border:2px solid var(--line);border-radius:14px;padding:10px;text-align:center}
+.cmp small{display:block;font-size:13px;color:var(--mut);font-weight:700}
+.cmp b{display:block;font-size:24px;line-height:1.5;color:var(--ink)}
+.fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1.05;font-size:.82em;margin:0 .12em}
+.fr>span:first-child{border-bottom:2px solid currentColor;padding:0 .2em}
+.opts{display:flex;flex-direction:column;gap:10px;margin:0;padding:0;list-style:none}
+.op{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:8px 14px;border:2px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);font-size:18px;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+.op:hover{border-color:#AFC0E6}
+.op .l{flex:none;display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:var(--n8);color:#fff;font-weight:800;font-size:17px}
+.op[aria-checked="true"]{border-color:var(--gold);background:var(--gold-t)}
+.op[aria-checked="true"] .l{background:var(--gold);color:#1E1404}
+.nav{display:flex;gap:10px;margin-top:18px}
+.nav .lb{flex:1}
+.nav .lb.o{flex:0 0 auto}
+/* الإيميل والجوال */
+.done{font-size:46px;line-height:1;margin:0 0 6px}
+.fld{display:block;margin:14px 0 0}
+.fld span{display:block;font-weight:700;margin-bottom:6px}
+.fld input{width:100%;min-height:52px;padding:10px 14px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:inherit;font-size:18px;direction:ltr;text-align:left}
+.fld input:focus{outline:none;border-color:var(--gold)}
+.fld input[aria-invalid="true"]{border-color:var(--bad)}
+.err{display:block;min-height:1.6em;margin-top:4px;color:var(--bad);font-size:15px;font-weight:700}
+.cons{margin:6px 0 16px;font-size:14.5px;line-height:1.75;color:var(--mut)}
+.blur{display:flex;gap:10px;align-items:center;margin:0 0 6px;padding:12px 14px;border-radius:16px;background:var(--n1);font-weight:700}
+.blur .ring0{flex:none;width:52px;height:52px;border-radius:50%;background:conic-gradient(var(--gold) 0 62%,var(--line) 0);filter:blur(3px)}
+/* النتيجة */
+.res{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:center}
+.ring{position:relative;width:150px;height:150px}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .t{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.ring .t b{font-family:var(--disp);font-size:42px;line-height:1;color:var(--h2);direction:ltr}
+.ring .t small{font-size:14px;color:var(--mut);font-weight:700}
+.lvl{display:inline-block;padding:3px 14px;border-radius:999px;font-weight:800;font-size:15px;margin-bottom:6px}
+.lvl.a{background:var(--okt);color:var(--ok)}.lvl.b{background:var(--gold-t);color:#7A4E07}.lvl.c{background:var(--badt);color:var(--bad)}
+[data-theme="dark"] .lvl.b{color:var(--gold-l)}
+.res h2{margin:0 0 6px}
+.meters{display:grid;gap:12px;margin:20px 0 0}
+.mt{display:grid;grid-template-columns:4.5em minmax(0,1fr) 3.4em;gap:10px;align-items:center;font-weight:700}
+.mt .tr{height:12px;border-radius:999px;background:var(--line);overflow:hidden}
+.mt .tr i{display:block;height:100%;border-radius:inherit;background:var(--n5)}
+.mt.v .tr i{background:var(--gold)}
+.mt em{font-style:normal;text-align:left;direction:ltr;color:var(--mut)}
+.sk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:16px 0 0;padding:0;list-style:none}
+.sk li{display:flex;gap:8px;align-items:center;padding:8px 12px;border-radius:12px;background:var(--bg);font-size:15.5px;font-weight:700}
+.sk .y{color:var(--ok)}.sk .n{color:var(--bad)}
+.h3{font-family:var(--disp);font-weight:800;font-size:22px;margin:0 0 8px;color:var(--h2)}
+.gap{height:16px}
+.rec{border:2px solid var(--gold);background:linear-gradient(180deg,var(--gold-t),var(--card) 70%)}
+.pk{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:6px 0}
+.pk b{font-family:var(--disp);font-size:34px;line-height:1;color:var(--h2)}
+.pk s{color:var(--mut);font-size:19px}
+.pk span{font-weight:700}
+.badge{display:inline-block;padding:2px 12px;border-radius:999px;background:var(--gold);color:#1E1404;font-weight:800;font-size:14px}
+.grt{margin:12px 0 0;padding:10px 14px;border-radius:14px;background:var(--okt);font-size:15.5px;line-height:1.7}
+.grt a{font-weight:700}
+.plan{display:flex;gap:12px;align-items:center;margin-top:12px;padding:10px 14px;border-radius:14px;background:var(--bg)}
+.plan b{font-family:var(--disp);font-size:26px;color:var(--h2);line-height:1}
+.alt{display:block;margin-top:10px;font-weight:700;font-size:15.5px}
+details.rv summary{cursor:pointer;font-family:var(--disp);font-weight:800;font-size:20px;color:var(--h2);list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:44px}
+details.rv summary::-webkit-details-marker{display:none}
+details.rv summary::after{content:"＋";font-size:22px}
+details.rv[open] summary::after{content:"－"}
+.rq{border-top:1px solid var(--line);padding:12px 0}
+.rq .k{font-weight:800;font-size:15px}
+.rq .k.y{color:var(--ok)}.rq .k.n{color:var(--bad)}
+.rq .en{font-size:16px;margin:4px 0}
+.rq .ans{font-size:15.5px}
+.rq .ans .ok{color:var(--ok);font-weight:700}.rq .ans .no{color:var(--bad);font-weight:700;text-decoration:line-through}
+.note{margin:12px 0 0;font-size:14px;color:var(--mut);line-height:1.7}
+.demo{max-width:720px;margin:12px auto 0;padding:0 18px}
+.demo p{margin:0;padding:8px 14px;border-radius:12px;background:var(--gold-t);color:var(--ink);font-size:14.5px;font-weight:700}
+.ffoot{padding:18px 0 30px;text-align:center;color:var(--mut);font-size:14.5px}
+[hidden]{display:none!important}
+@media (max-width:560px){
+  .box{padding:18px 14px;border-radius:18px}
+  .res{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}
+  .ring{width:136px;height:136px}
+  .sk{grid-template-columns:minmax(0,1fr)}
+  .parts{grid-template-columns:minmax(0,1fr)}
+  .op{font-size:17px;gap:10px;padding:7px 10px}
+}
+@media (prefers-reduced-motion:reduce){.bar i,.op,.lb{transition:none}}
+</style>
+</head>
+<body>
+<header class="hd"><div class="w hdw"><a class="brand" href="https://q-guide.online/"><img src="/assets/logo.png" alt="" width="38" height="38"><span>Q-Guide</span></a></div></header>
+<main>
+  <section class="lh"><div class="lw">
+    <span class="chip">🎯 اختبار مجاني</span>
+    <h1>كم مستواك في القدرات الإنجليزي؟</h1>
+    <p>اختبار قصير يعطيك فكرة عن مستواك في الكمي واللفظي، والخطة اللي تناسبك.</p>
+    <ul class="facts"><li><b>16</b> سؤال</li><li>كمي ولفظي</li><li>تقريباً <b>10</b> دقايق</li></ul>
+  </div></section>
+  <div class="card"><div class="box" id="app" aria-live="polite"></div></div>
+  <div class="demo" id="demo" hidden><p>نسخة للتجربة: البيانات ما تنحفظ في أي مكان.</p></div>
+</main>
+<footer class="ffoot"><a href="https://q-guide.online/">q-guide.online</a></footer>
+<script src="/assets/trk.js?v=4"></script>
+<script>
+{
+  'use strict';
+  const LIVE = /(^|\.)q-guide\.online$/.test(location.hostname);
+  const API = (window.QG && QG.API) || (LIVE ? 'https://q-guide-api.nouom01.workers.dev/' : '');
+  const SITE = 'https://q-guide.online';
+  const KEY = 'qg_lvl';
+  const T = window.QGT || {};
+  const hit = (p, k) => { try { if (T.hit) T.hit(p, k); } catch (e) {} };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // {3/5} = كسر فوق بعض (نفس قاعدة الموقع: الكسور مكتوبة كسر فعلي)
+  const fx = s => esc(s).replace(/\{(\d+)\/(\d+)\}/g, '<span class="fr"><span>$1</span><span>$2</span></span>');
+  const CMP = ['The first value is greater', 'The second value is greater', 'The two values are equal', 'The information is not enough'];
+
+  // الأسئلة: s = القسم (q كمي / v لفظي) · k = المهارة · a = رقم الجواب الصح من 0
+  const Q = [
+    { s: 'q', k: 'المقارنة', i: 'Compare the two values.', c: ['{3/5}', '0.65'], o: CMP, a: 1 },
+    { s: 'q', k: 'النسبة المئوية', q: 'What is 15% of 240?', o: ['32', '36', '38', '42'], a: 1 },
+    { s: 'q', k: 'المعادلات', q: 'If 3x − 7 = 11, what is the value of x?', o: ['4', '5', '6', '7'], a: 2 },
+    { s: 'q', k: 'النسبة والتناسب', q: 'The ratio of boys to girls in a class is 3 : 5. If the class has 40 students, how many girls are there?', o: ['15', '20', '24', '25'], a: 3 },
+    { s: 'q', k: 'الهندسة', q: 'A rectangle has a perimeter of 30 cm and a length of 9 cm. What is its area?', o: ['45 cm²', '54 cm²', '63 cm²', '72 cm²'], a: 1 },
+    { s: 'q', k: 'المتوسط الحسابي', q: 'The average of four numbers is 12. Three of the numbers are 10, 14 and 9. What is the fourth number?', o: ['13', '14', '15', '16'], a: 2 },
+    { s: 'q', k: 'التغير المئوي', q: 'The price of a book rose from 80 riyals to 100 riyals. By what percent did the price increase?', o: ['20%', '25%', '30%', '80%'], a: 1 },
+    { s: 'q', k: 'المقارنة', i: 'x is a real number. Compare the two values.', c: ['x²', 'x'], o: CMP, a: 3 },
+    { s: 'v', k: 'التناظر اللفظي', i: 'Choose the pair that has the same relationship.', q: 'PEN : WRITE', o: ['book : library', 'knife : cut', 'chair : wood', 'water : ice'], a: 1 },
+    { s: 'v', k: 'التناظر اللفظي', i: 'Choose the pair that has the same relationship.', q: 'DOCTOR : HOSPITAL', o: ['chef : food', 'student : exam', 'teacher : school', 'farmer : rain'], a: 2 },
+    { s: 'v', k: 'التناظر اللفظي', i: 'Choose the pair that has the same relationship.', q: 'GENEROUS : STINGY', o: ['tall : high', 'happy : glad', 'quick : fast', 'brave : cowardly'], a: 3 },
+    { s: 'v', k: 'إكمال الجمل', i: 'Choose the word that best completes the sentence.', q: 'Although the test was difficult, most of the students ______ it.', o: ['failed', 'passed', 'avoided', 'feared'], a: 1 },
+    { s: 'v', k: 'إكمال الجمل', i: 'Choose the word that best completes the sentence.', q: "The new evidence ______ the scientist's theory, so she had to change it.", o: ['supported', 'confirmed', 'contradicted', 'praised'], a: 2 },
+    { s: 'v', k: 'الخطأ السياقي', i: 'Choose the word that does not fit the meaning of the sentence.', q: 'The heavy rain caused the river to rise, so the roads stayed completely dry.', o: ['rain', 'river', 'roads', 'dry'], a: 3 },
+    { s: 'v', k: 'استيعاب المقروء', p: 1, q: "According to the passage, a camel's hump stores:", o: ['water', 'fat', 'salt', 'blood'], a: 1 },
+    { s: 'v', k: 'استيعاب المقروء', p: 1, q: 'The word "scarce" in the passage most nearly means:', o: ['limited', 'plentiful', 'fresh', 'expensive'], a: 0 }
+  ];
+  const PAS = 'Camels can travel for days in the desert without drinking water. Contrary to popular belief, their humps do not store water; they store fat, which the body can turn into energy when food is scarce. Camels also lose very little water through sweating, which helps them survive in extreme heat.';
+  const N = Q.length, NQ = Q.filter(x => x.s === 'q').length, NV = N - NQ, L = ['a', 'b', 'c', 'd'];
+
+  // العرض: نفس تاريخ نهاية العرض في الصفحة الرئيسية · «التأسيس والتدريب» 349 مثل سلة (طلب المالك 11 ديسمبر 2026)
+  const OFFER = Date.now() < Date.UTC(2027, 0, 29, 20, 59, 59);
+  const PK = {
+    train: { n: 'التدريب', p: OFFER ? 189 : 237, w: OFFER ? 237 : 0, d: OFFER ? 'شهرين + شهر مجاناً' : 'شهرين', h: SITE + '/p/#join-train' },
+    full: { n: 'التأسيس والتدريب', p: 349, w: 0, d: OFFER ? '4 شهور + شهرين مجاناً' : '4 شهور', h: SITE + '/p/#join-full' }
+  };
+
+  const app = document.getElementById('app');
+  if (!LIVE) document.getElementById('demo').hidden = false;
+  let S = { i: 0, ans: [], st: 'start', em: '', ph: '', sent: 0 };
+  try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && Array.isArray(o.ans)) S = Object.assign(S, o); } catch (e) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+  const score = () => {
+    let q = 0, v = 0;
+    Q.forEach((x, j) => { if (S.ans[j] === x.a) { if (x.s === 'q') q++; else v++; } });
+    return { q, v, t: q + v, pct: Math.round((q + v) * 100 / N) };
+  };
+  const level = r => r.t >= 13 ? { c: 'a', n: 'مستواك متقدم', d: 'أساسك قوي، وتحتاج تدريب على أسئلة الاختبار نفسها عشان تثبّت وتسرّع.', plan: ['المكثفة', 14] }
+    : r.t >= 8 ? { c: 'b', n: 'مستواك متوسط', d: 'عندك أساس، وفيه مهارات تحتاج تشتغل عليها قبل الاختبار.', plan: ['المتوازنة', 19] }
+    : { c: 'c', n: 'تحتاج تأسيس', d: 'لا تشيل هم، أغلب الطلاب يبدون من هنا. ابدأ بالتأسيس وبعدها التدريب.', plan: ['المريحة', 28] };
+  const pick = r => (r.t <= 7 || r.q <= 3 || r.v <= 3) ? 'full' : 'train';
+
+  // ---------- الشاشات ----------
+  const viewStart = () => {
+    const resume = S.ans.length > 0 && S.st === 'q';
+    app.innerHTML = `<h2>اختبر نفسك قبل ما تبدأ</h2>
+      <p class="mut">جاوب على كل سؤال باللي تشوفه صح. الأسئلة بالإنجليزي مثل الاختبار الحقيقي.</p>
+      <div class="parts"><div class="part"><b>الكمي</b><span>${NQ} أسئلة: حساب، معادلات، هندسة، مقارنة</span></div>
+      <div class="part"><b>اللفظي</b><span>${NV} أسئلة: تناظر، إكمال جمل، خطأ سياقي، قطعة</span></div></div>
+      <div class="row">${resume ? '<button class="lb g" id="go">كمّل من السؤال ' + (S.i + 1) + '</button><button class="lb o" id="re">ابدأ من جديد</button>' : '<button class="lb g wide" id="go">ابدأ الاختبار</button>'}</div>
+      <p class="note">هذا اختبار قصير يعطيك فكرة عن مستواك، وما يحسب درجتك في القدرات.</p>`;
+    app.querySelector('#go').onclick = () => { if (!resume) { S.i = 0; S.ans = []; hit('lvl', 'start'); } S.st = 'q'; save(); viewQ(); };
+    const re = app.querySelector('#re'); if (re) re.onclick = () => { S = { i: 0, ans: [], st: 'q', em: S.em, ph: S.ph, sent: S.sent }; save(); hit('lvl', 'start'); viewQ(); };
+  };
+
+  const stemHtml = x => {
+    let h = '';
+    if (x.p) h += '<div class="pas en">' + esc(PAS) + '</div>';
+    if (x.i) h += '<p class="ins en">' + esc(x.i) + '</p>';
+    if (x.c) h += '<div class="cmp en"><div><small>First value</small><b>' + fx(x.c[0]) + '</b></div><div><small>Second value</small><b>' + fx(x.c[1]) + '</b></div></div>';
+    if (x.q) h += '<p class="stem en">' + fx(x.q) + '</p>';
+    return h;
+  };
+
+  const viewQ = () => {
+    const x = Q[S.i], me = S.ans[S.i];
+    app.innerHTML = `<div class="top"><span class="sec ${x.s}">${x.s === 'q' ? 'الكمي' : 'اللفظي'}</span><span class="cnt">سؤال ${S.i + 1} من ${N}</span></div>
+      <div class="bar" aria-hidden="true"><i style="width:${Math.round(S.i * 100 / N)}%"></i></div>
+      ${stemHtml(x)}
+      <ul class="opts en" role="radiogroup" aria-label="الخيارات">${x.o.map((o, j) => `<li><button type="button" class="op" role="radio" aria-checked="${me === j}" data-j="${j}"><span class="l">${L[j]}</span><span>${fx(o)}</span></button></li>`).join('')}</ul>
+      <div class="nav">${S.i > 0 ? '<button class="lb o" id="bk">السابق</button>' : ''}<button class="lb g" id="nx" ${me == null ? 'disabled' : ''}>${S.i === N - 1 ? 'خلصت، اعرض نتيجتي' : 'التالي'}</button></div>`;
+    app.querySelectorAll('.op').forEach(b => b.onclick = () => {
+      S.ans[S.i] = +b.dataset.j; save();
+      app.querySelectorAll('.op').forEach(o => o.setAttribute('aria-checked', o === b));
+      app.querySelector('#nx').disabled = false;
+    });
+    const bk = app.querySelector('#bk'); if (bk) bk.onclick = () => { S.i--; save(); viewQ(); };
+    app.querySelector('#nx').onclick = () => {
+      if (S.ans[S.i] == null) return;
+      if (S.i < N - 1) { S.i++; save(); viewQ(); }
+      else { S.st = 'gate'; save(); hit('lvl', 'done'); viewGate(); }
+      window.scrollTo({ top: app.getBoundingClientRect().top + scrollY - 90, behavior: 'smooth' });
+    };
+  };
+
+  const AR = '٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹';
+  const digits = s => String(s).replace(/[٠-٩۰-۹]/g, c => String(AR.indexOf(c) % 10));
+  const normPh = s => {
+    let d = digits(s).replace(/[\s\-().+]/g, '');
+    if (d.startsWith('00966')) d = d.slice(5); else if (d.startsWith('966')) d = d.slice(3);
+    if (/^5\d{8}$/.test(d)) d = '0' + d;
+    return /^05\d{8}$/.test(d) ? d : '';
+  };
+  const okEm = s => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s);
+
+  const viewGate = () => {
+    app.innerHTML = `<p class="done" aria-hidden="true">🎉</p><h2>خلصت! نتيجتك جاهزة</h2>
+      <div class="blur"><span class="ring0" aria-hidden="true"></span><span>اكتب إيميلك ورقم جوالك وتطلع لك نتيجتك ومستواك والخطة اللي تناسبك.</span></div>
+      <form id="fm" novalidate>
+        <label class="fld"><span>الإيميل</span><input id="em" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com" value="${esc(S.em)}"><small class="err" id="eem"></small></label>
+        <label class="fld"><span>رقم الجوال</span><input id="ph" type="tel" inputmode="tel" autocomplete="tel" placeholder="05XXXXXXXX" value="${esc(S.ph)}"><small class="err" id="eph"></small></label>
+        <p class="cons">نتيجتك تطلع لك هنا مباشرة. وممكن نتواصل معك على الإيميل أو واتساب بخصوص الدورة وعروضها، وتقدر توقف التواصل متى ما بغيت. <a href="${SITE}/privacy/">سياسة الخصوصية</a></p>
+        <button class="lb g wide" id="sb" type="submit">اعرض نتيجتي</button>
+      </form>
+      <div class="row" style="margin-top:10px"><button class="lb o" id="bk" type="button">ارجع للأسئلة</button></div>`;
+    const em = app.querySelector('#em'), ph = app.querySelector('#ph');
+    app.querySelector('#bk').onclick = () => { S.st = 'q'; S.i = N - 1; save(); viewQ(); };
+    app.querySelector('#fm').addEventListener('submit', e => {
+      e.preventDefault();
+      const ev = em.value.trim().toLowerCase(), pv = normPh(ph.value);
+      const bE = !okEm(ev), bP = !pv;
+      em.setAttribute('aria-invalid', bE); ph.setAttribute('aria-invalid', bP);
+      app.querySelector('#eem').textContent = bE ? 'اكتب إيميل صحيح' : '';
+      app.querySelector('#eph').textContent = bP ? 'اكتب رقم جوال سعودي يبدأ بـ 05' : '';
+      if (bE) return em.focus(); if (bP) return ph.focus();
+      S.em = ev; S.ph = pv; S.st = 'res'; S.sent = 0; save();
+      send(); hit('lvl', 'lead'); viewRes();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  };
+
+  // يرسل للـ API (op lead) · إذا فشل يحاول مرة ثانية لما يرجع للصفحة · النتيجة تطلع له في كل الأحوال
+  const send = () => {
+    if (S.sent || !S.em) return;
+    if (!API) return;
+    const r = score(), lv = level(r);
+    let src = ''; try { src = (JSON.parse(localStorage.getItem('qg_src') || 'null') || {}).s || ''; } catch (e) {}
+    const body = { op: 'lead', em: S.em, ph: S.ph, sc: r.t, of: N, q: r.q, v: r.v, lv: lv.c, pk: pick(r), ans: S.ans.map(a => L[a] || '-').join(''), src, utm: new URLSearchParams(location.search).get('utm_source') || '' };
+    fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
+      .then(x => x.json()).then(x => { if (x && x.ok) { S.sent = 1; save(); } }).catch(() => {});
+  };
+
+  const ring = pct => {
+    const R = 52, C = 2 * Math.PI * R, off = C * (1 - pct / 100);
+    return `<div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${R}" fill="none" stroke="var(--line)" stroke-width="12"/><circle cx="60" cy="60" r="${R}" fill="none" stroke="var(--gold)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"/></svg><div class="t"><b>${pct}%</b><small>نتيجتك</small></div></div>`;
+  };
+
+  const viewRes = () => {
+    const r = score(), lv = level(r), k = pick(r), p = PK[k], o = PK[k === 'full' ? 'train' : 'full'];
+    const sk = {}; Q.forEach((x, j) => { sk[x.k] = sk[x.k] || [0, 0]; sk[x.k][1]++; if (S.ans[j] === x.a) sk[x.k][0]++; });
+    const why = k === 'full' ? (r.t <= 7 ? 'عشان تبني أساسك من الصفر وبعدها تتدرب على أسئلة الاختبار.' : (r.q <= 3 ? 'عشان تأسيس الكمي يقوّي القسم اللي نقصك فيه أكثر.' : 'عشان تأسيس اللفظي يقوّي القسم اللي نقصك فيه أكثر.'))
+      : 'عشان تتدرب على 14 قسم كمي و14 نموذج لفظي بشروحاتها، وتثبّت مستواك.';
+    app.innerHTML = `<div class="res">${ring(r.pct)}<div><span class="lvl ${lv.c}">${lv.n}</span><h2>جاوبت صح ${r.t} من ${N}</h2><p class="mut">${lv.d}</p></div></div>
+      <div class="meters">
+        <div class="mt"><span>الكمي</span><span class="tr"><i style="width:${Math.round(r.q * 100 / NQ)}%"></i></span><em>${r.q}/${NQ}</em></div>
+        <div class="mt v"><span>اللفظي</span><span class="tr"><i style="width:${Math.round(r.v * 100 / NV)}%"></i></span><em>${r.v}/${NV}</em></div>
+      </div>
+      <ul class="sk">${Object.keys(sk).map(n => { const [a, b] = sk[n], ok = a === b; return `<li><span class="${ok ? 'y' : 'n'}" aria-hidden="true">${ok ? '✓' : '✗'}</span><span>${esc(n)}</span><span class="mut" style="margin-inline-start:auto">${a} من ${b}</span></li>`; }).join('')}</ul>`;
+    const rec = document.createElement('div');
+    rec.innerHTML = `<div class="gap"></div><div class="box rec"><p class="h3">الباقة اللي تناسبك: «${p.n}»</p>
+      <p class="mut">${why}</p>
+      <div class="pk">${p.w ? `<s>${p.w}</s>` : ''}<b>${p.p}</b><span>ريال · ${p.d}</span></div>
+      ${p.w ? '<span class="badge">🎁 خصم 20% لفترة محدودة</span>' : ''}
+      <div class="plan"><b>${lv.plan[1]}</b><span>يوم في خطة المذاكرة «${lv.plan[0]}»، تلقاها في الموقع بعد ما تشترك.</span></div>
+      <div class="gap"></div>
+      <a class="lb g wide" id="cta" href="${p.h}">اشترك في «${p.n}»</a>
+      <a class="alt" id="alt" href="${o.h}">أو باقة «${o.n}»: ${o.p} ريال · ${o.d}</a>
+      <p class="grt">حل كل أسئلة الأقسام والنماذج، وإذا جبت أقل من 90 نرجّع لك اشتراكك. <a href="${SITE}/terms/#refund">الشروط</a></p>
+      <div class="gap"></div>
+      <div class="row"><a class="lb o" id="free" href="${SITE}/p/">جرّب المنصة مجاناً</a><a class="lb o" id="wa" href="https://wa.me/966508003683?text=${encodeURIComponent('السلام عليكم، سويت اختبار تحديد المستوى وجبت ' + r.t + ' من ' + N + '، وأبي أعرف عن الدورة')}" target="_blank" rel="noopener">💬 اسألنا واتساب</a></div>
+      <p class="note">واتساب: <span dir="ltr">050 800 3683</span></p></div>
+      <div class="gap"></div>
+      <div class="box"><details class="rv"><summary>راجع إجاباتك</summary>${Q.map((x, j) => { const m = S.ans[j], ok = m === x.a; return `<div class="rq"><span class="k ${ok ? 'y' : 'n'}">${j + 1}. ${esc(x.k)}: ${ok ? '✓ صح' : '✗ غلط'}</span>${x.c ? `<p class="en">${fx(x.c[0])} &nbsp;vs&nbsp; ${fx(x.c[1])}</p>` : ''}${x.q ? `<p class="en">${fx(x.q)}</p>` : ''}<p class="en ans">${ok ? '' : `<span class="no">${L[m] || '-'}) ${fx(x.o[m] || '')}</span><br>`}<span class="ok">${L[x.a]}) ${fx(x.o[x.a])}</span></p></div>`; }).join('')}</details>
+      <div class="gap"></div><button class="lb o wide" id="again">أعد الاختبار</button></div>`;
+    app.after(rec);
+    rec.querySelector('#cta').onclick = () => hit('lvl', 'join');
+    rec.querySelector('#alt').onclick = () => hit('lvl', 'join');
+    rec.querySelector('#free').onclick = () => hit('lvl', 'free');
+    rec.querySelector('#wa').onclick = () => hit('lvl', 'wa');
+    rec.querySelector('#again').onclick = () => { rec.remove(); S.i = 0; S.ans = []; S.st = 'q'; save(); viewQ(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  };
+
+  try { if (!localStorage.getItem('qg_src') && T.srcOf) { const s0 = T.srcOf(document.referrer, new URLSearchParams(location.search).get('utm_source')); if (s0) localStorage.setItem('qg_src', JSON.stringify({ s: s0, t: Date.now() })); } } catch (e) {}
+  hit('lvl', 'open');
+  if (S.st === 'res' && S.em && S.ans.length === N) { send(); viewRes(); }
+  else if (S.st === 'gate' && S.ans.length === N) viewGate();
+  else if (S.st === 'q' && S.ans.length) viewQ();
+  else viewStart();
+}
+</script>
+</body>
+</html>
