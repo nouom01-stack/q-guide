@@ -3529,15 +3529,7 @@ button.vsb:focus-visible{outline:2px solid var(--royal);outline-offset:1px}
 .ivh h1{font-family:var(--disp);font-weight:800;font-size:calc(28px * var(--fs));line-height:1.3;margin:0 0 8px;color:#fff}
 .ivh p{margin:0 0 16px;color:rgba(255,255,255,.86);font-size:calc(16px * var(--fs));line-height:1.75;max-width:40em}
 .ivl{display:flex;gap:8px;flex-wrap:wrap}
-/* 🎁 v157 كود الإحالة: الكود في صفحة «ادعُ صديقك» + «عندك كود صديق؟» في نافذة الاشتراك + خصم الصديق */
-.ivcode{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 14px;border-radius:14px;border:1.5px dashed rgba(255,210,122,.7);background:rgba(255,255,255,.06)}
-.ivcode-l{font-size:calc(13px * var(--fs));opacity:.85}
-.ivcode-v{font-size:calc(24px * var(--fs));letter-spacing:.14em;color:var(--gold3);font-family:ui-monospace,Menlo,Consolas,monospace;flex:1 1 auto}
-.sub-code{margin:10px 0 2px;text-align:center}
-.sub-code-f{display:flex;gap:8px;justify-content:center;margin-top:8px}
-.sub-code-f[hidden]{display:none}
-.sub-code-f input{width:150px;font:inherit;font-size:calc(16px * var(--fs));padding:8px 12px;border-radius:10px;border:1.5px solid var(--line,#cfd8ea);text-align:center;letter-spacing:.12em;text-transform:uppercase}
-.sub-code-st{display:block;min-height:1.2em;margin-top:6px;font-size:calc(13px * var(--fs));color:var(--coral)}
+/* 🎁 v157 رابط الإحالة: خصم الصديق في نافذة الاشتراك وخطوات سلة */
 .pkg-off.rfoff{color:#0f7a43;background:#e3f6ec}
 [data-theme=dark] .pkg-off.rfoff{color:#7be0a6;background:rgba(40,160,95,.18)}
 .slp-rf{margin:-4px 0 10px;font-size:calc(13px * var(--fs));font-weight:700;color:#0f7a43}
