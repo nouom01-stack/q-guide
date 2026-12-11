@@ -616,6 +616,7 @@
     const ov = document.createElement('div'); ov.className = 'qgdlg subdlg' + (renew ? ' rn' : ''); ov.setAttribute('dir', EN ? 'ltr' : 'rtl');
     const SL0 = sallaOn() ? auth.salla : null, SL = SL0, PAY = !SL && payOn() ? auth.pay : null;   // 🛍 سلة أول (لو المالك شغّلها)، وإلا 💳 الدفع من الموقع (تاب)
     const PK = pkList(), two = PK.length > 1, fnd = !!(up && two); up = fnd && renew;   // fnd = جا من قفل شي من التأسيس (زائر أو مشترك) · up = مشترك يرقّي
+    const XD = renew || !SL0 ? 0 : refDisc();   // 🎁 v157 خصم رابط الصديق: ينطبق في سلة بس (سلته الخاصة فيها المنتج المخفي بعد الخصم)
     let sel = PK.find(x => x.k === (pkg0 || (renew && auth.pkg === 'full' ? 'full' : ''))) || PK[0];   // المشترك في «التأسيس والتدريب» يجدّد نفسها · الباقي يبدأ على «التدريب»
     const price = PK[0].price, R = (renew && auth.renew) || {}, left = renew ? renewLeft() : null;
     const waOf = () => WA((renew ? _T('السلام عليكم، أبي أجدد اشتراكي في دورة Q-Guide') : _T('السلام عليكم، أبي أشترك في دورة Q-Guide')) + (two ? ' — ' + _T('باقة') + ' ' + PKN(sel.k) : '') + (auth && auth.email ? _T('\nإيميلي في الموقع: ') + auth.email : ''));
@@ -626,7 +627,7 @@
     const perM = x => { if (!trPk || x.k !== 'full') return ''; const pm = Math.round(x.price / (x.months + (x.free || 0))), sv = Math.round(trPk.price / ((trPk.months || 1) + (trPk.free || 0))) - pm; return sv > 0 ? `<span class="pkg-m">${_T`تطلع ${pm} ريال بالشهر، وتوفّر ${sv} ريال كل شهر`}</span>` : ''; };
     const card = x => `<label class="pkg${x.k === sel.k ? ' on' : ''}" data-pk="${x.k}"><input type="radio" name="qgpkg" value="${x.k}"${x.k === sel.k ? ' checked' : ''}>
         <b class="pkg-n">${PKN(x.k)}</b>${x.k === 'full' ? `<span class="pkg-top">${_T('⭐ الأكثر طلباً')}</span>` : ''}
-        <span class="pkg-p">${x.was ? `<s class="pkg-was" aria-label="${_T`بدل ${x.was} ريال`}">${x.was}</s>` : ''}<b>${x.price}</b> ${_T('ريال')} <span class="pkg-d">${pkDur(x.months, x.free)}</span></span>${x.was || x.free ? `<span class="pkg-off">${offTag(x)}</span>` : ''}${perM(x)}
+        <span class="pkg-p">${XD ? `<s class="pkg-was" aria-label="${_T`بدل ${x.price} ريال`}">${x.price}</s><b>${discP(x.price, XD)}</b>` : `${x.was ? `<s class="pkg-was" aria-label="${_T`بدل ${x.was} ريال`}">${x.was}</s>` : ''}<b>${x.price}</b>`} ${_T('ريال')} <span class="pkg-d">${pkDur(x.months, x.free)}</span></span>${XD ? `<span class="pkg-off rfoff">${_T`🎁 خصم صديقك ${XD}%`}</span>` : x.was || x.free ? `<span class="pkg-off">${offTag(x)}</span>` : ''}${perM(x)}
         <span class="pkg-l">${feats[x.k].map(f => `<span>${f}</span>`).join('')}${x.k === 'train' ? `<span class="no">${_T('بدون التأسيس')}</span>` : ''}</span></label>`;
     const cards = two ? `<div class="pkgs" role="radiogroup" aria-label="${_T('اختر باقتك')}">${PK.map(card).join('')}</div>` : '';
     const head = up ? _T`<p class="sub-lock">🔒 ${esc(what)} ضمن باقة «التأسيس والتدريب»</p>
@@ -641,7 +642,7 @@
       <h3 id="subh">اشترك في دورة Q-Guide</h3>
       <ul class="sub-l"><li><b>14</b> قسم كمي و<b>14</b> نموذج لفظي بالشرح والفيديو</li><li>دروس التأسيس واختباراتها مع مدرسين الدورة</li><li><b>17</b> اختبار محاكي بنفس نظام قياس</li><li>مرشدك الأكاديمي الذكي وخطة مذاكرة على موعد اختبارك</li><li>الساحة 1v1 بدون حد، والمذكرات ولوحات الصدارة</li></ul>`;
     // زر الدفع وما تحته: ينرسم من جديد كل ما غيّر الباقة (السعر والمدة يتبعونها)
-    const goTxt = () => renew ? _T`💳 ادفع ${sel.price} ريال وجدّد ${pkDur(sel.months, sel.free)}` : _T`💳 ادفع ${sel.price} ريال واشترك الحين`;
+    const goTxt = () => renew ? _T`💳 ادفع ${sel.price} ريال وجدّد ${pkDur(sel.months, sel.free)}` : _T`💳 ادفع ${XD ? discP(sel.price, XD) : sel.price} ريال واشترك الحين`;
     const keep = () => !(two && renew && auth.plan !== 'train' && sel.k === 'train') ? '' : `<p class="pkg-keep">${left != null && left >= 0 ? _T`التأسيس يبقى مفتوح لك لين ${meDay(auth.pkg === 'train' && auth.fu > Date.now() ? auth.fu : R.until)}، وبعدها تكمّل على «التدريب» بدون التأسيس.` : _T('باقة «التدريب» بدون التأسيس: دروس التأسيس واختباراتها ومذكرتا التأسيس تنقفل عنك.')}</p>`;
     const grt = () => _T`<p class="sub-grt"><b>🛡 ضمان الدرجة:</b> حل كل أسئلة الأقسام والنماذج، وإذا جبت أقل من 90 نرجّع لك اشتراكك. <a href="/terms/#refund" target="_blank" rel="noopener">الشروط</a></p>` + (two && sel.k === 'full' ? _T`<p class="sub-grt g95"><b>🛡 ضمان 95:</b> خلّص التأسيس كامل مع التدريب، وإذا جبت أقل من 95 نرجّع لك اشتراكك. <a href="/terms/#g95" target="_blank" rel="noopener">الشروط</a></p>` : '');   // 🛡 v126: ضمان 95 لباقة «التأسيس والتدريب» (المالك 19 نوفمبر 2026)   // 🛡 الرسالة الأساسية (طلب المالك 14 نوفمبر): تحت زر الدفع على طول (الزر يبقى أول وقفة بعد الباقات بالكيبورد)
     const bodyOf = () => { const SL = SL0 && (!two || sel.url) ? SL0 : null;   // 📦 الباقة اللي ما لها رابط منتج في سلة (المالك ما حطه): تنطلب بواتساب
@@ -692,7 +693,7 @@
     box.innerHTML = _T`<button class="sub-x" type="button" aria-label="إغلاق">✕</button>
       <button type="button" class="lnk slp-back">→ رجوع</button>
       <h3 id="subh">ادفع عن طريق متجرنا في سلة</h3>
-      ${two && !ref ? `<p class="slp-pk"><span aria-hidden="true">📦</span> <b>${PKN(P.k)}</b> · ${P.price} ${_T('ريال')} · ${pkDur(P.months, P.free)}</p>` : ''}
+      ${two && !ref ? `<p class="slp-pk"><span aria-hidden="true">📦</span> <b>${PKN(P.k)}</b> · ${refDisc() && !isSub() ? `<s>${P.price}</s> ${discP(P.price, refDisc())}` : P.price} ${_T('ريال')} · ${pkDur(P.months, P.free)}</p>${refDisc() && !isSub() ? `<p class="slp-rf">${_T`🎁 خصم صديقك ${refDisc()}% مطبّق لك في صفحة الدفع.`}</p>` : ''}` : ''}
       <ol class="slp-s">
         <li><span class="slp-n" aria-hidden="true">1</span><div class="slp-t"><b>افتح صفحة الدفع وادفع</b><small>بمدى أو Apple Pay أو البطاقة.</small><small class="slp-tip">📱 سلة تطلب رقم جوالك أول: اكتبه وأكّده بالرمز اللي يوصلك، وبعدها اضغط الدفع.</small><small class="slp-tip">📦 الاشتراك رقمي: ما فيه شحن ولا توصيل ولا كتاب. لو طلع لك في سلة «توصيل» أو «شحن» تجاهله، واشتراكك يتفعّل هنا في الموقع بعد الدفع بثواني.</small><a class="btn gold slp-go" id="slopen" href="${esc(purl)}" target="_blank" rel="noopener">🛍 افتح صفحة الدفع</a><button type="button" class="lnk slp-share" id="slshare">👨‍👩‍👦 أحد ثاني بيدفع عنك؟ أرسل له رابط الدفع</button></div></li>
         <li><span class="slp-n" aria-hidden="true">2</span><div class="slp-t"><b class="slp-b1">الصق رقم الطلب هنا</b><b class="slp-b2">ارجع هنا بعد الدفع</b><small class="slp-s1">يطلع لك بعد الدفع في صفحة الطلب، ويوصلك برسالة من سلة على جوالك.</small><small class="slp-s2">اشتراكك يتفعّل لحاله بعد الدفع بثواني، بدون ما تكتب شي.</small>
@@ -904,10 +905,17 @@
   const REF_LS = 'qg_ref', INVX_LS = 'qg_inv_x';
   const refDays = d => EN ? (d === 7 ? 'a week' : d === 14 ? 'two weeks' : enN(d, 'day', 'days')) : d === 7 ? 'أسبوع' : d === 14 ? 'أسبوعين' : d === 1 ? 'يوم' : d === 2 ? 'يومين' : d <= 10 ? d + ' أيام' : d + ' يوم';   // i18n:skip
   const cap1 = s => EN ? s.charAt(0).toUpperCase() + s.slice(1) : s;
-  const refShare = (url, d) => EN ? `I'm preparing for the English GAT with Q-Guide: every section and model question is explained on video, plus 17 mock tests. Subscribe with my link and get ${refDays(d)} free on top of your subscription:\n${url}`
-    : `أذاكر القدرات الإنجليزي في Q-Guide: كل أسئلة الأقسام والنماذج مشروحة بالفيديو، و17 اختبار محاكي. اشترك من رابطي وتاخذ ${refDays(d)} مجاناً فوق اشتراكك:\n${url}`;   // i18n:skip
-  const invLine = cls => { const I = auth && auth.inv; if (APP || !I || !isFree()) return ''; const d = refDays(I.d || 7);
-    return `<p class="${cls}">${I.n ? _T`🎁 دعوة من <b>${esc(I.n)}</b>: اشترك وتاخذ ${d} مجاناً فوق اشتراكك.` : _T`🎁 جاتك دعوة من صديقك: اشترك وتاخذ ${d} مجاناً فوق اشتراكك.`}</p>`; };
+  // 🎁 v157 (المالك 11 ديسمبر 2026: «تخصم 10% للطالب … وتزيد للطالب 10 ايام»): الصديق ياخذ خصم disc% (نسخة مخفية من منتج الباقة في سلة بالسعر بعد الخصم، تنحط في سلته الخاصة لحالها)، وصاحب الكود ياخذ d أيام
+  //    fd = أيام للصديق فوق الخصم (المالك يحددها، الافتراضي 0) · disc = 0 لما المالك ما حط رابطي المنتجين المخفيين (يرجع للأيام بس مثل قبل)
+  const refGet = (d, fd, disc) => { const a = [];   // وش ياخذ الصديق، بكلمات   // i18n:skip
+    if (disc > 0) a.push(EN ? `${disc}% off` : `خصم ${disc}%`); if (fd > 0) a.push(EN ? `${refDays(fd)} free` : `${refDays(fd)} مجاناً`);   // i18n:skip
+    return a.join(EN ? ' and ' : ' و') || (EN ? `${refDays(d)} free` : `${refDays(d)} مجاناً`); };   // i18n:skip
+  const refShare = (url, d, fd, disc) => EN ? `I'm preparing for the English GAT with Q-Guide: every section and model question is explained on video, plus 17 mock tests. Subscribe from my link and get ${refGet(d, fd, disc)} on your subscription:\n${url}`
+    : `أذاكر القدرات الإنجليزي في Q-Guide: كل أسئلة الأقسام والنماذج مشروحة بالفيديو، و17 اختبار محاكي.\nاشترك من رابطي وتاخذ ${refGet(d, fd, disc)} على اشتراكك:\n${url}`;   // i18n:skip
+  const refDisc = () => { const I = auth && auth.inv; return I && isFree() && I.disc > 0 ? +I.disc : 0; };   // خصم الصديق اللي ينطبق في سلة (0 = ما فيه)
+  const discP = (v, x) => Math.round(v * (100 - x)) / 100;   // نفس حساب سلة: 189 → 170.1
+  const invLine = cls => { const I = auth && auth.inv; if (APP || !I || !isFree()) return ''; const g = refGet(I.d || 7, I.disc > 0 ? +I.fd || 0 : (I.d || 7), +I.disc || 0);
+    return `<p class="${cls}">${I.n ? _T`🎁 دعوة من <b>${esc(I.n)}</b>: تاخذ ${g} على اشتراكك.` : _T`🎁 جاتك دعوة من صديقك: تاخذ ${g} على اشتراكك.`}</p>`; };
   let refBusy = false;
   async function refSend() {
     const R = lsGet(REF_LS, null); if (!R || !R.c || !auth || !auth.session || refBusy) return;
@@ -916,12 +924,12 @@
     try {
       const r = await api({ op: 'ref_set', session: auth.session, code: R.c });
       if (r && r.ok) { lsDel(REF_LS);
-        if (r.st === 'set' && auth && isFree()) { auth.inv = { n: r.by || '', d: r.d || 7 }; lsSet(LS.auth, auth); const t = $('.fhero .fh-t'); if (t && !t.querySelector('.fh-inv')) t.insertAdjacentHTML('afterbegin', invLine('fh-inv')); } }
+        if (r.st === 'set' && auth && isFree()) { auth.inv = { n: r.by || '', d: r.d || 7, fd: r.fd || 0, disc: r.disc || 0 }; lsSet(LS.auth, auth); const t = $('.fhero .fh-t'); if (t && !t.querySelector('.fh-inv')) t.insertAdjacentHTML('afterbegin', invLine('fh-inv')); } }
     } catch (e) {} finally { refBusy = false; }
   }
   // شريط المشترك في الرئيسية (تحت بطاقة المرشد): يفتح صفحة رابطه
   const invStrip = () => (APP || !auth || isFree() || auth.role === 'admin' || !(auth.ref > 0) || lsGet(INVX_LS, 0) > Date.now()) ? '' :
-    _T`<div class="istrip"><a class="ist-a" href="#invite"><span class="ist-i" aria-hidden="true">🎁</span><span class="ist-t"><b>ادعُ صديقك</b><small>${_T`إذا اشترك من رابطك، تاخذون الاثنين ${refDays(auth.ref)} مجاناً.`}</small></span><span class="ist-go">رابطك ‹</span></a><button type="button" class="ist-x" id="istx" title="إخفاء" aria-label="إخفاء">✕</button></div>`;
+    _T`<div class="istrip"><a class="ist-a" href="#invite"><span class="ist-i" aria-hidden="true">🎁</span><span class="ist-t"><b>ادعُ صديقك</b><small>${auth.refx > 0 ? _T`صديقك ياخذ خصم ${auth.refx}%، وأنت تاخذ ${refDays(auth.ref)} مجاناً.` : _T`إذا اشترك من رابطك، تاخذون الاثنين ${refDays(auth.ref)} مجاناً.`}</small></span><span class="ist-go">رابطك ‹</span></a><button type="button" class="ist-x" id="istx" title="إخفاء" aria-label="إخفاء">✕</button></div>`;
   async function renderInvite() {
     if (APP) { history.replaceState(null, '', location.pathname); return renderHome(); }   // 📱 التطبيق: ما فيه «ادعُ صديقك»
     document.title = _T('ادعُ صديقك | Q-Guide');
@@ -933,20 +941,21 @@
     if (R && !R.ok && (R.error === 'kicked' || R.error === 'session')) return logout(esc(R.msg || ''));
     if (!R || !R.ok) { W.innerHTML = `<div class="sum">${esc((R && R.msg) || _T('تعذّر تحميل رابطك، تأكد من النت وحدّث الصفحة.'))}</div>`; return; }
     if (!R.on) { W.innerHTML = `<div class="sum">${R.who === 'staff' ? _T('رابط الدعوة للمشتركين، وحسابك حساب مشرف.') : _T('«ادعُ صديقك» متوقّف الحين.')}</div>`; if (auth.ref) { auth.ref = 0; lsSet(LS.auth, auth); } return; }
-    if (auth.ref !== R.d) { auth.ref = R.d; lsSet(LS.auth, auth); }
-    const d = refDays(R.d), txt = refShare(R.url, R.d);
+    if (auth.ref !== R.d || (auth.refx || 0) !== (R.disc || 0)) { auth.ref = R.d; auth.refx = R.disc || 0; lsSet(LS.auth, auth); }
+    const d = refDays(R.d), X = +R.disc || 0, fd = X > 0 ? +R.fd || 0 : R.d, g = refGet(R.d, fd, X), txt = refShare(R.url, R.d, fd, X);
     const list = (R.list || []).length ? `<ul class="ivf">${R.list.map(f => `<li><span class="ivf-n">${esc(f.n || _T('صديق'))}</span><span class="ivf-s${f.st ? ' ok' : ''}">${f.st ? _T('✓ اشترك') : _T('⏳ ما اشترك للحين')}</span></li>`).join('')}</ul>`
       : `<p class="mut ivn">${_T('ما دخل أحد من رابطك للحين. أرسله لأصحابك اللي يذاكرون للقدرات.')}</p>`;
     W.innerHTML = _T`<section class="ivh" aria-labelledby="ivh1">
         <span class="ivh-i" aria-hidden="true">🎁</span>
-        <h1 id="ivh1">${cap1(d)} مجاناً لك ولصديقك</h1>
-        <p>أرسل رابطك لصديقك. إذا اشترك في الدورة من رابطك، ينضاف لكم الاثنين ${d} مجاناً فوق اشتراككم.</p>
+        <h1 id="ivh1">${X > 0 ? _T`خصم ${X}% لصديقك، و${d} مجاناً لك` : _T`${cap1(d)} مجاناً لك ولصديقك`}</h1>
+        <p>${X > 0 ? _T`أرسل رابطك لصديقك. إذا فتح الموقع من رابطك واشترك، ياخذ ${g} على اشتراكه لحاله، وينضاف لك ${d} مجاناً فوق اشتراكك.` : _T`أرسل رابطك لصديقك. إذا اشترك في الدورة من رابطك، ينضاف لكم الاثنين ${d} مجاناً فوق اشتراككم.`}</p>
         <div class="ivl"><input id="ivu" readonly dir="ltr" value="${esc(R.url)}" aria-label="رابطك"><button type="button" class="btn gold" id="ivc">📋 انسخ الرابط</button></div>
         <div class="ivb"><a class="btn ghost" id="ivwa" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">💬 أرسله على واتساب</a>${navigator.share ? _T('<button type="button" class="btn ghost" id="ivs">📤 شارك الرابط</button>') : ''}</div>
       </section>
       <section class="ivc" aria-labelledby="ivh2"><h2 id="ivh2">كيف تمشي؟</h2>
-        <ol class="ivo"><li>انسخ رابطك وأرسله لصديقك.</li><li>صديقك يفتح الموقع من رابطك ويسجّل دخوله.</li><li>إذا اشترك أول مرة، ينضاف لكم الاثنين ${d} مجاناً.</li></ol>
-        <p class="mut ivn">الهدية لصديق جديد ما اشترك قبل، وتنضاف لحالها بعد ما يدفع.</p></section>
+        ${X > 0 ? _T`<ol class="ivo"><li>انسخ رابطك وأرسله لصديقك.</li><li>صديقك يفتح الموقع من رابطك ويسجّل دخوله، والخصم يتفعّل له لحاله بدون ما يكتب شي.</li><li>يشوف سعره بعد خصم ${X}% ويدفع، وأول ما يدفع ينضاف لك ${d} مجاناً.</li></ol>
+        <p class="mut ivn">الخصم لصديق جديد ما اشترك قبل، وعلى أول اشتراك له بس. أيامك تنضاف لحالها بعد ما يدفع.</p>` : _T`<ol class="ivo"><li>انسخ رابطك وأرسله لصديقك.</li><li>صديقك يفتح الموقع من رابطك ويسجّل دخوله.</li><li>إذا اشترك أول مرة، ينضاف لكم الاثنين ${d} مجاناً.</li></ol>
+        <p class="mut ivn">الهدية لصديق جديد ما اشترك قبل، وتنضاف لحالها بعد ما يدفع.</p>`}</section>
       <section class="ivc" aria-labelledby="ivh3"><h2 id="ivh3">أصحابك</h2>
         <div class="ivk"><div><b>${R.n}</b><span>دخلوا من رابطك</span></div><div><b>${R.p}</b><span>اشتركوا</span></div><div><b>${R.got}</b><span>أيام انضافت لك</span></div></div>
         ${R.wait ? _T`<p class="ivw">⏳ لك ${refDays(R.wait)} مجاناً تنضاف أول ما تجدّد اشتراكك.</p>` : ''}${list}</section>`;
@@ -8149,18 +8158,31 @@
   const refDaysAr = n => n === 7 ? 'أسبوع' : n === 14 ? 'أسبوعين' : arDays(n);
   function refBox() {
     const R = SET.ref, F = SET.rf; if (!R || !F) return '<section class="setc"><h2>🎁 ادعُ صديقك</h2><p class="mut setd">تعذّر تحميل أرقام الدعوات. حدّث الصفحة.</p></section>';
-    const same = F.on === R.on && F.days === R.days, K = R.kpi || {}, opt = v => `<option value="${v}"${v === F.days ? ' selected' : ''}>${refDaysAr(v)}</option>`;
-    const st = r => r.why === 'renew' ? ['', '— كان مشترك قبل (ما ينحسب)'] : r.why === 'off' ? ['', '— اشترك والبرنامج موقّف'] : r.paid ? ['ok', `✓ اشترك ${fmtD(r.paid)} · ${refDaysAr(r.days)} لكل واحد${r.rok ? '' : ' · صاحب الرابط ينتظر تجديده'}`] : ['', `⏳ دخل ${fmtD(r.at)} وما اشترك`];
+    const same = F.on === R.on && F.days === R.days && F.fd === R.fd && F.disc === R.disc && F.u1 === R.u1 && F.u2 === R.u2, K = R.kpi || {}, opt = v => `<option value="${v}"${v === F.days ? ' selected' : ''}>${refDaysAr(v)}</option>`;
+    const optF = v => `<option value="${v}"${v === F.fd ? ' selected' : ''}>${v ? refDaysAr(v) : 'بدون أيام'}</option>`, optX = v => `<option value="${v}"${v === F.disc ? ' selected' : ''}>${v ? v + '%' : 'بدون خصم'}</option>`;
+    const cw = R.cpw || {};   // طلبات بسعر المنتج المخفي من حساب ما جا من رابط صديق (تسرّب رابط المنتج)
+    const px = R.px && R.disc === F.disc ? R.px : null, okU = F.disc ? !!(F.u1 && F.u2) : true;   // السعر اللي لازم يكون على المنتجين المخفيين الحين
+    const st = r => r.why === 'renew' ? ['', '— كان مشترك قبل (ما ينحسب)'] : r.why === 'off' ? ['', '— اشترك والبرنامج موقّف'] : r.paid ? ['ok', `✓ اشترك ${fmtD(r.paid)}${r.disc ? ` · خصم ${r.disc}% للصديق` : ''} · ${refDaysAr(r.days)} لصاحب الكود${r.rok ? '' : ' (ينتظر تجديده)'}`] : ['', `⏳ دخل ${fmtD(r.at)} وما اشترك`];
     const row = r => { const [c, t] = st(r); return `<li><span class="rfp"><b>${esc(r.fname || r.friend.split('@')[0])}</b><small class="ltr">${esc(r.friend)}</small></span><span class="rfby">بدعوة من <b>${esc(r.rname || r.ref.split('@')[0])}</b></span><span class="rfs ${c}">${t}</span></li>`; };
     const rows = (R.rows || []).slice(0, 40);
     return `<section class="setc" aria-labelledby="set6"><h2 id="set6">🎁 ادعُ صديقك</h2>
-        <p class="mut setd">كل مشترك له رابط في صفحة «ادعُ صديقك». لو فتح صديقه الموقع من رابطه واشترك أول مرة، تنضاف الأيام للاثنين لحالها بعد الدفع.</p>
+        <p class="mut setd">كل مشترك له رابط في صفحة «ادعُ صديقك». صديقه يفتح الرابط ويسجّل دخوله، والموقع يحط في سلته الخاصة في سلة نسخة مخفية من الباقة بسعرها بعد الخصم، بدون ما يكتب شي. أول ما يدفع أول اشتراك له، تنضاف أيام صاحب الرابط لحالها.</p>
         <div class="setrow"><div class="setl"><b>البرنامج شغّال</b><small>لو وقّفته يختفي رابط الدعوة من الموقع، واللي ما اشتركوا للحين ما ياخذون شي.</small></div>
           <button type="button" class="sw${F.on ? ' on' : ''}" id="rf-on" role="switch" aria-checked="${!!F.on}" aria-label="«ادعُ صديقك»"><span></span></button></div>
-        <div class="setrow"><div class="setl"><b>الهدية لكل واحد</b><small>للصديق ولصاحب الرابط، فوق اشتراكهم.</small></div>
-          <label class="setv"><select id="rf-days" aria-label="أيام الهدية">${[3, 5, 7, 10, 14].concat([3, 5, 7, 10, 14].includes(F.days) ? [] : [F.days]).map(opt).join('')}</select></label></div>
-        <div class="setact"><button type="button" class="btn sm" id="rf-save"${same ? ' disabled' : ''}>حفظ</button><span class="mut" id="rf-st">${same ? (R.on ? `شغّال: ${refDaysAr(R.days)} مجاناً لكل واحد.` : 'موقّف.') : 'عندك تغيير ما انحفظ.'}</span></div>
-        <div class="rfk"><div><b>${K.codes || 0}</b><span>رابط انعمل</span></div><div><b>${K.inv || 0}</b><span>دخلوا من رابط</span></div><div><b>${K.paid || 0}</b><span>اشتركوا</span></div><div><b>${Math.round(K.amt || 0)}</b><span>ريال دخلت منهم</span></div><div><b>${K.given || 0}</b><span>يوم انعطى هدية</span></div></div>
+        <div class="setrow"><div class="setl"><b>خصم الصديق</b><small>ينطبق في سلة على أول اشتراك له، فوق سعر العرض الحالي.</small></div>
+          <label class="setv"><select id="rf-disc" aria-label="خصم الصديق">${[0, 5, 10, 15, 20].concat([0, 5, 10, 15, 20].includes(F.disc) ? [] : [F.disc]).map(optX).join('')}</select></label></div>
+        <div class="setrow"><div class="setl"><b>منتج «التدريب» المخفي</b><small>رابط نسخة مخفية من منتج التدريب في سلة${px ? `، سعرها ${px[0]} ريال` : ''}.</small></div>
+          <label class="setv"><input id="rf-u1" type="url" dir="ltr" maxlength="400" value="${esc(F.u1 || '')}" placeholder="https://" aria-label="رابط منتج التدريب المخفي"></label></div>
+        <div class="setrow"><div class="setl"><b>منتج «التأسيس والتدريب» المخفي</b><small>رابط نسخة مخفية من منتج التأسيس والتدريب${px ? `، سعرها ${px[1]} ريال` : ''}.</small>${F.disc && !okU ? '<small class="tgerr">⚠️ بدون رابطي المنتجين المخفيين ما ينطبق الخصم، والصديق ياخذ الأيام بداله.</small>' : ''}</div>
+          <label class="setv"><input id="rf-u2" type="url" dir="ltr" maxlength="400" value="${esc(F.u2 || '')}" placeholder="https://" aria-label="رابط منتج التأسيس والتدريب المخفي"></label></div>
+        ${F.disc ? `<p class="mut setd">لما ينتهي العرض أو يتغيّر سعر باقة، غيّر سعر المنتج المخفي في سلة يصير سعر الباقة ناقص ${F.disc}%، وإلا ما تتفعّل طلباته.</p>` : ''}
+        <div class="setrow"><div class="setl"><b>أيام صاحب الرابط</b><small>تنضاف فوق اشتراكه أول ما يدفع صديقه.</small></div>
+          <label class="setv"><select id="rf-days" aria-label="أيام صاحب الرابط">${[3, 5, 7, 10, 14].concat([3, 5, 7, 10, 14].includes(F.days) ? [] : [F.days]).map(opt).join('')}</select></label></div>
+        <div class="setrow"><div class="setl"><b>أيام للصديق فوق الخصم</b><small>اختياري. بدون خصم ياخذ الصديق نفس أيام صاحب الرابط مثل قبل.</small></div>
+          <label class="setv"><select id="rf-fd" aria-label="أيام الصديق">${[0, 3, 5, 7, 10].concat([0, 3, 5, 7, 10].includes(F.fd) ? [] : [F.fd]).map(optF).join('')}</select></label></div>
+        ${cw.n ? `<p class="rftop tgerr">⚠️ ${cw.n} طلب مدفوع بسعر المنتج المخفي من حساب ما جا من رابط صديق (آخرها ${fmtD(cw.last)}). لو صار كثير احذف المنتج المخفي وسوّ واحد جديد وحط رابطه هنا.</p>` : ''}
+        <div class="setact"><button type="button" class="btn sm" id="rf-save"${same ? ' disabled' : ''}>حفظ</button><span class="mut" id="rf-st">${same ? (R.on ? (R.disc && R.u1 && R.u2 ? `شغّال: خصم ${R.disc}% للصديق${R.fd ? ` و${refDaysAr(R.fd)}` : ''}، و${refDaysAr(R.days)} لصاحب الكود.` : `شغّال: ${refDaysAr(R.days)} مجاناً لكل واحد.`) : 'موقّف.') : 'عندك تغيير ما انحفظ.'}</span></div>
+        <div class="rfk"><div><b>${K.codes || 0}</b><span>رابط انعمل</span></div><div><b>${K.inv || 0}</b><span>دخلوا من رابط</span></div><div><b>${K.paid || 0}</b><span>اشتركوا</span></div><div><b>${Math.round(K.amt || 0)}</b><span>ريال دخلت منهم</span></div><div><b>${K.given || 0}</b><span>يوم انعطى هدية</span></div><div><b>${Math.round(K.disc || 0)}</b><span>ريال خصم للأصدقاء</span></div></div>
         ${(R.top || []).length ? `<p class="rftop"><b>🏅 أكثر اللي جابوا مشتركين:</b> ${R.top.map(t => `${esc(t.name || t.email.split('@')[0])} (${t.n})`).join('، ')}</p>` : ''}
         ${rows.length ? `<ul class="rfl">${rows.map(row).join('')}</ul>` : '<p class="mut ohempty">ما دخل أحد من رابط دعوة للحين.</p>'}
       </section>`;
@@ -8169,10 +8191,13 @@
     const F = SET.rf; if (!F) return;
     const on = $('#rf-on'); if (on) on.onclick = () => { F.on = F.on ? 0 : 1; repaint(); };
     const dy = $('#rf-days'); if (dy) dy.onchange = e => { F.days = +e.target.value; repaint(); };
+    const fdS = $('#rf-fd'); if (fdS) fdS.onchange = e => { F.fd = +e.target.value; repaint(); };
+    const dx = $('#rf-disc'); if (dx) dx.onchange = e => { F.disc = +e.target.value; repaint(); };
+    ['u1', 'u2'].forEach(k => { const x = $('#rf-' + k); if (x) x.onchange = e => { F[k] = e.target.value.trim(); repaint(); }; });
     const sv = $('#rf-save'); if (sv) sv.onclick = async () => {
       if (!F.on && SET.ref.on && !await QGDlg.confirm('توقّف «ادعُ صديقك»؟\nرابط الدعوة يختفي من الموقع، واللي دخلوا من رابط وما اشتركوا للحين ما ياخذون شي.', { ok: 'إيقاف', danger: true })) return;
       sv.disabled = true;
-      try { SET.ref = await admCall({ op: 'adm_ref_set', on: F.on, days: F.days }); SET.rf = { on: SET.ref.on, days: SET.ref.days }; await auditReload(); toast('تم الحفظ ✓'); repaint(); }
+      try { SET.ref = await admCall({ op: 'adm_ref_set', on: F.on, days: F.days, fd: F.fd, disc: F.disc, u1: F.u1, u2: F.u2 }); SET.rf = { on: SET.ref.on, days: SET.ref.days, fd: SET.ref.fd || 0, disc: SET.ref.disc || 0, u1: SET.ref.u1 || '', u2: SET.ref.u2 || '' }; await auditReload(); toast('تم الحفظ ✓'); repaint(); }
       catch (e) { sv.disabled = false; toast('ما انحفظ: ' + e.message); } };
   }
 
@@ -8283,7 +8308,7 @@ ${n} صف في ${Object.keys(R).length} جدول (حسابه، تقدّمه، ن
     top();
     try { await admLoadStaff(); if (!isOwner()) { location.hash = '#admin'; return; }
       const [c, a, e, ep, rf, tg, wa, dl] = await Promise.all([admCall({ op: 'adm_cfg' }), admCall({ op: 'adm_audit', kind: SET.ak }), admCall({ op: 'adm_errs' }), ownPushEp(), admCall({ op: 'adm_ref' }).catch(() => null), admCall({ op: 'adm_tg' }).catch(() => null), admCall({ op: 'adm_wa' }).catch(() => null), admCall({ op: 'adm_del_list' }).catch(() => null)]);
-      SET.cfg = c; SET.audit = a.rows || []; SET.errs = e.rows || []; SET.ep = ep; SET.life = Object.assign({}, c.life, { types: (c.life.types || []).slice() }); SET.ref = rf; SET.rf = rf ? { on: rf.on, days: rf.days } : null; SET.tg = tg; SET.wa = wa; SET.del = dl; }
+      SET.cfg = c; SET.audit = a.rows || []; SET.errs = e.rows || []; SET.ep = ep; SET.life = Object.assign({}, c.life, { types: (c.life.types || []).slice() }); SET.ref = rf; SET.rf = rf ? { on: rf.on, days: rf.days, fd: rf.fd || 0, disc: rf.disc || 0, u1: rf.u1 || '', u2: rf.u2 || '' } : null; SET.tg = tg; SET.wa = wa; SET.del = dl; }
     catch (e) { const a = $('#adm'); if (a) a.innerHTML = `<div class="sum">تعذّر التحميل: ${esc(e.message)}</div>`; return; }
     if (location.hash !== '#admin-settings') return;
     top(); paintSettings();
