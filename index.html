@@ -274,8 +274,10 @@
     if (!r.on) { try { localStorage.removeItem('qg_ref'); } catch (e) {} return; }   // كود غلط أو البرنامج موقّف
     var d = +r.d || 7, ar = d === 7 ? 'أسبوع' : d === 14 ? 'أسبوعين' : d === 1 ? 'يوم' : d === 2 ? 'يومين' : d <= 10 ? d + ' أيام' : d + ' يوم', en = d === 7 ? 'a week' : d === 14 ? 'two weeks' : d === 1 ? '1 day' : d + ' days';
     var part = function (lang, before, after) { var s = document.createElement('span'); s.setAttribute('data-l', lang); s.appendChild(document.createTextNode(before)); if (r.n) { var b = document.createElement('b'); b.textContent = r.n; s.appendChild(b); } s.appendChild(document.createTextNode(after)); return s; };
-    box.appendChild(part('ar', r.n ? '🎁 دعوة من ' : '🎁 جاتك دعوة من صديقك', ': اشترك وتاخذ ' + ar + ' مجاناً فوق اشتراكك.'));
-    box.appendChild(part('en', r.n ? '🎁 Invitation from ' : '🎁 A friend invited you', ': subscribe and get ' + en + ' free on top of your subscription.'));
+    var x = +r.disc || 0, fd = x > 0 ? +r.fd || 0 : d, fa = fd === 7 ? 'أسبوع' : fd === 14 ? 'أسبوعين' : fd <= 10 ? fd + ' أيام' : fd + ' يوم', fe = fd === 7 ? 'a week' : fd + ' days';   // 🎁 v157: خصم الصديق من كوبون سلة
+    var ga = x > 0 ? 'خصم ' + x + '%' + (fd ? ' و' + fa + ' مجاناً' : '') : ar + ' مجاناً فوق اشتراكك', ge = x > 0 ? x + '% off' + (fd ? ' and ' + fe + ' free' : '') : en + ' free on top of your subscription';
+    box.appendChild(part('ar', r.n ? '🎁 دعوة من ' : '🎁 جاتك دعوة من صديقك', ': اشترك وتاخذ ' + ga + (x > 0 ? ' على اشتراكك.' : '.')));
+    box.appendChild(part('en', r.n ? '🎁 Invitation from ' : '🎁 A friend invited you', ': subscribe and get ' + ge + (x > 0 ? ' on your subscription.' : '.')));
     box.hidden = false;
   }).catch(function () {});
 })();
