@@ -5,6 +5,11 @@
   if (window.top !== window.self) { try { window.top.location = window.self.location; } catch (e) {} return; }
   const $ = (s, r) => (r || document).querySelector(s);
   const app = $('#app');
+  // 🧯 v186: Safari 14 (iOS 14) ما فيه createImageBitmap ولا Blob.arrayBuffer: بدائل بسيطة (صفحات المذكرة، البحث بالصورة)
+  try {
+    if (typeof window.createImageBitmap !== 'function') window.createImageBitmap = src => new Promise((ok, no) => { if (src && src.getContext) return ok(src); const u = URL.createObjectURL(src), im = new Image(); im.onload = () => { ok(im); setTimeout(() => URL.revokeObjectURL(u), 3000); }; im.onerror = () => { URL.revokeObjectURL(u); no(new Error('image')); }; im.src = u; });
+    if (window.Blob && !Blob.prototype.arrayBuffer) Blob.prototype.arrayBuffer = function () { return new Response(this).arrayBuffer(); };
+  } catch (e) {}
   const LS = { auth: 'qg_auth', prog: 'qg_prog_', fs: 'qg_fs', tab: 'qg_tab', theme: 'qg_theme' };
   const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
   const EN = !!(window.QGL && QGL.en);   // 🌐 الواجهة بالإنجليزي (p/i18n.js)
@@ -53,23 +58,25 @@
   const SAL_SS = 'qg_salla';   // متى فتح صفحة الدفع في سلة (نتحقق من طلبه لين 45 دقيقة)
   const SAL_FAST = 600e3;      // ⚡ أول 10 دقايق: نسأل كل 3 ثواني والخادم يفحص إيميل سلة بسرعة
   const sallaOn = () => !!(auth && auth.role !== 'admin' && auth.salla && auth.salla.on && auth.salla.url);
-  // 📦 الباقتين (نوفمبر 2026): train = «التدريب» (شهر) · full = «التأسيس والتدريب» (شهرين) — السعر والرابط من الخادم (auth.salla.pk / auth.pay.pk)، وبدون بوابة دفع: السعرين الافتراضيين والاشتراك بواتساب
+  // 📦 الباقتين (نوفمبر 2026): train = «التدريب والمحاكيات» (شهر) · full = «التأسيس الكمي واللفظي + التدريب» (شهرين) — السعر والرابط من الخادم (auth.salla.pk / auth.pay.pk)، وبدون بوابة دفع: السعرين الافتراضيين والاشتراك بواتساب
   //    auth.plan = اللي مفتوح للمشترك الحين: 'train' = بدون التأسيس (دروس التأسيس بالفيديو واختباراتها ومذكرتا التأسيس) · غيرها = كل شي. المشترك من قبل الباقات يبقى له كل شي.
-  //    auth.pkg = الباقة اللي اشتراها ('' = قديم) · auth.fu = التأسيس باقي مفتوح له لين هالوقت (جدّد «التدريب» وكان عنده كل شي)
-  const PKN = k => (k === 'full' ? _T('التأسيس والتدريب') : _T('التدريب'));
+  //    auth.pkg = الباقة اللي اشتراها ('' = قديم) · auth.fu = التأسيس باقي مفتوح له لين هالوقت (جدّد «التدريب والمحاكيات» وكان عنده كل شي)
+  const PKN = k => (k === 'up' ? _T('ترقية: افتح التأسيس') : k === 'full' ? _T('التأسيس الكمي واللفظي + التدريب') : _T('التدريب والمحاكيات'));
   // 🎁 f = الشهور المجانية فوق مدة الباقة وقت العرض (v116، طلب المالك 19 نوفمبر 2026: «شهر وشهر مجاناً» و«شهرين وشهرين مجاناً»، والسعر 149 / 239)
   const mDur = n => EN ? enN(n, 'month', 'months') : n === 1 ? 'شهر' : n === 2 ? 'شهرين' : n <= 10 ? n + ' شهور' : n + ' شهر';   // i18n:skip — 📅 v144: أي مدة (كانت شهر وشهرين بس)
   const mArA = n => n === 1 ? 'شهر' : n === 2 ? 'شهرين' : n <= 10 ? n + ' شهور' : n + ' شهر';   // i18n:skip — نفسها بالعربي دايماً (صفحات المالك)
-  const pkDur = (m, f) => f ? (EN ? mDur(m) + ' + ' + mDur(f) + ' free' : mDur(m) + ' + ' + mDur(f) + ' مجاناً') : mDur(m);   // i18n:skip — «شهرين + شهر مجاناً» · «4 شهور + شهرين مجاناً»
+  const pkDur = (m, f) => !m ? _T('لين نهاية اشتراكك الحالي') : f ? (EN ? mDur(m) + ' + ' + mDur(f) + ' free' : mDur(m) + ' + ' + mDur(f) + ' مجاناً') : mDur(m);   // i18n:skip — «شهرين + شهر مجاناً» · «4 شهور + شهرين مجاناً»
   const offTag = x => { const p = x.was ? Math.floor((1 - x.price / x.was) * 100) : 0, k = x.free ? '🎁 ' : '🏷 '; return EN ? k + (p >= 5 ? p + '% off for a limited time' : 'Limited-time offer') : k + (p >= 5 ? 'خصم ' + p + '% لفترة محدودة' : 'عرض لفترة محدودة'); };   // i18n:skip — 🏷 v144: «خصم 20%» من السعر المشطوب
   const pkList = () => { const g = sallaOn() ? auth.salla : payOn() ? auth.pay : null, pk = (g && g.pk) || null;
     const T = (pk && pk.train) || {}, U = (pk && pk.full) || {};   // 🏷 وقت العرض: was = السعر الأصلي (يطلع مشطوب) · until = نهاية العرض
     const L = [{ k: 'train', price: T.price || (g && g.price) || PRICE, was: T.was || 0, free: T.free || 0, until: T.until || 0, months: T.months || PKM.train, url: T.url || (g && g.url) || '' }];
+    if (g && g === auth.salla && pk && pk.up && pk.up.url && auth.pkg === 'train' && auth.plan === 'train' && isSub()) L.push({ k: 'up', price: pk.up.price, was: 0, free: 0, until: 0, months: 0, url: pk.up.url });   // ⬆️ v171: ترقية بسعر ثابت لين نهاية اشتراكه
     if (!g || (pk && pk.full)) L.push({ k: 'full', price: U.price || PRICE2, was: U.was || 0, free: U.free || 0, until: U.until || 0, months: U.months || PKM.full, url: U.url || '' });
+    const ui = L.findIndex(x => x.k === 'up'); if (ui >= 0) L.push(L.splice(ui, 1)[0]);
     return L; };
   // 🏷 وقت العرض الكتابة «عرض لفترة محدودة» (طلب المالك 14 نوفمبر: بدون تاريخ، والعرض فعلاً ينتهي لحاله في until — صندوق المالك يعرض التاريخ)   // «30 نوفمبر»
   const pkTwo = () => pkList().length > 1;
-  const noFound = () => !!(auth && auth.role !== 'free' && auth.role !== 'admin' && auth.plan === 'train');   // 🔒 مشترك باقته «التدريب»: التأسيس مقفل عنه
+  const noFound = () => !!(auth && auth.role !== 'free' && auth.role !== 'admin' && auth.plan === 'train');   // 🔒 مشترك باقته «التدريب والمحاكيات»: التأسيس مقفل عنه
   const foundRoute = h => /^watch-(af|sf|ss|ts|tf|tb)\d{1,2}$/.test(h) || /^fq-[1-4]$/.test(h) || /^wb-t[qv](@\d{1,3})?$/.test(h);
   const PK_SS = 'qg_pkg';   // الباقة اللي اختارها في نافذة الاشتراك (لو رجع من صفحة الدفع نكمل عليها)
   const pkSel = () => { try { return sessionStorage.getItem(PK_SS) === 'full' ? 'full' : 'train'; } catch (e) { return 'train'; } };
@@ -85,12 +92,12 @@
         'RD2yd4xavzw:17:18'] } };   // الـ15 = «الأسئلة الجديدة» (Verbal/Extra Questions)
   // اسم المقطع/المجموعة: «النموذج 7»… والـ15 في اللفظي = «الأسئلة الجديدة»
   const vLabel = (k, n) => k === 'v' && +n === 15 ? _T('الأسئلة الجديدة') : YT[k].name + ' ' + n;
-  // 👨‍🏫 عبدالله الشمراني (اللفظي): «التأسيس» 4 مقاطع داخل الموقع لكل المشتركين (af:1–4، المالك يرفعها من «⬆️ رفع المقاطع») + «التدريب» على النماذج الـ14 (قريباً)
+  // 👨‍🏫 (v181: المدرس انشال، مقاطعه af / at مخفية من الخادم cf-136) تأسيس اللفظي: «التأسيس» 4 مقاطع داخل الموقع لكل المشتركين (af:1–4، المالك يرفعها من «⬆️ رفع المقاطع») + «التدريب» على النماذج الـ14 (قريباً)
   //    بنفس ترتيب «قواعد القسم اللفظي» (مذكرة التأسيس): 1 التناظر · 2 إكمال الجمل · 3 الخطأ السياقي · 4 استيعاب المقروء (أسماؤها من PART_AR)
   const ABD = { found: [1, 2, 3, 4], models: 14, en: { 1: 'Analogy', 2: 'Sentence Completion', 3: 'Contextual Error', 4: 'Reading Comprehension' } };
   //    تدريبه على النماذج (داخل الموقع لكل المشتركين، يرفعها من «🎬 مقاطعي») — مقسوم بنفس أجزاء سكربتات الشرح (v136، المالك 22 نوفمبر 2026:
   //    «قسم مقاطع الشرح نفس السكريبتات»: يصوّر كل جزء من السكربت مقطع لحاله، وكل مقطع يبدأ بالسلام وينتهي بالختام فما ينضمون)
-  //    المفتاح at:<النموذج×10 + الجزء> (النموذج 1 = at:11–14 … النموذج 14 = at:141–144) = shamrani/mNN-P.mp4 — نفس AT_PARTS في vids.js بالخادم
+  //    المفتاح at:<النموذج×10 + الجزء> (النموذج 1 = at:11–14 … النموذج 14 = at:141–144) — نفس AT_PARTS في vids.js بالخادم
   //    الجزء = [وصفه, عدد أسئلته]: a التناظر · s إكمال الجمل · e الخطأ السياقي · se الاثنين · p القطع («1,2» = القطعتان، «1-3» = من … إلى) — من فهرس الشروحات (xa.json: vm1a…)
   const ABD_PM = [[['a:1-19',19],['se:1-6:1-11',17],['p:1,2',11],['p:3,4',12]],[['a:1-21',21],['s:1-9',9],['e:1-13',13],['p:1',6],['p:2,3',13],['p:4,5',4]],[['a:1-20',20],['se:1-6:1-11',17],['p:1,2',11],['p:3,4',9]],[['a:1-17',17],['se:1-6:1-10',16],['p:1-3',13],['p:4,5',9]],[['a:1-15',15],['s:1-14',14],['s:15-28',14],['p:1',11],['p:2',6]],[['a:1-16',16],['se:1-8:1-11',19],['p:1',9],['p:2',7],['p:3,4',12]],[['a:1-19',19],['se:1-6:1-10',16],['p:1,2',13],['p:3,4',10]],[['a:1-19',19],['s:1-17',17],['p:1-4',13],['p:5',8]],[['a:1-17',17],['se:1-8:1-10',18],['p:1,2',11],['p:3,4',12]],[['a:1-20',20],['s:1-18',18],['p:1',8],['p:2',8]],[['a:1-17',17],['se:1-6:1-10',16],['p:1,2',10],['p:3',11]],[['a:1-16',16],['se:1-8:1-10',18],['p:1-4',11],['p:5,6',13]],[['a:1-21',21],['s:1-13',13],['e:1-11',11],['p:1',13],['p:2-4',13]],[['a:1-16',16],['s:1-15',15],['p:1',15],['p:2',12]]];
   const ABD_P = []; ABD_PM.forEach((ps, i) => { let q = 0; ps.forEach(([s, c], j) => { ABD_P.push({ m: i + 1, p: j + 1, n: (i + 1) * 10 + j + 1, s, c, q0: q, of: ps.length }); q += c; }); });   // q0 = أول سؤال في الجزء (من 0)
@@ -108,7 +115,7 @@
   // i18n:on
   const abdOf = n => ABD_P.find(x => x.n === +n);
   // 👨‍🏫 سلمان الفرج: «التأسيس» = الوحدة 0 «مهارات قبل التأسيس» (ss:1–5) + دروس «قواعد الكمي» الـ24 (sf:1–24) — بنفس ترتيب مذكرة تأسيس الكمي وعرض الشرح
-  //    «التدريب» = شرح الأقسام والنماذج (q/v)
+  //    «التدريب والمحاكيات» = شرح الأقسام والنماذج (q/v)
   //    كل درس: [عربي، إنجليزي، صفحته في مذكرة التأسيس #wb-tq، الوحدة] — بالإنجليزي يطلع الاسم الإنجليزي (المذكرة v2 = 271 صفحة، 15 نوفمبر 2026)
   // i18n:off
   const QR_S_U = ['مهارات قبل التأسيس', 'Pre-Foundation Skills'];   // 🧱 الوحدة 0 (رقم المهارة 1–5، والدروس تبدأ من 1 في الوحدة 1 مثل المذكرة)
@@ -202,6 +209,7 @@
     const an = $('.adm-nav a.on'), nv = an && an.closest('.adm-nav'); if (nv && nv.scrollWidth > nv.clientWidth + 4) nv.scrollLeft += an.getBoundingClientRect().left - nv.getBoundingClientRect().left - (nv.clientWidth - an.offsetWidth) / 2; }   // 👑 قائمة الإدارة على الجوال: القسم الحالي في النص
   document.addEventListener('click', e => { const w = document.querySelector('.ctlw.open'); if (w && !w.contains(e.target)) { w.classList.remove('open'); const b = w.querySelector('.ctlb'); if (b) b.setAttribute('aria-expanded', 'false'); } });
   function bumpFs(d) { let f = lsGet(LS.fs, 1); f = Math.min(1.4, Math.max(.85, +(f + d).toFixed(2))); lsSet(LS.fs, f); applyFs(); }
+  const seenT = s => Math.max((s && s.lastAct) || 0, (s && s.lastLogin) || 0);   // 🟢 v193 (المالك 17 ديسمبر 2026: «اخر نشاط فيها غلط لازم الطالب يسجل دخول»): آخر نشاط من الخادم (cf-141: أي طلب بجلسته، ومنها نبضة me كل 3 دقائق) أو آخر دخول لو أحدث
   async function api(body) {
     if (!window.QG.API || window.QG.API.indexOf('__') === 0) throw new Error('API not configured');
     if (APP && body && !body.app) body = Object.assign({ app: APP }, body);   // 📱 الخادم يعرف إنه من تطبيق الجوال (المرشد والتنبيهات بدون أسعار)
@@ -216,6 +224,8 @@
   async function getKey2() { if (cryptoKey2) return cryptoKey2; cryptoKey2 = await crypto.subtle.importKey('raw', hex2buf(auth.wbk || ''), 'AES-GCM', false, ['decrypt']); return cryptoKey2; }
   const DATA_V = 6;   // ⬆️ ارفعه كل ما تغيّرت ملفات الأسئلة (حتى ما يبقى الطالب على نسخة قديمة من الكاش)
   const SET_V = { studio: 12 };   // ملف واحد تغيّر لحاله (استوديو تيك توك: السكربتات المكتوبة) → نرفع رقمه هو بس
+  // v176: ملف أسئلة تغيّر لحاله (النموذج 2: them) ← عنوانه DATA_V.n وهو بس اللي ينزل من جديد (كل الملفات 13.8 ميجا). لو ارتفع DATA_V يتجدد الكل وتتصفّر هذي
+  const SET_X = { v2: 1, v15: 1 }, setV = id => SET_V[id] || (SET_X[id] ? DATA_V + '.' + SET_X[id] : DATA_V);
   async function loadSet(id) {
     if (cache[id]) return cache[id];
     if (isFree() && FREE_SETS.indexOf(id) < 0) throw new Error('locked');   // 🔒 للمشتركين
@@ -228,7 +238,7 @@
       cache[id] = obj; return obj;
     }
     if (/^t-/.test(id)) return loadTopicSet(id);
-    const r = await fetch('/p/data/' + (isFree() ? 'free/' : '') + id + '.bin?v=' + (SET_V[id] || DATA_V), { cache: 'force-cache' });
+    const r = await fetch('/p/data/' + (isFree() ? 'free/' : '') + id + '.bin?v=' + setV(id), { cache: 'force-cache' });
     if (!r.ok) throw new Error('data ' + r.status);
     const buf = new Uint8Array(await r.arrayBuffer());
     const key = await getKey();
@@ -377,7 +387,7 @@
   let skillsPulled = false;
   // كل اللي يتزامن بين أجهزة الطالب في رسالة وحدة
   function syncPayload() {
-    const pl = planState(), o = { v: 1, items: histGet().items, days: daysGet(), exam: lsGet(EXAM_LS, null), plan: planUp(pl) ? pl : null, marks: marksGet(), badges: lsGet(BADGE_LS, {}), lvl: lsGet(LVL_LS, null), fc: lsGet(FC_LS, null), fq: fqGet(), adv: lsGet(ADV_LS, null), cov: lsGet('qg_wcov', null), vw: vwDone() };
+    const pl = planState(), o = { v: 1, items: histGet().items, days: daysGet(), exam: lsGet(EXAM_LS, null), plan: planUp(pl) ? pl : null, marks: marksGet(), badges: lsGet(BADGE_LS, {}), lvl: lsGet(LVL_LS, null), fc: lsGet(FC_LS, null), fq: fqGet(), adv: lsGet(ADV_LS, null), cov: lsGet('qg_wcov', null), vw: vwDone(), vo: lsGet('qg_vo', null) };
     let s = JSON.stringify(o); if (s.length < 140000) return s;   // حد الخادم 150 ألف حرف: نخفّف الأقل أهمية أول
     o.fc = null; if (o.lvl) o.lvl = Object.assign({}, o.lvl, { a: {} }); s = JSON.stringify(o); if (s.length < 140000) return s;
     const M = JSON.parse(JSON.stringify(o.marks)); for (const k in M.items) for (const i in M.items[k]) if (M.items[k][i].n) M.items[k][i].n = M.items[k][i].n.slice(0, 160); o.marks = M; return JSON.stringify(o);
@@ -392,7 +402,7 @@
         // موعد الاختبار والخطة: الأحدث يكسب (حتى تلحقك على أي جهاز)
         if (rem.exam && (rem.exam.up || 0) > ((lsGet(EXAM_LS, null) || {}).up || 0)) lsSet(EXAM_LS, rem.exam);
         if (rem.plan && planUp(rem.plan) > planUp(planState())) lsSet(PLAN_LS, rem.plan);
-        marksMerge(rem.marks); badgesMerge(rem.badges); if (rem.lvl && (rem.lvl.at || 0) > ((lsGet(LVL_LS, null) || {}).at || 0)) lsSet(LVL_LS, rem.lvl); fcMerge(rem.fc); fqMerge(rem.fq); advMerge(rem.adv); vwMerge(rem.vw);
+        marksMerge(rem.marks); badgesMerge(rem.badges); if (rem.lvl && (rem.lvl.at || 0) > ((lsGet(LVL_LS, null) || {}).at || 0)) lsSet(LVL_LS, rem.lvl); fcMerge(rem.fc); fqMerge(rem.fq); advMerge(rem.adv); vwMerge(rem.vw); voMerge(rem.vo);
         return h;
       }
     } catch (e) {}
@@ -422,7 +432,41 @@
   function goalGet() { const g = lsGet(GOAL_LS, 40); return GOALS.indexOf(g) >= 0 ? g : 40; }
   window.addEventListener('pagehide', () => { if (skillsT && skillsPulled) { clearTimeout(skillsT); skillsT = 0; try { navigator.sendBeacon && auth && navigator.sendBeacon(window.QG.API, new Blob([JSON.stringify({ op: 'skills_set', session: auth.session, data: syncPayload() })], { type: 'text/plain' })); } catch (e) {} } });
   // مجموعات التدريب الموجّه: t-<موضوع> أو t-wrong-q / t-wrong-v
+  // 🧩 v157 دمج الأقسام / النماذج (اقتراح طالبة): t-mix-q-7-8-9 = أسئلة الأقسام المختارة كلها بترتيب ملخبط · كل إجابة تنحسب لسؤالها الأصلي
+  const MIX_ID = /^t-mix-([qv])-(\d{1,2}(?:-\d{1,2})+)$/;
+  async function loadMixSet(id) {
+    const m = MIX_ID.exec(id), k = m[1], nums = [...new Set(m[2].split('-').map(Number))].filter(n => n >= 1 && n <= 14).sort((a, b) => a - b);
+    if (nums.length < 2) throw new Error('bad set');
+    let got = 0; const el = () => document.getElementById('ldmsg');
+    const parts = await Promise.all(nums.map(n => loadSet(k + n).then(p => { got++; const e = el(); if (e) e.textContent = _T('تجهيز الأسئلة… ') + got + ' / ' + nums.length; return p; })));
+    const title = (k === 'q' ? _T('🧩 دمج الأقسام') : _T('🧩 دمج النماذج')) + ' ' + nums.join(EN ? ', ' : '، ');
+    let obj;
+    if (k === 'q') obj = { kind: 'quant', id, title, sub: 'Mixed', items: [].concat(...parts.map(p => p.items.map((it, j) => Object.assign({}, it, { src: p.id, sidx: j })))) };
+    else obj = { kind: 'verbal', id, title, sub: 'Mixed', groups: [].concat(...parts.map(p => originGroups(p))) };
+    obj.topicSet = true; obj.mix = true; cache[id] = obj;
+    return obj;
+  }
+  function mixDlg(k) {
+    const S = new Set(lsGet('qg_mix_' + k, [])), box = document.createElement('div'); box.className = 'modal mixm';
+    const nmK = k === 'q' ? _T('الأقسام') : _T('النماذج');
+    box.innerHTML = _T`<div class="m mixw" role="dialog" aria-modal="true" aria-labelledby="mixh"><h3 id="mixh">🧩 ادمج ${nmK}</h3>
+      <p class="mut">اختر ${k === 'q' ? _T('قسمين أو أكثر') : _T('نموذجين أو أكثر')}، وتجيك أسئلتها كلها ملخبطة مع بعض. كل إجابة تنحسب في نقاط قوتك وضعفك، والغلط يروح لأخطائي.</p>
+      <div class="mixg" role="group" aria-label="${nmK}">${Array.from({ length: 14 }, (_, i) => i + 1).map(n => `<button type="button" class="mixc${S.has(n) ? ' on' : ''}" data-n="${n}" aria-pressed="${S.has(n)}">${n}</button>`).join('')}</div>
+      <p class="mixn" id="mixn"></p>
+      <div class="acts"><button type="button" class="btn gold" id="mixgo">ابدأ ▶</button><button type="button" class="btn ghost" id="mixx">إلغاء</button></div></div>`;
+    document.body.appendChild(box);
+    const paint = () => { const L = [...S].sort((a, b) => a - b), g = box.querySelector('#mixgo'); g.disabled = L.length < 2;
+      box.querySelector('#mixn').textContent = L.length < 2 ? _T('اختر 2 على الأقل') : _T('المختار: ') + L.join(EN ? ', ' : '، '); };
+    const onK = e => { if (e.key === 'Escape') close(); };
+    const close = () => { box.remove(); document.removeEventListener('keydown', onK); };
+    document.addEventListener('keydown', onK); box.onclick = e => { if (e.target === box) close(); };
+    box.querySelector('.mixg').onclick = e => { const b = e.target.closest('.mixc'); if (!b) return; const n = +b.dataset.n; if (S.has(n)) S.delete(n); else S.add(n); b.classList.toggle('on', S.has(n)); b.setAttribute('aria-pressed', S.has(n)); paint(); };
+    box.querySelector('#mixx').onclick = close;
+    box.querySelector('#mixgo').onclick = () => { const L = [...S].sort((a, b) => a - b); if (L.length < 2) return; lsSet('qg_mix_' + k, L); const id = 't-mix-' + k + '-' + L.join('-'); close(); progSet(id, progFresh(progGet(id).best)); location.hash = id; };   // كل دمج يبدأ محاولة جديدة بترتيب جديد
+    paint(); box.querySelector('#mixgo').focus();
+  }
   async function loadTopicSet(id) {
+    if (MIX_ID.test(id)) return loadMixSet(id);
     const m = id.match(/^t-(?:(wrong|star)-([qv])|([a-z]+))$/); if (!m) throw new Error('bad set');
     const mode = m[1] || '', topic = m[3], kind = m[2] ? (m[2] === 'q' ? 'quant' : 'verbal') : (TOPICS[topic] || {}).k; if (!kind) throw new Error('bad set');
     const k = kind === 'quant' ? 'q' : 'v'; let got = 0; const el = () => document.getElementById('ldmsg');
@@ -454,7 +498,7 @@
   async function heartbeat() {
     if (!auth || hbBusy || payPending()) return; hbBusy = true;   // 💳 أثناء التحقق من الدفع ما نلمس الجلسة
     try {
-      const r = await api({ op: 'me', session: auth.session });
+      const r = await api({ op: 'me', session: auth.session, bg: document.hidden ? 1 : 0 });   // 🟢 v193: bg = الصفحة مفتوحة بالخلفية، ما تنحسب «آخر نشاط»
       if (r && r.ok && r.session && auth) { auth.session = r.session; auth.exp = r.exp || auth.exp; lsSet(LS.auth, auth); }
       if (r && r.ok && r.gm && auth && auth.role !== 'admin') setTimeout(() => gmShow(r.gm), 700);   // 🎁 v137: شهر هدية من المالك
       if (r && r.ok && r.an && auth) setTimeout(() => anShow(r.an), 900);   // 📣 v150: إعلان أو «شهر مجاناً للكل» ما شافه (المالك: تجاربه هو بس)
@@ -463,9 +507,9 @@
       else if (r && !r.ok && (r.error === 'kicked' || r.error === 'session')) logout(esc(r.msg || _T('انتهت الجلسة، سجّل دخولك من جديد.')));
       else if (r && r.ok && auth.role === 'admin' && ((r.staff && r.staff !== auth.staff) || (r.teach || '') !== (auth.teach || ''))) { auth.staff = r.staff || auth.staff; auth.teach = r.teach || ''; lsSet(LS.auth, auth); }   // 👨‍🏫 صار يرفع مقاطعه؟
       if (r && r.ok && auth && auth.role === 'admin' && (r.cmw || 0) !== (auth.cmw || 0)) { auth.cmw = r.cmw || 0; lsSet(LS.auth, auth); cmwBadge(); }   // 💬 تعليقات تنتظر ردّه
-      if (r && r.ok && auth && auth.role !== 'admin' && ['pay', 'salla', 'renew', 'inv', 'ref'].some(k => JSON.stringify(r[k] || null) !== JSON.stringify(auth[k] || null))) {   // 💳🛍 الدفع انفتح/انقفل · ⏰ موعد اشتراكه تغيّر · 🎁 الدعوة
-        const rn = JSON.stringify(r.renew || null) !== JSON.stringify(auth.renew || null); auth.pay = r.pay || null; auth.salla = r.salla || null; auth.renew = r.renew || null; auth.inv = r.inv || null; auth.ref = r.ref || 0; lsSet(LS.auth, auth);
-        if (rn && (!location.hash || location.hash === '#')) { const b = $('#rnw'); if (b) { b.innerHTML = renewBar(); bindSub(b); } } }
+      if (r && r.ok && auth && auth.role !== 'admin' && ['pay', 'salla', 'renew', 'inv', 'ref', 'ig'].some(k => JSON.stringify(r[k] || null) !== JSON.stringify(auth[k] || null))) {   // 💳🛍 الدفع انفتح/انقفل · ⏰ موعد اشتراكه تغيّر · 🎁 الدعوة
+        const rn = JSON.stringify(r.renew || null) !== JSON.stringify(auth.renew || null); auth.pay = r.pay || null; auth.salla = r.salla || null; auth.renew = r.renew || null; auth.inv = r.inv || null; auth.ref = r.ref || 0; const ign = JSON.stringify(r.ig || null) !== JSON.stringify(auth.ig || null); auth.ig = r.ig || 0; lsSet(LS.auth, auth);
+        if ((rn || ign) && (!location.hash || location.hash === '#')) { const b = $('#rnw'); if (b) { b.innerHTML = renewBar() + igBar(); bindSub(b); } } }
       if (r && r.ok && auth && auth.role !== 'free' && Array.isArray(r.vids) && JSON.stringify(r.vids) !== JSON.stringify(auth.vids || [])) {   // 🎬 مقاطع جديدة انرفعت للموقع
         auth.vids = r.vids; lsSet(LS.auth, auth); if (/^#sharh(-(salman|abdullah)(\/[ft])?)?$/.test(location.hash)) route(); }   // صفحة المدرسين مفتوحة: نحدّث حالة الدروس
       if (r && r.ok && auth && auth.role !== 'admin' && auth.role !== 'free' && r.sub && (r.sub !== auth.sub || JSON.stringify(r.yt || null) !== JSON.stringify(auth.yt || null))) {   // 💳 المالك غيّر نوع اشتراكه
@@ -491,17 +535,17 @@
   // ⏰ كم يوم باقي على نهاية اشتراك الطالب (بتقويم الرياض) — auth.renew = {until, nag: قرب يخلص أو خلص, auto: ينتهي تلقائياً, grace} من الخادم
   const renewLeft = () => { const R = auth && auth.renew; return R && R.until ? rDay(R.until) - rDay(Date.now()) : null; };
   // نافذة وحدة للاشتراك (الزائر) وللتجديد (المشترك): الدفع من الموقع — سلة أول لو المالك شغّلها، وإلا تاب، وإلا واتساب الدعم
-  //    📦 لو فيه باقتين: بطاقتين يختار منهم (الافتراضي «التدريب»)، وزر الدفع بسعر اللي اختارها. pkg0 = الباقة المختارة من برا (زر باقة في صفحة الموقع، أو الترقية)
-  //    up = ترقية: مشترك باقته «التدريب» ضغط شي من التأسيس (upDlg) — نفس نافذة التجديد و«التأسيس والتدريب» مختارة
-  const upDlg = what => subDlg(what || _T('التأسيس'), '', 1, 'full', 1);
+  //    📦 لو فيه باقتين: بطاقتين يختار منهم (الافتراضي «التدريب والمحاكيات»)، وزر الدفع بسعر اللي اختارها. pkg0 = الباقة المختارة من برا (زر باقة في صفحة الموقع، أو الترقية)
+  //    up = ترقية: مشترك باقته «التدريب والمحاكيات» ضغط شي من التأسيس (upDlg) — نفس نافذة التجديد و«التأسيس الكمي واللفظي + التدريب» مختارة
+  const upDlg = what => subDlg(what || _T('التأسيس'), '', 1, pkList().some(x => x.k === 'up') ? 'up' : 'full', 1);   // ⬆️ v171: الترقية بـ 160 مختارة أول
   function bindUp(root) { (root || document).querySelectorAll('[data-up]').forEach(b => b.onclick = e => { e.preventDefault(); upDlg(b.dataset.up ? _T(b.dataset.up) : ''); }); }
   // 📱 التطبيق: بدل نافذة الاشتراك — نافذة صغيرة تقول إن الشي للمشتركين، بدون سعر ولا باقة ولا دفع ولا رابط ولا «اشترك»
   function appLock(what, up) {
     document.querySelectorAll('.subdlg').forEach(x => x.remove());
     const ov = document.createElement('div'); ov.className = 'qgdlg subdlg apl'; ov.setAttribute('dir', EN ? 'ltr' : 'rtl');
     const ended = isFree() && auth && auth.ended, upg = !!up && isSub();
-    const head = upg ? _T('ضمن باقة «التأسيس والتدريب»') : _T('للمشتركين في الدورة');
-    const body = upg ? _T('باقتك الحين «التدريب»: فيها كل الأقسام والنماذج والاختبارات المحاكية.')
+    const head = upg ? _T('ضمن باقة «التأسيس الكمي واللفظي + التدريب»') : _T('للمشتركين في الدورة');
+    const body = upg ? _T('باقتك الحين «التدريب والمحاكيات»: فيها كل الأقسام والنماذج والاختبارات المحاكية.')
       : ended ? _T('انتهت مدة اشتراكك، وحسابك الحين مجاني: القسم 1 والنموذج 1 والاختبار المحاكي 1 والساحة مفتوحة لك.')
       : _T('لو عندك اشتراك في الدورة، سجّل دخولك بنفس الإيميل اللي اشتركت فيه وينفتح لك كل شي.');
     ov.innerHTML = _T`<div class="qgdlg-box sub-box apl-box" role="dialog" aria-modal="true" aria-labelledby="aplh">
@@ -522,7 +566,7 @@
   // عملية ما انقفلت (انقطع النت…) ترجع مع أول فتح للتطبيق (iapResume) أو من حدث «tx» (موافقة ولي الأمر). ضمان الدرجة ما يطلع هنا:
   // استرجاع مشتريات آبل يتم عند آبل نفسها. موقع الويب وتطبيق Google Play ما تغيّروا (appLock).
   const IAP_FEATS = () => ({ train: [_T('14 قسم كمي و14 نموذج لفظي بالشرح والفيديو'), _T('17 اختبار محاكي بنفس نظام قياس'), _T('مرشدك الأكاديمي ومذكرات التدريب')],
-    full: [_T('كل اللي في باقة «التدريب»'), _T('تأسيس اللفظي بالفيديو واختبار بعد كل درس'), _T('مذكرتا التأسيس: قواعد الكمي واللفظي')] });
+    full: [_T('كل اللي في باقة «التدريب والمحاكيات»'), _T('تأسيس اللفظي بالفيديو واختبار بعد كل درس'), _T('مذكرتا التأسيس: قواعد الكمي واللفظي')] });
   let iapBusy = 0;
   async function iapSend(t, quiet) {   // معاملة موقّعة من آبل → الخادم يتحقق ويفتح الباقة → نقفلها في الجهاز
     if (!t || !t.jws || !auth || !auth.session) return null;
@@ -568,9 +612,9 @@
         <b class="pkg-n">${PKN(x.k)}</b>${x.k === 'full' ? `<span class="pkg-top">${_T('⭐ الأكثر طلباً')}</span>` : ''}
         <span class="pkg-p"><b>${esc(x.p.displayPrice)}</b> <span class="pkg-d">${pkDur(x.months, 0)}</span></span>
         <span class="pkg-l">${(F[x.k] || []).map(f => `<span>${f}</span>`).join('')}${x.k === 'train' ? `<span class="no">${_T('بدون التأسيس')}</span>` : ''}</span></label>`;
-    const head = up2 ? `<p class="sub-lock">${_T`🔒 ${esc(what)} ضمن باقة «التأسيس والتدريب»`}</p><h3 id="subh">${_T('رقّ باقتك وافتح التأسيس')}</h3><p class="sub-rn">${_T('التأسيس ينفتح لك على طول، ومدة الباقة تنضاف على نهاية اشتراكك الحالي.')}</p>`
+    const head = up2 ? `<p class="sub-lock">${_T`🔒 ${esc(what)} ضمن باقة «التأسيس الكمي واللفظي + التدريب»`}</p><h3 id="subh">${_T('رقّ باقتك وافتح التأسيس')}</h3><p class="sub-rn">${_T('التأسيس ينفتح لك على طول، ومدة الباقة تنضاف على نهاية اشتراكك الحالي.')}</p>`
       : renew ? `<h3 id="subh">${_T('جدّد اشتراكك')}</h3><p class="sub-rn">${_T('مدة الباقة اللي تختارها تنضاف على اشتراكك.')}</p>`
-      : (what ? `<p class="sub-lock">${up ? _T`🔒 ${esc(what)} ضمن باقة «التأسيس والتدريب»` : _T`🔒 ${esc(what)} للمشتركين في الدورة`}</p>` : '') + `<h3 id="subh">${_T('اشترك في دورة Q-Guide')}</h3><p class="sub-pick">${_T('اختر باقتك:')}</p>`;
+      : (what ? `<p class="sub-lock">${up ? _T`🔒 ${esc(what)} ضمن باقة «التأسيس الكمي واللفظي + التدريب»` : _T`🔒 ${esc(what)} للمشتركين في الدورة`}</p>` : '') + `<h3 id="subh">${_T('اشترك في دورة Q-Guide')}</h3><p class="sub-pick">${_T('اختر باقتك:')}</p>`;
     const paint = (note, bad) => {
       box.innerHTML = X() + head + `<div class="pkgs" role="radiogroup" aria-label="${_T('اختر باقتك')}">${PK.map(card).join('')}</div>
         <div class="sub-pay"><button type="button" class="btn gold sub-paygo" id="iapgo">${renew ? _T`جدّد بـ ${esc(sel.p.displayPrice)}` : _T`اشترك بـ ${esc(sel.p.displayPrice)}`}</button>
@@ -616,35 +660,35 @@
     const ov = document.createElement('div'); ov.className = 'qgdlg subdlg' + (renew ? ' rn' : ''); ov.setAttribute('dir', EN ? 'ltr' : 'rtl');
     const SL0 = sallaOn() ? auth.salla : null, SL = SL0, PAY = !SL && payOn() ? auth.pay : null;   // 🛍 سلة أول (لو المالك شغّلها)، وإلا 💳 الدفع من الموقع (تاب)
     const PK = pkList(), two = PK.length > 1, fnd = !!(up && two); up = fnd && renew;   // fnd = جا من قفل شي من التأسيس (زائر أو مشترك) · up = مشترك يرقّي
-    const XD = renew || !SL0 ? 0 : refDisc();   // 🎁 v157 خصم رابط الصديق: ينطبق في سلة بس (سلته الخاصة فيها المنتج المخفي بعد الخصم)
-    let sel = PK.find(x => x.k === (pkg0 || (renew && auth.pkg === 'full' ? 'full' : ''))) || PK[0];   // المشترك في «التأسيس والتدريب» يجدّد نفسها · الباقي يبدأ على «التدريب»
+    let sel = PK.find(x => x.k === (pkg0 || (renew && auth.pkg === 'full' ? 'full' : ''))) || PK[0];   // المشترك في «التأسيس الكمي واللفظي + التدريب» يجدّد نفسها · الباقي يبدأ على «التدريب والمحاكيات»
     const price = PK[0].price, R = (renew && auth.renew) || {}, left = renew ? renewLeft() : null;
     const waOf = () => WA((renew ? _T('السلام عليكم، أبي أجدد اشتراكي في دورة Q-Guide') : _T('السلام عليكم، أبي أشترك في دورة Q-Guide')) + (two ? ' — ' + _T('باقة') + ' ' + PKN(sel.k) : '') + (auth && auth.email ? _T('\nإيميلي في الموقع: ') + auth.email : ''));
     // 📦 بطاقتا الباقات (راديو): الاسم والمدة والسعر ووش تفتح
     const feats = { train: [_T('14 قسم كمي و14 نموذج لفظي بالشرح والفيديو'), _T('17 اختبار محاكي بنفس نظام قياس'), _T('مرشدك الأكاديمي ومذكرات التدريب')],
-      full: [_T('كل اللي في باقة «التدريب»'), _T('تأسيس اللفظي بالفيديو واختبار بعد كل درس'), _T('مذكرتا التأسيس: قواعد الكمي واللفظي')] };
-    const trPk = PK.find(p => p.k === 'train');   // 💡 الباقة الطويلة: كم تطلع بالشهر وكم يوفّر مقابل «التدريب» (السعر الحالي، عرض أو أصلي)
+up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('مذكرتا التأسيس: قواعد الكمي واللفظي'), _T('ما تتغيّر مدة اشتراكك')],
+      full: [_T('كل اللي في باقة «التدريب والمحاكيات»'), _T('تأسيس اللفظي بالفيديو واختبار بعد كل درس'), _T('مذكرتا التأسيس: قواعد الكمي واللفظي')] };
+    const trPk = PK.find(p => p.k === 'train');   // 💡 الباقة الطويلة: كم تطلع بالشهر وكم يوفّر مقابل «التدريب والمحاكيات» (السعر الحالي، عرض أو أصلي)
     const perM = x => { if (!trPk || x.k !== 'full') return ''; const pm = Math.round(x.price / (x.months + (x.free || 0))), sv = Math.round(trPk.price / ((trPk.months || 1) + (trPk.free || 0))) - pm; return sv > 0 ? `<span class="pkg-m">${_T`تطلع ${pm} ريال بالشهر، وتوفّر ${sv} ريال كل شهر`}</span>` : ''; };
     const card = x => `<label class="pkg${x.k === sel.k ? ' on' : ''}" data-pk="${x.k}"><input type="radio" name="qgpkg" value="${x.k}"${x.k === sel.k ? ' checked' : ''}>
         <b class="pkg-n">${PKN(x.k)}</b>${x.k === 'full' ? `<span class="pkg-top">${_T('⭐ الأكثر طلباً')}</span>` : ''}
-        <span class="pkg-p">${XD ? `<s class="pkg-was" aria-label="${_T`بدل ${x.price} ريال`}">${x.price}</s><b>${discP(x.price, XD)}</b>` : `${x.was ? `<s class="pkg-was" aria-label="${_T`بدل ${x.was} ريال`}">${x.was}</s>` : ''}<b>${x.price}</b>`} ${_T('ريال')} <span class="pkg-d">${pkDur(x.months, x.free)}</span></span>${XD ? `<span class="pkg-off rfoff">${_T`🎁 خصم صديقك ${XD}%`}</span>` : x.was || x.free ? `<span class="pkg-off">${offTag(x)}</span>` : ''}${perM(x)}
+        <span class="pkg-p">${x.was ? `<s class="pkg-was" aria-label="${_T`بدل ${x.was} ريال`}">${x.was}</s>` : ''}<b>${x.price}</b> ${_T('ريال')} <span class="pkg-d">${pkDur(x.months, x.free)}</span></span>${x.was || x.free ? `<span class="pkg-off">${offTag(x)}</span>` : ''}${perM(x)}
         <span class="pkg-l">${feats[x.k].map(f => `<span>${f}</span>`).join('')}${x.k === 'train' ? `<span class="no">${_T('بدون التأسيس')}</span>` : ''}</span></label>`;
     const cards = two ? `<div class="pkgs" role="radiogroup" aria-label="${_T('اختر باقتك')}">${PK.map(card).join('')}</div>` : '';
-    const head = up ? _T`<p class="sub-lock">🔒 ${esc(what)} ضمن باقة «التأسيس والتدريب»</p>
+    const head = up ? _T`<p class="sub-lock">🔒 ${esc(what)} ضمن باقة «التأسيس الكمي واللفظي + التدريب»</p>
       <h3 id="subh">رقّ باقتك وافتح التأسيس</h3>
       <p class="sub-rn">التأسيس ينفتح لك على طول، ومدة الباقة تنضاف على نهاية اشتراكك الحالي.</p>${cards}`
       : renew ? _T`<h3 id="subh">جدّد اشتراكك</h3>
       <p class="sub-rn${left != null && left < 0 ? ' over' : ''}">${left == null ? (two ? _T('مدة الباقة اللي تختارها تنضاف على اشتراكك.') : _T('التجديد يضيف شهر كامل على اشتراكك.')) : left < 0 ? _T`انتهت مدة اشتراكك ${meDay(R.until)}. جدّد الحين عشان ما ينقطع دخولك للدورة.` : two ? _T`اشتراكك ينتهي ${meDay(R.until)}. مدة الباقة اللي تختارها تنضاف على هذا التاريخ، فما يضيع عليك ولا يوم.` : _T`اشتراكك ينتهي ${meDay(R.until)}. التجديد يضيف شهر على هذا التاريخ، فما يضيع عليك ولا يوم.`}</p>${cards}`
-      : two ? _T`${what ? (fnd ? _T`<p class="sub-lock">🔒 ${esc(what)} ضمن باقة «التأسيس والتدريب»</p>` : _T`<p class="sub-lock">🔒 ${esc(what)} للمشتركين في الدورة</p>`) : ''}
+      : two ? _T`${what ? (fnd ? _T`<p class="sub-lock">🔒 ${esc(what)} ضمن باقة «التأسيس الكمي واللفظي + التدريب»</p>` : _T`<p class="sub-lock">🔒 ${esc(what)} للمشتركين في الدورة</p>`) : ''}
       <h3 id="subh">اشترك في دورة Q-Guide</h3>
       <p class="sub-pick">اختر باقتك:</p>${cards}`
       : _T`${what ? _T`<p class="sub-lock">🔒 ${esc(what)} للمشتركين في الدورة</p>` : ''}
       <h3 id="subh">اشترك في دورة Q-Guide</h3>
       <ul class="sub-l"><li><b>14</b> قسم كمي و<b>14</b> نموذج لفظي بالشرح والفيديو</li><li>دروس التأسيس واختباراتها مع مدرسين الدورة</li><li><b>17</b> اختبار محاكي بنفس نظام قياس</li><li>مرشدك الأكاديمي الذكي وخطة مذاكرة على موعد اختبارك</li><li>الساحة 1v1 بدون حد، والمذكرات ولوحات الصدارة</li></ul>`;
     // زر الدفع وما تحته: ينرسم من جديد كل ما غيّر الباقة (السعر والمدة يتبعونها)
-    const goTxt = () => renew ? _T`💳 ادفع ${sel.price} ريال وجدّد ${pkDur(sel.months, sel.free)}` : _T`💳 ادفع ${XD ? discP(sel.price, XD) : sel.price} ريال واشترك الحين`;
-    const keep = () => !(two && renew && auth.plan !== 'train' && sel.k === 'train') ? '' : `<p class="pkg-keep">${left != null && left >= 0 ? _T`التأسيس يبقى مفتوح لك لين ${meDay(auth.pkg === 'train' && auth.fu > Date.now() ? auth.fu : R.until)}، وبعدها تكمّل على «التدريب» بدون التأسيس.` : _T('باقة «التدريب» بدون التأسيس: دروس التأسيس واختباراتها ومذكرتا التأسيس تنقفل عنك.')}</p>`;
-    const grt = () => _T`<p class="sub-grt"><b>🛡 ضمان الدرجة:</b> حل كل أسئلة الأقسام والنماذج، وإذا جبت أقل من 90 نرجّع لك اشتراكك. <a href="/terms/#refund" target="_blank" rel="noopener">الشروط</a></p>` + (two && sel.k === 'full' ? _T`<p class="sub-grt g95"><b>🛡 ضمان 95:</b> خلّص التأسيس كامل مع التدريب، وإذا جبت أقل من 95 نرجّع لك اشتراكك. <a href="/terms/#g95" target="_blank" rel="noopener">الشروط</a></p>` : '');   // 🛡 v126: ضمان 95 لباقة «التأسيس والتدريب» (المالك 19 نوفمبر 2026)   // 🛡 الرسالة الأساسية (طلب المالك 14 نوفمبر): تحت زر الدفع على طول (الزر يبقى أول وقفة بعد الباقات بالكيبورد)
+    const goTxt = () => renew ? _T`💳 ادفع ${sel.price} ريال وجدّد ${pkDur(sel.months, sel.free)}` : _T`💳 ادفع ${sel.price} ريال واشترك الحين`;
+    const keep = () => !(two && renew && auth.plan !== 'train' && sel.k === 'train') ? '' : `<p class="pkg-keep">${left != null && left >= 0 ? _T`التأسيس يبقى مفتوح لك لين ${meDay(auth.pkg === 'train' && auth.fu > Date.now() ? auth.fu : R.until)}، وبعدها تكمّل على «التدريب والمحاكيات» بدون التأسيس.` : _T('باقة «التدريب والمحاكيات» بدون التأسيس: دروس التأسيس واختباراتها ومذكرتا التأسيس تنقفل عنك.')}</p>`;
+    const grt = () => _T`<p class="sub-grt"><b>🛡 ضمان الدرجة:</b> حل كل أسئلة الأقسام والنماذج، وإذا جبت أقل من 90 نرجّع لك اشتراكك. <a href="/terms/#refund" target="_blank" rel="noopener">الشروط</a></p>` + (two && sel.k === 'full' ? _T`<p class="sub-grt g95"><b>🛡 ضمان 95:</b> خلّص التأسيس كامل مع التدريب، وإذا جبت أقل من 95 نرجّع لك اشتراكك. <a href="/terms/#g95" target="_blank" rel="noopener">الشروط</a></p>` : '');   // 🛡 v126: ضمان 95 لباقة «التأسيس الكمي واللفظي + التدريب» (المالك 19 نوفمبر 2026)   // 🛡 الرسالة الأساسية (طلب المالك 14 نوفمبر): تحت زر الدفع على طول (الزر يبقى أول وقفة بعد الباقات بالكيبورد)
     const bodyOf = () => { const SL = SL0 && (!two || sel.url) ? SL0 : null;   // 📦 الباقة اللي ما لها رابط منتج في سلة (المالك ما حطه): تنطلب بواتساب
       return keep() + (SL ? _T`<div class="sub-pay"><button type="button" class="btn gold sub-paygo" id="sallago">${goTxt()}</button>
         <p class="sub-payn">${two ? (renew ? (SL.link ? _T('مدى · Apple Pay · فيزا وماستركارد، عن طريق متجرنا في سلة. بعد الدفع ترجع هنا ويتمدد اشتراكك.') : _T('مدى · Apple Pay · فيزا وماستركارد، عن طريق متجرنا في سلة. بعد الدفع تلصق رقم الطلب هنا، ويتمدد اشتراكك.')) : SL.link ? _T('مدى · Apple Pay · فيزا وماستركارد، عن طريق متجرنا في سلة. بعد الدفع ترجع هنا وتنفتح لك باقتك على طول.') : _T('مدى · Apple Pay · فيزا وماستركارد، عن طريق متجرنا في سلة. بعد الدفع تلصق رقم الطلب هنا، وتنفتح لك باقتك.'))
@@ -693,7 +737,7 @@
     box.innerHTML = _T`<button class="sub-x" type="button" aria-label="إغلاق">✕</button>
       <button type="button" class="lnk slp-back">→ رجوع</button>
       <h3 id="subh">ادفع عن طريق متجرنا في سلة</h3>
-      ${two && !ref ? `<p class="slp-pk"><span aria-hidden="true">📦</span> <b>${PKN(P.k)}</b> · ${refDisc() && !isSub() ? `<s>${P.price}</s> ${discP(P.price, refDisc())}` : P.price} ${_T('ريال')} · ${pkDur(P.months, P.free)}</p>${refDisc() && !isSub() ? `<p class="slp-rf">${_T`🎁 خصم صديقك ${refDisc()}% مطبّق لك في صفحة الدفع.`}</p>` : ''}` : ''}
+      ${two && !ref ? `<p class="slp-pk"><span aria-hidden="true">📦</span> <b>${PKN(P.k)}</b> · ${P.price} ${_T('ريال')} · ${pkDur(P.months, P.free)}</p>` : ''}
       <ol class="slp-s">
         <li><span class="slp-n" aria-hidden="true">1</span><div class="slp-t"><b>افتح صفحة الدفع وادفع</b><small>بمدى أو Apple Pay أو البطاقة.</small><small class="slp-tip">📱 سلة تطلب رقم جوالك أول: اكتبه وأكّده بالرمز اللي يوصلك، وبعدها اضغط الدفع.</small><small class="slp-tip">📦 الاشتراك رقمي: ما فيه شحن ولا توصيل ولا كتاب. لو طلع لك في سلة «توصيل» أو «شحن» تجاهله، واشتراكك يتفعّل هنا في الموقع بعد الدفع بثواني.</small><a class="btn gold slp-go" id="slopen" href="${esc(purl)}" target="_blank" rel="noopener">🛍 افتح صفحة الدفع</a><button type="button" class="lnk slp-share" id="slshare">👨‍👩‍👦 أحد ثاني بيدفع عنك؟ أرسل له رابط الدفع</button></div></li>
         <li><span class="slp-n" aria-hidden="true">2</span><div class="slp-t"><b class="slp-b1">الصق رقم الطلب هنا</b><b class="slp-b2">ارجع هنا بعد الدفع</b><small class="slp-s1">يطلع لك بعد الدفع في صفحة الطلب، ويوصلك برسالة من سلة على جوالك.</small><small class="slp-s2">اشتراكك يتفعّل لحاله بعد الدفع بثواني، بدون ما تكتب شي.</small>
@@ -789,8 +833,9 @@
     if (r.auth) { auth = authFrom(r.auth); lsSet(LS.auth, auth); P = null; cryptoKey = null; Object.keys(cache).forEach(k => delete cache[k]); }   // مفتاح الدورة الكامل بدل مفتاح الزائر
     else if (was && r.until) { auth.renew = Object.assign({}, auth.renew || {}, { until: r.until, nag: 0 }); lsSet(LS.auth, auth); }   // 🔁 جدّد: موعده الجديد
     document.querySelectorAll('.subdlg').forEach(x => x.remove());
-    PAID_OK = { until: r.until || 0, months: r.months || 1, renew: was ? 1 : 0, pkg: r.pkg || '', opened: was && r.pkg === 'full' && auth.plan === 'train' ? 1 : 0 };
-    if (was && r.pkg === 'full' && auth.plan === 'train') { auth.plan = 'full'; auth.pkg = 'full'; auth.fu = 0; lsSet(LS.auth, auth); }   // 📦 رقّى: التأسيس ينفتح على طول (والنبضة تأكد من الخادم)
+    PAID_OK = { until: r.until || 0, months: r.months || 1, renew: was ? 1 : 0, pkg: r.pkg || '', opened: was && (r.pkg === 'full' || r.pkg === 'up') && auth.plan === 'train' ? 1 : 0 };
+    if (was && r.pkg === 'full' && auth.plan === 'train') { auth.plan = 'full'; auth.pkg = 'full'; auth.fu = 0; lsSet(LS.auth, auth); }
+    if (was && r.pkg === 'up') { auth.plan = 'full'; auth.fu = r.until || 0; lsSet(LS.auth, auth); }   // ⬆️ v171: رقّى ← التأسيس لين نهاية اشتراكه   // 📦 رقّى: التأسيس ينفتح على طول (والنبضة تأكد من الخادم)
     if (was) setTimeout(heartbeat, 800);
     if (location.hash === '#paid') renderPaid(); else location.hash = 'paid';
   }
@@ -827,9 +872,10 @@
     if (g) { auth.rg = 0; auth.inv = null; lsSet(LS.auth, auth); }
     const end = until ? new Date(until).toLocaleDateString(EN ? 'en-GB' : 'ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Riyadh' }) : '';
     const named = pkg === 'full' || (pkg === 'train' && pkTwo());   // 📦 نسمّي الباقة لما فيه باقتين (ومع باقة وحدة يبقى الكلام مثل قبل)
-    if (renew) show('🎉', 'ok', _T`<h2>تم تجديد اشتراكك</h2><p>انضاف ${months === 2 ? _T('شهرين') : months > 1 ? _T`${months} شهور` : _T('شهر')} على اشتراكك، وتقدّمك ونتائجك كلها مثل ما هي.</p>${opened ? _T('<p class="pdpk">📦 باقتك صارت «التأسيس والتدريب»: دروس التأسيس واختباراتها ومذكرتا التأسيس انفتحت لك.</p>') : ''}${end ? _T`<p class="pdend">اشتراكك الحين ينتهي <b>${end}</b></p>` : ''}
+    if (renew && pkg === 'up') return show('🎉', 'ok', _T`<h2>تمت الترقية</h2><p>دروس التأسيس ومذكرتاه مفتوحة لك الحين لين نهاية اشتراكك ${end}.</p><div class="pdact"><a class="btn gold" href="#sharh">🧱 دروس التأسيس</a><a class="btn ghost" href="#">الرئيسية</a></div>`), confetti();   // ⬆️ v171
+    if (renew) show('🎉', 'ok', _T`<h2>تم تجديد اشتراكك</h2><p>انضاف ${months === 2 ? _T('شهرين') : months > 1 ? _T`${months} شهور` : _T('شهر')} على اشتراكك، وتقدّمك ونتائجك كلها مثل ما هي.</p>${opened ? _T('<p class="pdpk">📦 باقتك صارت «التأسيس الكمي واللفظي + التدريب»: دروس التأسيس واختباراتها ومذكرتا التأسيس انفتحت لك.</p>') : ''}${end ? _T`<p class="pdend">اشتراكك الحين ينتهي <b>${end}</b></p>` : ''}
       <div class="pdact"><a class="btn gold" href="#">كمّل مذاكرتك</a>${opened ? _T('<a class="btn ghost" href="#sharh">🧱 دروس التأسيس</a>') : ''}</div>`);
-    else show('🎉', 'ok', _T`<h2>تم الاشتراك بنجاح</h2><p>${!named ? _T('الدورة كاملة مفتوحة لك الحين: كل الأقسام والنماذج بالشرح، والاختبارات المحاكية، والمذكرات.') : pkg === 'full' ? _T('باقة «التأسيس والتدريب» مفتوحة لك الحين: دروس التأسيس واختباراتها ومذكرتا التأسيس، وكل الأقسام والنماذج بالشرح، والاختبارات المحاكية.') : _T('باقة «التدريب» مفتوحة لك الحين: كل الأقسام والنماذج بالشرح، والاختبارات المحاكية، ومذكرات التدريب.')}</p>${g ? _T`<p class="pdgift">🎁 وانضاف لك ${refDays(g)} مجاناً لأن صديقك دعاك.</p>` : ''}${end ? (months > 1 || g ? _T`<p class="pdend">اشتراكك مفعّل وينتهي <b>${end}</b></p>` : _T`<p class="pdend">اشتراكك لمدة شهر وينتهي <b>${end}</b></p>`) : ''}
+    else show('🎉', 'ok', _T`<h2>تم الاشتراك بنجاح</h2><p>${!named ? _T('الدورة كاملة مفتوحة لك الحين: كل الأقسام والنماذج بالشرح، والاختبارات المحاكية، والمذكرات.') : pkg === 'full' ? _T('باقة «التأسيس الكمي واللفظي + التدريب» مفتوحة لك الحين: دروس التأسيس واختباراتها ومذكرتا التأسيس، وكل الأقسام والنماذج بالشرح، والاختبارات المحاكية.') : _T('باقة «التدريب والمحاكيات» مفتوحة لك الحين: كل الأقسام والنماذج بالشرح، والاختبارات المحاكية، ومذكرات التدريب.')}</p>${g ? _T`<p class="pdgift">🎁 وانضاف لك ${refDays(g)} مجاناً لأن صديقك دعاك.</p>` : ''}${end ? (months > 1 || g ? _T`<p class="pdend">اشتراكك مفعّل وينتهي <b>${end}</b></p>` : _T`<p class="pdend">اشتراكك لمدة شهر وينتهي <b>${end}</b></p>`) : ''}
       <div class="pdact">${obDone() ? _T('<a class="btn gold" href="#">ابدأ المذاكرة</a>') : _T('<button type="button" class="btn gold" id="pdob">🧭 جهّز مسارك (دقيقتين)</button><a class="btn ghost" href="#">الرئيسية</a>')}</div>`);
     confetti(); if (window.QGT) QGT.ev('paid', 'تم الدفع'); lsDel(PAYTRY_LS); lsDel(WHY_LS);
     const ob = $('#pdob'); if (ob) { ob.onclick = () => obDlg(); setTimeout(() => { if ($('#pdob') && !document.querySelector('.obm')) obDlg(); }, 1600); }   // 🧭 v116: بعد الدفع يجهّز مساره (اسمه ومستواه وموعده)
@@ -857,7 +903,7 @@
     if (r && r.ok && r.paid) {
       payDone(); if (r.auth) { auth = authFrom(r.auth); lsSet(LS.auth, auth); P = null; cryptoKey = null; Object.keys(cache).forEach(k => delete cache[k]); }   // مفتاح الدورة الكامل بدل مفتاح الزائر
       else if (was && r.until) { auth.renew = Object.assign({}, auth.renew || {}, { until: r.until, nag: 0 }); lsSet(LS.auth, auth); }   // 🔁 جدّد: موعده الجديد
-      const opened = was && r.pkg === 'full' && auth.plan === 'train';   // 📦 رقّى لباقة «التأسيس والتدريب»: التأسيس ينفتح على طول
+      const opened = was && r.pkg === 'full' && auth.plan === 'train';   // 📦 رقّى لباقة «التأسيس الكمي واللفظي + التدريب»: التأسيس ينفتح على طول
       if (opened) { auth.plan = 'full'; auth.pkg = 'full'; auth.fu = 0; lsSet(LS.auth, auth); }
       if (was) setTimeout(heartbeat, 800);
       return paidOk(show, r.until, r.months || 1, was, r.pkg || '', opened ? 1 : 0);
@@ -876,7 +922,7 @@
     const ag = $('#pdagain'); if (ag) ag.onclick = () => renderPaid();
   }
   // أي زر فيه data-lock أو data-sub يفتح نافذة الاشتراك
-  function bindSub(root) { (root || document).querySelectorAll('[data-lock],[data-sub]').forEach(b => b.onclick = e => { e.preventDefault(); const w = b.dataset.lock || '', fd = b.dataset.pk === 'full'; if (w && isFree() && window.QGT) QGT.ev('lock', w); subDlg(w && _T(w), '', 0, fd ? 'full' : '', fd); }); }   // data-pk="full" = شي من التأسيس: النافذة تفتح على باقة «التأسيس والتدريب»   // 🌐 اسم المقفول بالإنجليزي لو له ترجمة
+  function bindSub(root) { (root || document).querySelectorAll('[data-lock],[data-sub]').forEach(b => b.onclick = e => { e.preventDefault(); const w = b.dataset.lock || '', fd = b.dataset.pk === 'full'; if (w && isFree() && window.QGT) QGT.ev('lock', w); subDlg(w && _T(w), '', 0, fd ? 'full' : '', fd); }); }   // data-pk="full" = شي من التأسيس: النافذة تفتح على باقة «التأسيس الكمي واللفظي + التدريب»   // 🌐 اسم المقفول بالإنجليزي لو له ترجمة
   const lockTool = (i, b, s) => _T`<button type="button" class="tool lk" data-lock="${esc(b)}"><span class="ti">${i}</span><span class="tx"><b>${b}<span class="lkb">🔒 للمشتركين</span></b><small>${s}</small></span></button>`;
   // ⏰ اشتراكه قرب يخلص (أو خلص وما جدّد): شريط فوق الرئيسية فيه زر التجديد — متى يطلع يحدده المالك (auth.renew.nag من الخادم)
   function renewBar() { try { return renewBar0(); } catch (e) { CERR('renewBar: ' + (e && e.message)); return ''; } }
@@ -886,6 +932,14 @@
     return _T`<section class="rnw${over ? ' over' : ''}" aria-label="تجديد الاشتراك"><span class="rnw-i" aria-hidden="true">${over ? '⛔' : '⏰'}</span>
       <div class="rnw-t"><b>${over ? _T('انتهت مدة اشتراكك') : left === 0 ? _T('اشتراكك ينتهي اليوم') : _T`اشتراكك ينتهي بعد ${dLabel(left)}`}</b><span>${over ? (R.auto ? _T('جدّده الحين عشان ما ينقفل حسابك.') : _T('جدّده الحين عشان تكمّل مذاكرتك بدون انقطاع.')) : _T('جدّده الحين ويضاف الشهر على تاريخ انتهاء اشتراكك، فما يضيع عليك ولا يوم.')}</span></div>
       <button type="button" class="btn gold sm" data-sub>↻ جدّد اشتراكك</button></section>`;
+  }
+  // 🎁 v172 جائزة الآيفون: مشترك يفتح الموقع من آيفون (مو التطبيق) وما استلمها ← «استلم جائزتك» (auth.ig من الخادم cf-122؛ تنضاف لما يدخل التطبيق)
+  function igBar() {
+    const G = auth && auth.ig; if (APP || !isSub() || !G || !G.m || !/^https:\/\/apps\.apple\.com\//.test(G.url || '') || !isIOS()) return '';
+    const mt = G.m === 2 ? _T('شهرين') : G.m === 1 ? _T('شهر') : _T`${G.m} شهور`;
+    return _T`<section class="rnw igb" aria-label="جائزة الآيفون"><span class="rnw-i" aria-hidden="true">🎁</span>
+      <div class="rnw-t"><b>جائزتك: ${mt} مجاناً</b><span>نزّل تطبيق Q-Guide من آب ستور وادخل فيه بنفس إيميلك، وينضاف لاشتراكك ${mt} مجاناً.</span></div>
+      <a class="btn gold sm" href="${esc(G.url)}" target="_blank" rel="noopener">📲 استلم جائزتك</a></section>`;
   }
   function freeHero() {
     const lv = lsGet(LVL_LS, null);
@@ -905,17 +959,10 @@
   const REF_LS = 'qg_ref', INVX_LS = 'qg_inv_x';
   const refDays = d => EN ? (d === 7 ? 'a week' : d === 14 ? 'two weeks' : enN(d, 'day', 'days')) : d === 7 ? 'أسبوع' : d === 14 ? 'أسبوعين' : d === 1 ? 'يوم' : d === 2 ? 'يومين' : d <= 10 ? d + ' أيام' : d + ' يوم';   // i18n:skip
   const cap1 = s => EN ? s.charAt(0).toUpperCase() + s.slice(1) : s;
-  // 🎁 v157 (المالك 11 ديسمبر 2026: «تخصم 10% للطالب … وتزيد للطالب 10 ايام»): الصديق ياخذ خصم disc% (نسخة مخفية من منتج الباقة في سلة بالسعر بعد الخصم، تنحط في سلته الخاصة لحالها)، وصاحب الكود ياخذ d أيام
-  //    fd = أيام للصديق فوق الخصم (المالك يحددها، الافتراضي 0) · disc = 0 لما المالك ما حط رابطي المنتجين المخفيين (يرجع للأيام بس مثل قبل)
-  const refGet = (d, fd, disc) => { const a = [];   // وش ياخذ الصديق، بكلمات   // i18n:skip
-    if (disc > 0) a.push(EN ? `${disc}% off` : `خصم ${disc}%`); if (fd > 0) a.push(EN ? `${refDays(fd)} free` : `${refDays(fd)} مجاناً`);   // i18n:skip
-    return a.join(EN ? ' and ' : ' و') || (EN ? `${refDays(d)} free` : `${refDays(d)} مجاناً`); };   // i18n:skip
-  const refShare = (url, d, fd, disc) => EN ? `I'm preparing for the English GAT with Q-Guide: every section and model question is explained on video, plus 17 mock tests. Subscribe from my link and get ${refGet(d, fd, disc)} on your subscription:\n${url}`
-    : `أذاكر القدرات الإنجليزي في Q-Guide: كل أسئلة الأقسام والنماذج مشروحة بالفيديو، و17 اختبار محاكي.\nاشترك من رابطي وتاخذ ${refGet(d, fd, disc)} على اشتراكك:\n${url}`;   // i18n:skip
-  const refDisc = () => { const I = auth && auth.inv; return I && isFree() && I.disc > 0 ? +I.disc : 0; };   // خصم الصديق اللي ينطبق في سلة (0 = ما فيه)
-  const discP = (v, x) => Math.round(v * (100 - x)) / 100;   // نفس حساب سلة: 189 → 170.1
-  const invLine = cls => { const I = auth && auth.inv; if (APP || !I || !isFree()) return ''; const g = refGet(I.d || 7, I.disc > 0 ? +I.fd || 0 : (I.d || 7), +I.disc || 0);
-    return `<p class="${cls}">${I.n ? _T`🎁 دعوة من <b>${esc(I.n)}</b>: تاخذ ${g} على اشتراكك.` : _T`🎁 جاتك دعوة من صديقك: تاخذ ${g} على اشتراكك.`}</p>`; };
+  const refShare = (url, d) => EN ? `I'm preparing for the English GAT with Q-Guide: every section and model question is explained on video, plus 17 mock tests. Subscribe with my link and get ${refDays(d)} free on top of your subscription:\n${url}`
+    : `أذاكر القدرات الإنجليزي في Q-Guide: كل أسئلة الأقسام والنماذج مشروحة بالفيديو، و17 اختبار محاكي. اشترك من رابطي وتاخذ ${refDays(d)} مجاناً فوق اشتراكك:\n${url}`;   // i18n:skip
+  const invLine = cls => { const I = auth && auth.inv; if (APP || !I || !isFree()) return ''; const d = refDays(I.d || 7);
+    return `<p class="${cls}">${I.n ? _T`🎁 دعوة من <b>${esc(I.n)}</b>: اشترك وتاخذ ${d} مجاناً فوق اشتراكك.` : _T`🎁 جاتك دعوة من صديقك: اشترك وتاخذ ${d} مجاناً فوق اشتراكك.`}</p>`; };
   let refBusy = false;
   async function refSend() {
     const R = lsGet(REF_LS, null); if (!R || !R.c || !auth || !auth.session || refBusy) return;
@@ -924,12 +971,12 @@
     try {
       const r = await api({ op: 'ref_set', session: auth.session, code: R.c });
       if (r && r.ok) { lsDel(REF_LS);
-        if (r.st === 'set' && auth && isFree()) { auth.inv = { n: r.by || '', d: r.d || 7, fd: r.fd || 0, disc: r.disc || 0 }; lsSet(LS.auth, auth); const t = $('.fhero .fh-t'); if (t && !t.querySelector('.fh-inv')) t.insertAdjacentHTML('afterbegin', invLine('fh-inv')); } }
+        if (r.st === 'set' && auth && isFree()) { auth.inv = { n: r.by || '', d: r.d || 7 }; lsSet(LS.auth, auth); const t = $('.fhero .fh-t'); if (t && !t.querySelector('.fh-inv')) t.insertAdjacentHTML('afterbegin', invLine('fh-inv')); } }
     } catch (e) {} finally { refBusy = false; }
   }
   // شريط المشترك في الرئيسية (تحت بطاقة المرشد): يفتح صفحة رابطه
   const invStrip = () => (APP || !auth || isFree() || auth.role === 'admin' || !(auth.ref > 0) || lsGet(INVX_LS, 0) > Date.now()) ? '' :
-    _T`<div class="istrip"><a class="ist-a" href="#invite"><span class="ist-i" aria-hidden="true">🎁</span><span class="ist-t"><b>ادعُ صديقك</b><small>${auth.refx > 0 ? _T`صديقك ياخذ خصم ${auth.refx}%، وأنت تاخذ ${refDays(auth.ref)} مجاناً.` : _T`إذا اشترك من رابطك، تاخذون الاثنين ${refDays(auth.ref)} مجاناً.`}</small></span><span class="ist-go">رابطك ‹</span></a><button type="button" class="ist-x" id="istx" title="إخفاء" aria-label="إخفاء">✕</button></div>`;
+    _T`<div class="istrip"><a class="ist-a" href="#invite"><span class="ist-i" aria-hidden="true">🎁</span><span class="ist-t"><b>ادعُ صديقك</b><small>${_T`إذا اشترك من رابطك، تاخذون الاثنين ${refDays(auth.ref)} مجاناً.`}</small></span><span class="ist-go">رابطك ‹</span></a><button type="button" class="ist-x" id="istx" title="إخفاء" aria-label="إخفاء">✕</button></div>`;
   async function renderInvite() {
     if (APP) { history.replaceState(null, '', location.pathname); return renderHome(); }   // 📱 التطبيق: ما فيه «ادعُ صديقك»
     document.title = _T('ادعُ صديقك | Q-Guide');
@@ -941,27 +988,86 @@
     if (R && !R.ok && (R.error === 'kicked' || R.error === 'session')) return logout(esc(R.msg || ''));
     if (!R || !R.ok) { W.innerHTML = `<div class="sum">${esc((R && R.msg) || _T('تعذّر تحميل رابطك، تأكد من النت وحدّث الصفحة.'))}</div>`; return; }
     if (!R.on) { W.innerHTML = `<div class="sum">${R.who === 'staff' ? _T('رابط الدعوة للمشتركين، وحسابك حساب مشرف.') : _T('«ادعُ صديقك» متوقّف الحين.')}</div>`; if (auth.ref) { auth.ref = 0; lsSet(LS.auth, auth); } return; }
-    if (auth.ref !== R.d || (auth.refx || 0) !== (R.disc || 0)) { auth.ref = R.d; auth.refx = R.disc || 0; lsSet(LS.auth, auth); }
-    const d = refDays(R.d), X = +R.disc || 0, fd = X > 0 ? +R.fd || 0 : R.d, g = refGet(R.d, fd, X), txt = refShare(R.url, R.d, fd, X);
+    if (auth.ref !== R.d) { auth.ref = R.d; lsSet(LS.auth, auth); }
+    const d = refDays(R.d), txt = refShare(R.url, R.d);
     const list = (R.list || []).length ? `<ul class="ivf">${R.list.map(f => `<li><span class="ivf-n">${esc(f.n || _T('صديق'))}</span><span class="ivf-s${f.st ? ' ok' : ''}">${f.st ? _T('✓ اشترك') : _T('⏳ ما اشترك للحين')}</span></li>`).join('')}</ul>`
       : `<p class="mut ivn">${_T('ما دخل أحد من رابطك للحين. أرسله لأصحابك اللي يذاكرون للقدرات.')}</p>`;
     W.innerHTML = _T`<section class="ivh" aria-labelledby="ivh1">
         <span class="ivh-i" aria-hidden="true">🎁</span>
-        <h1 id="ivh1">${X > 0 ? _T`خصم ${X}% لصديقك، و${d} مجاناً لك` : _T`${cap1(d)} مجاناً لك ولصديقك`}</h1>
-        <p>${X > 0 ? _T`أرسل رابطك لصديقك. إذا فتح الموقع من رابطك واشترك، ياخذ ${g} على اشتراكه لحاله، وينضاف لك ${d} مجاناً فوق اشتراكك.` : _T`أرسل رابطك لصديقك. إذا اشترك في الدورة من رابطك، ينضاف لكم الاثنين ${d} مجاناً فوق اشتراككم.`}</p>
+        <h1 id="ivh1">${cap1(d)} مجاناً لك ولصديقك</h1>
+        <p>أرسل رابطك لصديقك. إذا اشترك في الدورة من رابطك، ينضاف لكم الاثنين ${d} مجاناً فوق اشتراككم.</p>
         <div class="ivl"><input id="ivu" readonly dir="ltr" value="${esc(R.url)}" aria-label="رابطك"><button type="button" class="btn gold" id="ivc">📋 انسخ الرابط</button></div>
         <div class="ivb"><a class="btn ghost" id="ivwa" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">💬 أرسله على واتساب</a>${navigator.share ? _T('<button type="button" class="btn ghost" id="ivs">📤 شارك الرابط</button>') : ''}</div>
       </section>
       <section class="ivc" aria-labelledby="ivh2"><h2 id="ivh2">كيف تمشي؟</h2>
-        ${X > 0 ? _T`<ol class="ivo"><li>انسخ رابطك وأرسله لصديقك.</li><li>صديقك يفتح الموقع من رابطك ويسجّل دخوله، والخصم يتفعّل له لحاله بدون ما يكتب شي.</li><li>يشوف سعره بعد خصم ${X}% ويدفع، وأول ما يدفع ينضاف لك ${d} مجاناً.</li></ol>
-        <p class="mut ivn">الخصم لصديق جديد ما اشترك قبل، وعلى أول اشتراك له بس. أيامك تنضاف لحالها بعد ما يدفع.</p>` : _T`<ol class="ivo"><li>انسخ رابطك وأرسله لصديقك.</li><li>صديقك يفتح الموقع من رابطك ويسجّل دخوله.</li><li>إذا اشترك أول مرة، ينضاف لكم الاثنين ${d} مجاناً.</li></ol>
-        <p class="mut ivn">الهدية لصديق جديد ما اشترك قبل، وتنضاف لحالها بعد ما يدفع.</p>`}</section>
+        <ol class="ivo"><li>انسخ رابطك وأرسله لصديقك.</li><li>صديقك يفتح الموقع من رابطك ويسجّل دخوله.</li><li>إذا اشترك أول مرة، ينضاف لكم الاثنين ${d} مجاناً.</li></ol>
+        <p class="mut ivn">الهدية لصديق جديد ما اشترك قبل، وتنضاف لحالها بعد ما يدفع.</p></section>
       <section class="ivc" aria-labelledby="ivh3"><h2 id="ivh3">أصحابك</h2>
         <div class="ivk"><div><b>${R.n}</b><span>دخلوا من رابطك</span></div><div><b>${R.p}</b><span>اشتركوا</span></div><div><b>${R.got}</b><span>أيام انضافت لك</span></div></div>
         ${R.wait ? _T`<p class="ivw">⏳ لك ${refDays(R.wait)} مجاناً تنضاف أول ما تجدّد اشتراكك.</p>` : ''}${list}</section>`;
     const inp = $('#ivu'); inp.onfocus = () => inp.select();
     $('#ivc').onclick = async () => { let ok = false; try { await navigator.clipboard.writeText(R.url); ok = true; } catch (e) { try { inp.focus(); inp.select(); ok = document.execCommand('copy'); } catch (e2) {} } toast(ok ? _T('نسخت رابطك ✓') : _T('حدّد الرابط وانسخه')); };
     const sb = $('#ivs'); if (sb) sb.onclick = () => { navigator.share({ text: txt }).catch(() => {}); };
+  }
+
+  // ---------- 📝 v178 «شاركنا سؤال من اختبارك» (المالك 7 ديسمبر 2026) + API cf-129 xs_add / xs_mine ----------
+  //    الطالب يكتب سؤال يتذكره من اختبار القدرات اللي دخله، أو يصوّر الورقة اللي كتبه فيها بخطه، ويختار القسم وتاريخ اختباره.
+  //    الصورة تتصغّر في جهازه (fsImgData: أطول ضلع 1600، JPEG) قبل الرفع؛ تنحفظ عندنا خاصة، والمالك بس يشوفها.
+  const XSX_LS = 'qg_xs_x';
+  const xsStrip = () => (!auth || auth.role === 'admin' || isFree() || lsGet(XSX_LS, 0) > Date.now()) ? '' :
+    _T`<div class="istrip xsstrip"><a class="ist-a" href="#xs"><span class="ist-i" aria-hidden="true">📝</span><span class="ist-t"><b>شاركنا سؤال من اختبارك</b><small>دخلت اختبار القدرات؟ اكتب لنا سؤال تتذكره أو صوّر ورقتك.</small></span><span class="ist-go">شارك ‹</span></a><button type="button" class="ist-x" id="xsx" title="إخفاء" aria-label="إخفاء">✕</button></div>`;
+  const XS = { img: '', sec: '', busy: false };
+  async function renderXs() {
+    if (!auth || !auth.session) { location.hash = ''; return; }
+    document.title = _T('شاركنا سؤال من اختبارك | Q-Guide');
+    XS.img = ''; XS.sec = ''; XS.busy = false;
+    const now = new Date(Date.now() + 3 * 3600e3), today = now.toISOString().slice(0, 10), min = new Date(Date.now() - 365 * 864e5 + 3 * 3600e3).toISOString().slice(0, 10);
+    app.innerHTML = topbar(_T`<span class="ttl">📝 شاركنا سؤال من اختبارك</span><span class="sp"></span>`, _T`<a class="ib" href="#me" title="ملفي">→</a>`) +
+      _T`<main class="wrap xsp">
+        <section class="xsh" aria-labelledby="xsh1"><span class="xsh-i" aria-hidden="true">📝</span><h1 id="xsh1">شاركنا سؤال من اختبارك</h1>
+          <p>دخلت اختبار القدرات وتذكّرت سؤال؟ اكتبه هنا، أو صوّر الورقة اللي كتبته فيها بخطك. نراجع كل سؤال ونستفيد منه في تطوير الدورة.</p></section>
+        <form class="xsf" id="xsf" novalidate>
+          <fieldset class="xsq"><legend>القسم</legend>
+            <div class="xsseg" role="radiogroup"><button type="button" class="xssec" data-s="v" role="radio" aria-checked="false">📖 لفظي</button><button type="button" class="xssec" data-s="q" role="radio" aria-checked="false">📐 كمي</button></div></fieldset>
+          <label class="xsl" for="xsd">تاريخ اختبارك</label><input type="date" id="xsd" class="xsin" min="${min}" max="${today}" value="${today}" dir="ltr">
+          <label class="xsl" for="xst">السؤال اللي تتذكره</label>
+          <textarea id="xst" class="xsin" rows="6" maxlength="2000" placeholder="${_T('اكتب السؤال والخيارات اللي تتذكرها، ولو تعرف الإجابة اكتبها.')}"></textarea>
+          <div class="xsph"><label class="btn ghost xsup" for="xsfile">📷 أو ارفع صورة ورقتك</label><input type="file" id="xsfile" accept="image/*" hidden>
+            <div class="xspv" id="xspv" hidden><img id="xsimg" alt="${_T('صورة ورقتك')}"><button type="button" class="btn sm ghost" id="xsrm">✕ شيل الصورة</button></div></div>
+          <p class="xsw" role="note">⚠️ لا تصوّر داخل قاعة الاختبار: أنظمة قياس تمنع ذلك. صوّر الورقة اللي كتبتها بعد ما طلعت.</p>
+          <p class="xse" id="xse" role="alert" hidden></p>
+          <button type="submit" class="btn gold xsgo" id="xsgo">📤 أرسل السؤال</button>
+        </form>
+        <section class="ivc xsmine" aria-labelledby="xsh2"><h2 id="xsh2">اللي أرسلته</h2><div id="xsml"><div class="spin" style="margin:8px auto"></div></div></section>
+      </main>`;
+    bindCtl();
+    const err = m => { const e = $('#xse'); if (!e) return; e.textContent = m || ''; e.hidden = !m; };
+    app.querySelectorAll('.xssec').forEach(b => b.onclick = () => { XS.sec = b.dataset.s; app.querySelectorAll('.xssec').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); }); err(''); });
+    $('#xsfile').onchange = async e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+      if (!/^image\//.test(f.type || 'image/')) { err(_T('اختر صورة (JPG أو PNG).')); return; }
+      try { XS.img = await fsImgData(f) || ''; } catch (x) { XS.img = ''; }
+      if (!XS.img) { err(_T('ما قدرنا نقرأ الصورة، جرّب صورة ثانية.')); return; }
+      $('#xsimg').src = XS.img; $('#xspv').hidden = false; err(''); };
+    $('#xsrm').onclick = () => { XS.img = ''; $('#xspv').hidden = true; $('#xsimg').removeAttribute('src'); };
+    $('#xsf').onsubmit = async e => { e.preventDefault(); if (XS.busy) return;
+      const txt = $('#xst').value.trim(), date = $('#xsd').value;
+      if (!XS.sec) return err(_T('اختر القسم: لفظي أو كمي.'));
+      if (!date) return err(_T('اختر تاريخ اختبارك.'));
+      if (!txt && !XS.img) return err(_T('اكتب السؤال أو ارفع صورة ورقتك.'));
+      XS.busy = true; const b = $('#xsgo'); b.disabled = true; b.textContent = _T('⏳ نرسل…'); err('');
+      let r; try { r = await api({ op: 'xs_add', session: auth.session, sec: XS.sec, date, txt, img: XS.img || undefined }); } catch (x) { r = null; }
+      XS.busy = false; if (location.hash !== '#xs') return; b.disabled = false; b.textContent = _T('📤 أرسل السؤال');
+      if (r && !r.ok && (r.error === 'kicked' || r.error === 'session')) return logout(esc(r.msg || ''));
+      if (!r || !r.ok) return err(r && r.msg ? _T(r.msg) : _T('ما وصل، تأكد من النت وجرّب مرة ثانية.'));   // رسائل الخادم (xshare.js MSG) لها ترجمة في en.json
+      toast(_T('وصلنا سؤالك ✓ شكراً لك')); $('#xst').value = ''; XS.img = ''; $('#xspv').hidden = true; $('#xsimg').removeAttribute('src'); xsMine(); };
+    xsMine();
+  }
+  async function xsMine() {
+    let r; try { r = await api({ op: 'xs_mine', session: auth.session }); } catch (e) { r = null; }
+    const W = $('#xsml'); if (!W || location.hash !== '#xs') return;
+    if (!r || !r.ok) { W.innerHTML = `<p class="mut">${_T('تعذّر التحميل.')}</p>`; return; }
+    W.innerHTML = r.rows.length ? `<ul class="xsml">${r.rows.map(x => `<li><span class="xsml-s">${x.sec === 'v' ? _T('📖 لفظي') : _T('📐 كمي')}</span><span class="xsml-t">${x.t ? esc(x.t) : ''}${x.im ? `<small>${_T('📷 صورة')}</small>` : ''}</span><span class="xsml-st${x.seen ? ' ok' : ''}">${x.seen ? _T('✓ راجعناه') : _T('✓ وصل')}</span></li>`).join('')}</ul>`
+      : `<p class="mut">${_T('ما أرسلت شي للحين.')}</p>`;
   }
 
   // ---------- 🤝 لوحة المسوّق (#mkt، v148 + API cf-104، طلب المالك 27 نوفمبر 2026): المسوّق يدخل بإيميله ويشوف أرقام كوبونه بس ----------
@@ -996,13 +1102,13 @@
   function mkMeCard(m, R) {
     const T = m.T, now = R.now || Date.now(), live = !m.end || now < m.end, F = R.fees || {}, PM = MK_PM();
     const kindT = k => k === 'renew' ? _T('تجديد') : k === 'again' ? _T('اشتراك ثاني بكوبونك') : _T('أول اشتراك');
-    const pkgT = (p, n) => (p === 'full' ? _T('التأسيس والتدريب') : _T('التدريب')) + (n ? ' · ' + mDur(n) : '');
+    const pkgT = (p, n) => (p === 'full' ? _T('التأسيس الكمي واللفظي + التدريب') : _T('التدريب والمحاكيات')) + (n ? ' · ' + mDur(n) : '');
     const fr = k => F[k] ? `${mkPct(F[k][0])}% + ${mkPct(F[k][1])}` : '';
     const tile = (ic, v, t, cls) => `<div class="mk-t${cls ? ' ' + cls : ''}"><span class="mk-ti" aria-hidden="true">${ic}</span><b>${v}</b><span>${t}</span></div>`;
     const tiles = tile('👥', T.stu, _T('طلاب استخدموا كوبونك'))
       + tile('🧾', T.orders, T.renew ? _T`طلبات (منها ${T.renew} تجديد)` : _T('طلبات'))
       + tile('💳', mkM(T.amt), _T('اللي دفعوه (ريال)'))
-      + tile('➖', mkM(T.fee + T.fv), _T('رسوم الدفع وضريبتها'))
+      + tile('➖', mkM(T.fee + T.fv), F.vat > 0 ? _T('رسوم الدفع وضريبتها') : _T('رسوم الدفع'))
       + tile('📊', mkM(T.net), _T('صافي الربح'))
       + tile('💰', mkM(T.share), _T`نصيبك (${mkPct(m.pct)}%)`, 'gold')
       + tile('✅', mkM(T.out), _T('وصلك'))
@@ -1029,7 +1135,7 @@
       ${m.pays.length ? `<section class="mk-c"><h2>${_T('اللي وصلك')}</h2><ul class="mk-pays">${m.pays.map(p => `<li><span>${mkDayS(p.at)}</span><b>${mkM(p.amt)} ${_T('ريال')}</b></li>`).join('')}</ul></section>` : ''}
       <section class="mk-c"><h2>${_T('كيف ينحسب نصيبك؟')}</h2><ol class="mk-how">
         <li>${_T('المبلغ اللي ينحسب هو اللي دفعه الطالب بعد خصم كوبونك.')}</li>
-        <li>${_T`ننقص منه رسوم الدفع اللي تاخذها سلة: مدى ${fr('mada')} ريال، والبطاقة الائتمانية ${fr('credit_card')} ريال، وإس تي سي باي ${fr('stc_pay')} ريال، وفوقها ضريبة ${mkPct(F.vat)}% على الرسوم نفسها.`}</li>
+        <li>${F.vat > 0 ? _T`ننقص منه رسوم الدفع اللي تاخذها سلة: مدى ${fr('mada')} ريال، والبطاقة الائتمانية ${fr('credit_card')} ريال، وإس تي سي باي ${fr('stc_pay')} ريال، وفوقها ضريبة ${mkPct(F.vat)}% على الرسوم نفسها.` : _T`ننقص منه رسوم الدفع اللي تاخذها سلة: مدى ${fr('mada')} ريال، والبطاقة الائتمانية ${fr('credit_card')} ريال، وإس تي سي باي ${fr('stc_pay')} ريال.`}</li>
         <li>${_T`الباقي هو صافي الربح، ونصيبك ${mkPct(m.pct)}% منه.`}</li>
         <li>${_T('لو الطالب اللي جا من كوبونك جدّد اشتراكه بعدين، التجديد ينحسب لك حتى بعد ما يخلص العقد.')}</li>
         <li>${_T('الطلب اللي ينسترجع مبلغه ما ينحسب.')}</li></ol></section>`;
@@ -1041,11 +1147,10 @@
   //    v147: الـ 99 (27 نوفمبر 2026): صورته فيها الدرجة الكلية بس («تفاصيل الدرجة» مقفولة)، فبدون q / v = تطلع «الدرجة الكلية» مكان الكمي واللفظي (ما نخترع أرقام)
   //    sn = رقم النتيجة الثابت في استوديو تيك توك (#studio-r-N وحالة التصوير r<N>): الترتيب هنا بالدرجة، والرقم ما يتغير لما تنضاف نتيجة جديدة
   const RES = pub => [
-    { n: 99, sn: 4, t: _T('«يعطيكم العافية ماقصرتو شكراً لكم على مجهودكم»'), by: _T('من طلاب الدورة · نوفمبر 2026') },
     { n: 97, sn: 1, q: '98.5', v: '95', t: _T('«تخيل مجهود ٤ ايام بس جبت 97، يخي مدري كيف اشكركم. والله اني شفت دورتكم بالصدفة على اليوتيوب، سبحان من ساقني لكم.»'), by: _T('من طلاب الدورة · نوفمبر 2026') },
     { n: 94, sn: 2, q: '92.7', v: '96.3', t: !pub && salOn() ? _T('«والله ما ارضى إلى بال100، وإن شاء الله الدرجه الجايه 100. الله يسعدك انت و استاذ سلمان ما قصرتو.»') : _T('«والله ما ارضى إلى بال100، وإن شاء الله الدرجه الجايه 100.»'), by: _T('من طلاب الدورة · اختبار 2 نوفمبر 2026') },
     { n: 92, sn: 3, f: 1, q: '89.8', v: '95', t: _T('«الحمدلله جبت ٩٢ وارتفعت درجتي ١٢ درجة عن اختباري الاول بمذاكرة ثلاث اسابيع بس، والله ابدا ما كنت متوقعة اجيب هالدرجة.»'), by: _T('من طالبات الدورة · اختبار 2 نوفمبر 2026') }];
-  const resStrip = () => _T`<a class="rstrip" href="#results"><span class="rs-n" aria-hidden="true"><b>99</b><b>97</b><b>94</b><b>92</b></span><span class="rs-t"><b>نتائج طلابنا في اختبار القدرات</b><small>درجات حقيقية أرسلها لنا طلاب الدورة في نوفمبر</small></span><span class="rs-go">شوف النتائج ‹</span></a>`;
+  const resStrip = () => _T`<a class="rstrip" href="#results"><span class="rs-n" aria-hidden="true"><b>97</b><b>94</b><b>92</b></span><span class="rs-t"><b>نتائج طلابنا في اختبار القدرات</b><small>درجات حقيقية أرسلها لنا طلاب الدورة في نوفمبر</small></span><span class="rs-go">شوف النتائج ‹</span></a>`;
   function renderResults() {
     document.title = _T('نتائج طلابنا | Q-Guide');
     const card = r => `<li class="rc"><div class="rct"><button type="button" class="rim" data-full="/assets/results/r${r.n}-full.jpg" aria-label="${_T`صورة النتيجة من موقع قياس: الدرجة الكلية ${r.n}`}"><img src="/assets/results/r${r.n}.jpg" alt="" width="360" height="360"></button>
@@ -1077,7 +1182,7 @@
   const payTried = () => { if (!isFree()) return; const t = lsGet(PAYTRY_LS, null) || {}; t.t = Date.now(); t.n = (t.n || 0) + 1; lsSet(PAYTRY_LS, t); };   // ضغط «ادفع»: لو رجع وما اشترك تذكّره الرئيسية
   const whyMark = k => { const w = lsGet(WHY_LS, {}); w[k] = Date.now(); lsSet(WHY_LS, w); };
   const subPrice = () => (sallaOn() && auth.salla.price) || (payOn() && auth.pay.price) || PRICE;
-  const subFrom = () => APP ? '' : (pkTwo() ? _T`من ${subPrice()} ريال` : _T`${subPrice()} ريال`);   // 📦 على الأزرار: أقل سعر (باقة «التدريب»)
+  const subFrom = () => APP ? '' : (pkTwo() ? _T`من ${subPrice()} ريال` : _T`${subPrice()} ريال`);   // 📦 على الأزرار: أقل سعر (باقة «التدريب والمحاكيات»)
   // الرد على كل سبب: كلام قصير صادق + أزرار تحل اللي وقّفه
   function whyReply(stage, code) {
     const price = subPrice(), pay = ['pay', stage === 'pay' ? _T('💳 جرّب الدفع مرة ثانية') : stage === 'renew' ? _T('↻ جدّد اشتراكك') : _T('💳 اشترك الحين')], wa = ['wa', _T('💬 كلّمنا على واتساب')];
@@ -1088,7 +1193,7 @@
       case 'parent': return { t: sallaOn() ? _T('أرسل رابط الدفع لولي أمرك أو أي أحد بيدفع عنك: يدفع من جواله، واشتراكك يتفعّل على حسابك.') : _T('كلّمنا على واتساب ونرتّب الدفع مع ولي أمرك.'), a: sallaOn() ? [['share', _T('🔗 انسخ رابط الدفع')], wa] : [wa] };
       case 'price': { const F = pkList().find(x => x.k === 'full'), T = pkList()[0];   // 📦 باقتين: نذكر الاثنين بسعرهم ومدتهم (🏷 ووقت العرض: الأصلي ونهاية العرض)
         const offT = T.was ? _T` (بدل ${T.was}، عرض لفترة محدودة)` : '', offF = F && F.was ? _T` (بدل ${F.was})` : '';
-        return { t: F ? _T`باقة «التدريب» ${price} ريال (${pkDur(T.months || PKM.train, T.free)})${offT}: 14 قسم كمي و14 نموذج لفظي بشروحاتها، و17 اختبار محاكي، ومرشدك الذكي. وباقة «التأسيس والتدريب» ${F.price} ريال (${pkDur(F.months || PKM.full, F.free)})${offF} ومعها دروس التأسيس. عندك سؤال عن السعر؟ كلّمنا.`
+        return { t: F ? _T`باقة «التدريب والمحاكيات» ${price} ريال (${pkDur(T.months || PKM.train, T.free)})${offT}: 14 قسم كمي و14 نموذج لفظي بشروحاتها، و17 اختبار محاكي، ومرشدك الذكي. وباقة «التأسيس الكمي واللفظي + التدريب» ${F.price} ريال (${pkDur(F.months || PKM.full, F.free)})${offF} ومعها دروس التأسيس. عندك سؤال عن السعر؟ كلّمنا.`
           : _T`الاشتراك ${price} ريال للشهر كامل، يعني أقل من ${Math.floor(price / 30) + 1} ريال في اليوم: 14 قسم كمي و14 نموذج لفظي بشروحاتها، و17 اختبار محاكي، ودروس التأسيس، ومرشدك الذكي. عندك سؤال عن السعر؟ كلّمنا.`, a: [pay, wa] }; }
       case 'later': return { t: _T('تمام 👌 حسابك المجاني يبقى شغّال، ووقت ما تبي تكمل اضغط «اشترك» من فوق.'), a: [] };
       case 'far': return { t: _T('خذ راحتك 👌 حسابك المجاني يبقى شغّال (القسم 1 والنموذج 1 والاختبار المحاكي 1). وأول ما يقرب اختبارك اشترك ونرتّب لك خطة مذاكرة على موعده.'), a: [] };
@@ -1195,7 +1300,19 @@
   }
 
   // ---------- routing ----------
-  function route() {
+  // 🧯 v186: أي خطأ وهو يفتح صفحة (على أي جهاز أو متصفح قديم) ما يخلّي الصفحة فاضية أو تحميل للأبد: رسالة + «أعد التحميل»، والخطأ يوصل لسجل المالك
+  function routeFail(e) {
+    try { CERR('route: ' + String((e && (e.message || e)) || '?'), location.hash.replace(/[?&=].*$/, '').slice(0, 40)); } catch (x) {}
+    try {
+      if (app.querySelector('.qg-fail')) return;
+      const busy = !app.textContent.trim() || !!app.querySelector('.center .spin'), msg = EN ? 'Something went wrong opening this page.' : 'صار خطأ في فتح هالصفحة.';   // i18n:skip
+      const box = `<div class="center qg-fail">${msg}<br><a href="#" data-qgreload>${EN ? 'Reload' : 'أعد التحميل'}</a> · <a href="#">${EN ? 'Home' : 'الرئيسية'}</a></div>`;   // i18n:skip
+      if (busy) app.innerHTML = box; else app.insertAdjacentHTML('beforeend', box);
+      const a = app.querySelector('[data-qgreload]'); if (a) a.onclick = ev => { ev.preventDefault(); location.reload(); };
+    } catch (x) {}
+  }
+  function route() { try { const p = route0(); if (p && typeof p.then === 'function') p.then(null, routeFail); return p; } catch (e) { routeFail(e); } }
+  function route0() {
     auth = lsGet(LS.auth, null);
     if (auth && auth.exp && auth.exp < Date.now()) { auth = null; lsDel(LS.auth); }
     if (!auth) { if (window.QGAI) QGAI.fab(false); tabbar(null); const jm = /^#join(?:-(train|full))?$/.exec(location.hash); if (jm) { try { sessionStorage.setItem('qg_join', jm[1] || '1'); } catch (e) {} } return renderLogin(); }
@@ -1215,7 +1332,7 @@
       else { history.replaceState(null, '', location.pathname); h = ''; joinDlg = isFree() && !APP; } }
     // 📣 v150: رابط تنبيه الإعلان (/p/#an-<id>): الرئيسية + نافذة الإعلان (حتى لو شافها قبل) · الزائر بس الرئيسية
     const anm = /^an-(\d{1,9})$/.exec(h); if (anm) { history.replaceState(null, '', location.pathname); h = ''; if (!isFree()) anOpen(+anm[1]); }
-    // 📦 باقته «التدريب» وفتح شي من التأسيس (درس، اختبار درس، مذكرة تأسيس): الرئيسية + نافذة الترقية لباقة «التأسيس والتدريب»
+    // 📦 باقته «التدريب والمحاكيات» وفتح شي من التأسيس (درس، اختبار درس، مذكرة تأسيس): الرئيسية + نافذة الترقية لباقة «التأسيس الكمي واللفظي + التدريب»
     if (noFound() && foundRoute(h)) { upNm = lockName(h) || _T('التأسيس'); history.replaceState(null, '', location.pathname); h = ''; }
     if (h === 'qall' || h === 'vall' || (!RULES_ON && /^rules(-v)?(\/|$)/.test(h))) { history.replaceState(null, '', location.pathname); return route(); }   // 🗑 الاختبار الشامل وملخص القوانين/القواعد انشالوا: الروابط القديمة ترجع للرئيسية
     if (!salOn() && /^(sharh-salman(\/[ft])?|watch-(q|v|ss|sf)\d{1,2})$/.test(h)) { history.replaceState(null, '', location.pathname + '#sharh'); h = 'sharh'; }   // 🙈 v137: صفحة سلمان ومقاطعه للمشترك والمالك بس (الزائر والمشرف → المدرسين)
@@ -1225,7 +1342,7 @@
     if (h !== 'arena' && !/^duel-/.test(h)) arLeave();
     if (window.QGAI) QGAI.fab(helpOn(isFree() && !freeRoute(h) ? '' : h));   // 🎓 الزر العائم «مرشدك الأكاديمي»
     tabbar(isFree() && !freeRoute(h) ? '' : h);   // 📱 شريط التنقل تحت (الجوال)
-    if (isFree() && !freeRoute(h)) { const nm = lockName(h), fd = foundRoute(h); if (h !== 'sub' && window.QGT) QGT.ev('lock', nm || h); history.replaceState(null, '', location.pathname); renderHome(); return subDlg(nm, h === 'sub' ? _T('الاختبارات المحاكية') : '', 0, fd ? 'full' : '', fd); }   // 🔒 للمشتركين (شي من التأسيس: على باقة «التأسيس والتدريب»)
+    if (isFree() && !freeRoute(h)) { const nm = lockName(h), fd = foundRoute(h); if (h !== 'sub' && window.QGT) QGT.ev('lock', nm || h); history.replaceState(null, '', location.pathname); renderHome(); return subDlg(nm, h === 'sub' ? _T('الاختبارات المحاكية') : '', 0, fd ? 'full' : '', fd); }   // 🔒 للمشتركين (شي من التأسيس: على باقة «التأسيس الكمي واللفظي + التدريب»)
     if (isFree() && window.QGT) QGT.page(h === '' ? 'home' : /^duel-/.test(h) ? 'duel' : h.replace(/@\d+$/, ''));   // 👀 وش فتح الزائر
     if (h === 'paid') return renderPaid();
     if (h === 'arena') return renderArena();
@@ -1239,22 +1356,27 @@
     if (/^rules(-v)?(\/[a-z-]+)?$/.test(h)) return renderRules(/^rules-v/.test(h) ? 'v' : 'q', (h.split('/')[1] || ''));   // #rules/circles = افتح على موضوع
     if (h === 'find') return renderFind();
     if (h === 'cards') { if (auth.role === 'admin') return renderCards(); location.hash = ''; return; }
-    if (/^wb-[qv]s?$/.test(h)) return renderWorkbook(h[3], h.length === 5);
-    if (/^wb-vas?$/.test(h)) return renderWorkbook('va', h === 'wb-vas');   // 🌐 v116: مذكرة اللفظي المترجمة (عربي + إنجليزي) والمحلولة منها
+    if (/^wb-[qv]s?(@\d{1,3})?$/.test(h)) { const k = h.split('@')[0]; return renderWorkbook(k[3], k.length === 5, +(h.split('@')[1] || 0)); }
+    if (/^wb-vas?(@\d{1,3})?$/.test(h)) { const k = h.split('@')[0]; return renderWorkbook('va', k === 'wb-vas', +(h.split('@')[1] || 0)); }   // 🌐 v116: مذكرة اللفظي المترجمة (عربي + إنجليزي) والمحلولة منها
     if (/^wb-t[qv](@\d{1,3})?$/.test(h)) return renderWorkbook(h.slice(3, 5), false, +(h.split('@')[1] || 0));   // 🧱 مذكرات التأسيس (قواعد الكمي/اللفظي)
-    if (/^watch-([qv]|af|at|sf|ss|ts|tf|tb|tq|tm)(\d{1,2}|-rules)$/.test(h)) return renderWatch(h.slice(6));   // -rules = رابط مقطع القواعد القديم (انشال) → صفحة المدرسين · af/at = تأسيس وتدريب عبدالله الشمراني · ss/sf = تأسيس سلمان الفرج (مهارات الوحدة 0 + الدروس)
+    if (/^watch-af[1-4]$/.test(h)) { location.replace('#watch-tb' + h.slice(8)); return; }   // v181: دروس تأسيس اللفظي = دروس طلال (نفس الأربعة)
+    if (/^watch-at\d{1,3}$/.test(h)) { location.replace('#sharh-talal/t'); return; }
+    if (/^watch-([qv]|sf|ss|ts|tf|tb|tq|tm)(\d{1,2}|-rules)$/.test(h)) return renderWatch(h.slice(6));   // -rules = رابط مقطع القواعد القديم (انشال) → صفحة المدرسين · af/at = مقاطع مخفية (v181) · ss/sf = تأسيس سلمان الفرج (مهارات الوحدة 0 + الدروس)
     if (/^fq-[1-4]$/.test(h)) return renderFq(+h.slice(3));   // 📝 اختبار درس التأسيس
+    if (/^fqq-/.test(h) && FQQ_RE.test(h.slice(4))) return renderFqq(h.slice(4));   // 📝 v182 اختبار درس تأسيس الكمي
     if (h === 'advisor') return renderAdvisor();   // 🎓 مرشدك الأكاديمي
     if (h === 'me') return renderProfile();   // 👤 ملفي
     if (h === 'invite') return renderInvite();   // 🎁 ادعُ صديقك
+    if (h === 'xs') return renderXs();   // 📝 v178 شاركنا سؤال من اختبارك
     if (h === 'mkt' || /^mkt-[A-Za-z0-9_-]{2,30}$/.test(h)) return renderMktMe(h.length > 4 ? h.slice(4) : '');   // 🤝 لوحة المسوّق (v148): أرقام كوبونه · #mkt-<الكود> = معاينة المالك
     if (h === 'sharh') return renderSharh();
     if (h === 'results') return renderResults();   // 🏆 نتائج طلابنا
-    const tm = /^sharh-(salman|abdullah|talal)(?:\/([ft]))?$/.exec(h); if (tm) return renderTeach(tm[1], tm[2]);   // 👨‍🏫 صفحة المدرس: /f التأسيس · /t التدريب
+    const tm = /^sharh-(salman|abdullah|talal)(?:\/([ft]))?$/.exec(h); if (tm && tm[1] === 'abdullah') { location.replace('#sharh-talal' + (tm[2] ? '/' + tm[2] : '')); return; }   // v181: رابط قديم → صفحة طلال
+    if (tm) return renderTeach(tm[1], tm[2]);   // 👨‍🏫 صفحة المدرس: /f التأسيس · /t التدريب
     if (h === 'board' || h === 'board-week' || h === 'board-month' || h === 'board-exam') return renderBoard(h === 'board-exam' ? 'exam' : 'week');   // 🏆 الافتراضي: هذا الأسبوع
     if (/^board-set-[qv]\d{1,2}$/.test(h)) return renderBoard('set:' + h.slice(10));
     if (h === 'plan') return renderPlan();
-    if (/^t-[a-z-]+$/.test(h)) return renderPlayer(h);
+    if (/^t-[a-z-]+$/.test(h) || MIX_ID.test(h)) return renderPlayer(h);
     if (h === 'skills') return renderSkills();
     if (/^vocab(-v\d{1,2})?$/.test(h)) return renderVocab(h.length > 5 ? h.slice(6) : '');
     if (h === 'words') return renderWords();   // 📚 كلماتي
@@ -1269,8 +1391,8 @@
     if (h === 'admin-adv') { history.replaceState(null, '', location.pathname + (auth.role === 'admin' ? '#admin-home' : '')); return route(); }   // 🗑 المرشدين الأكاديميين انشالوا (المرشد صار المساعد الذكي): الرابط القديم يرجع للوحة
     if (h === 'my-vids') { if (auth.role === 'admin' && auth.teach) return renderMyVids(); location.hash = ''; return; }   // 🎬 المدرس يرفع مقاطعه
     if (h === 'admin-explain' || /^admin-explain\//.test(h)) { if (auth.role === 'admin') return renderExplain(h.slice(14)); location.hash = ''; return; }   // 📚 الشروحات (المالك، والمشرفين للقراءة من v134): شرح المذكرات وتأسيس اللفظي وعرض تأسيس الكمي
-    if (/^admin(-(home|staff|members|subs|pay|unpaid|mkt|ann|vids|settings|regs|free|ai|find|eng))?$/.test(h)) { if (auth.role !== 'admin') { location.hash = ''; return; }
-      const R = { admin: renderAdmin, 'admin-home': renderAdmHome, 'admin-eng': renderEngAdmin, 'admin-staff': renderStaff, 'admin-free': renderFreeUsers, 'admin-ai': renderAiAdmin, 'admin-find': renderFindLog, 'admin-subs': renderSubs, 'admin-pay': renderPay, 'admin-unpaid': renderUnpaid, 'admin-mkt': renderMktAdm, 'admin-ann': renderAnnAdm, 'admin-vids': renderVids, 'admin-settings': renderSettings, 'admin-regs': renderRegs, 'admin-members': renderMembers };
+    if (/^admin(-(home|staff|members|subs|pay|unpaid|mkt|ann|vids|settings|regs|free|ai|find|eng|xs))?$/.test(h)) { if (auth.role !== 'admin') { location.hash = ''; return; }
+      const R = { admin: renderAdmin, 'admin-home': renderAdmHome, 'admin-eng': renderEngAdmin, 'admin-xs': renderXsAdm, 'admin-staff': renderStaff, 'admin-free': renderFreeUsers, 'admin-ai': renderAiAdmin, 'admin-find': renderFindLog, 'admin-subs': renderSubs, 'admin-pay': renderPay, 'admin-unpaid': renderUnpaid, 'admin-mkt': renderMktAdm, 'admin-ann': renderAnnAdm, 'admin-vids': renderVids, 'admin-settings': renderSettings, 'admin-regs': renderRegs, 'admin-members': renderMembers };
       return R[h](); }
     renderHome(); if (joinDlg) subDlg('', _T('صفحة الموقع'), 0, joinPk); else if (upNm != null) upDlg(upNm);
   }
@@ -1291,7 +1413,7 @@
     el.innerHTML = it('home', '#', '🏠', _T('الرئيسية')) + it('sharh', '#sharh', '🎬', _T('الدروس'))
       + `<button type="button" class="tb mid${cur === 'adv' ? ' on' : ''}" id="tbadv"${cur === 'adv' ? ' aria-current="page"' : ''}><span class="tbi" aria-hidden="true">✦</span><span class="tbl">${_T('مرشدي')}</span></button>`
       + it('arena', '#arena', '⚔️', _T('الساحة')) + it('me', '#me', '👤', _T('ملفي'));
-    el.querySelector('#tbadv').onclick = () => { if (isFree()) { if (window.QGAI) QGAI.help(); } else location.hash = 'advisor'; };
+    el.querySelector('#tbadv').onclick = () => { if (window.QGAI && QGAI.help) QGAI.help(); else location.hash = 'advisor'; };   // v165: «مرشدي» يفتح المحادثة مباشرة
   }
   // رمز الدخول القادم من وضع إعادة التوجيه (#gsi=...) — التطبيق المضاف للشاشة الرئيسية (standalone) يدخل بهذا الوضع.
   // رابط الرجوع واحد: <API>/gsi ولازم يكون مسجّل في Google Cloud (OAuth client → Authorized redirect URIs)، وإلا يطلع للطالب redirect_uri_mismatch.
@@ -1523,10 +1645,10 @@
     const toolB = (id, i, b, s) => FR ? lockTool(i, b, s) : `<button type="button" class="tool" id="${id}"><span class="ti">${i}</span><span class="tx"><b>${b}</b><small id="${id}l">${s}</small></span></button>`;
     app.innerHTML = topbar(_T`<span class="sp"></span><nav class="tnav"><a class="tn ar" href="#arena" title="الساحة 1v1: تحدَّ طالب مباشرة"><span class="i">⚔️</span><span class="l">الساحة</span></a>${isFree() ? _T('<button type="button" class="tn subn" data-sub title="اشترك في الدورة"><span class="i">⭐</span><span class="l">اشترك</span></button>') : _T('<a class="tn" href="#board" title="لوحة الصدارة"><span class="i">🏆</span><span class="l">الصدارة</span></a><a class="tn" href="#skills" title="نقاط القوة والضعف"><span class="i">🎯</span><span class="l">مهاراتي</span></a>')}${adminLinks}</nav><button class="chip me" id="me" title="ملفي: اشتراكك واسمك وصورتك">${avatarHtml(auth.avatar, auth.display || auth.name, 26)}<span>${esc(auth.display || auth.name || auth.email)}</span></button><button class="ib lo" id="lo" title="تسجيل الخروج" aria-label="تسجيل الخروج">${LOSVG}</button>`) +
     _T`<main class="wrap home">
-      ${FR ? freeHero() + payNudge() + resStrip() : `<div id="rnw">${renewBar()}</div>`}<div id="rz">${rzHtml()}</div>
-      ${FR ? '' : '<div id="trip"></div>'}<div id="focus">${focusHtml()}</div>${FR ? '' : '<div id="pth">' + pathStrip() + '</div>'}${FR ? '' : invStrip()}
+      ${FR ? freeHero() + payNudge() + resStrip() : `<div id="rnw">${renewBar()}${igBar()}</div>`}<div id="rz">${rzHtml()}</div>
+      ${FR ? '' : '<div id="trip"></div>'}<div id="focus">${focusHtml()}</div>${FR ? '' : '<div id="pth">' + pathStrip() + '</div>'}${FR ? '' : invStrip()}${FR ? '' : xsStrip()}
       <div class="hrow"><div class="tabs" role="tablist"><button role="tab" data-t="quant" class="${tab === 'quant' ? 'on' : ''}" aria-selected="${tab === 'quant'}">📐 الكمي <small>14 قسم</small></button><button role="tab" data-t="verbal" class="${tab === 'verbal' ? 'on' : ''}" aria-selected="${tab === 'verbal'}">📖 اللفظي <small>14 نموذج</small></button></div>
-        <span class="sp"></span><a class="rvid rl" href="#sharh"><span class="i">👨‍🏫</span><span>الشرح والمدرسين</span></a>${!RULES_ON ? '' : tab === 'quant' ? _T('<a class="rvid rl" href="#rules"><span class="i">📐</span><span>ملخص القوانين</span></a>') : _T('<a class="rvid rl" href="#rules-v"><span class="i">📘</span><span>ملخص القواعد</span></a>')}</div>
+        <span class="sp"></span><button type="button" class="rvid rl mixb" id="mixb" title="${tab === 'quant' ? _T('اختر أقسام وتجيك أسئلتها ملخبطة مع بعض') : _T('اختر نماذج وتجيك أسئلتها ملخبطة مع بعض')}"><span class="i">🧩</span><span>${tab === 'quant' ? _T('ادمج الأقسام') : _T('ادمج النماذج')}</span>${FR ? ' 🔒' : ''}</button><a class="rvid rl" href="#sharh"><span class="i">👨‍🏫</span><span>الشرح والمدرسين</span></a>${!RULES_ON ? '' : tab === 'quant' ? _T('<a class="rvid rl" href="#rules"><span class="i">📐</span><span>ملخص القوانين</span></a>') : _T('<a class="rvid rl" href="#rules-v"><span class="i">📘</span><span>ملخص القواعد</span></a>')}</div>
       <div class="sheets" id="grid"></div>
       <h2 class="h2">أدوات المذاكرة</h2>
       <section class="tgroups">
@@ -1539,6 +1661,7 @@
           ${toolA('#find', '🔎', _T('ابحث عن سؤال'), FR ? _T('اكتب السؤال أو صوّره ونقولك إذا هو في الدورة ووين') : _T('اكتب السؤال أو صوّره ونقولك وين تلقاه'), FR ? _T('<span class="frb">مجاني</span>') : _T('<span class="beta">جديد</span>'), 1)}
           ${RULES_ON ? toolA('#rules', '📐', _T('قوانين الكمي'), _T('القوانين اللي تحتاجها أسئلة الدورة، وتنطبع')) + toolA('#rules-v', '📘', _T('قواعد اللفظي'), _T('طرق الحل وأنواع الأسئلة في صفحة وحدة'), FR ? '' : _T('<span class="beta">جديد</span>')) : ''}
           ${toolA('#vocab', '📖', _T('قاموس الكلمات'), _T('ترجمة ونطق كل كلمات اللفظي'))}
+          <button type="button" class="tool" id="vsel"><span class="ti">🗣</span><span class="tx"><b>${_T('صوت النطق')}</b><small id="vsell">${voLabel()}</small></span></button>
           ${toolA('#notes', '📒', _T('دفتري'), nMarks ? (EN ? enN(nMarks, 'saved question', 'saved questions') + ' with your notes' : _T`${nMarks} سؤال محفوظ مع ملاحظاتك`) : _T('الأسئلة اللي تحفظها ⭐ وملاحظاتك عليها'))}
           ${isStaff ? toolA('#cards', '🃏', _T('بطاقات الحفظ'), _T('احفظ كلمات اللفظي بالبطاقات'), _T('<span class="beta">تجريبي</span>')) : ''}</div>
         <div class="tg"><h3>تابع تقدّمك</h3>
@@ -1563,11 +1686,14 @@
       if (isFree() && FREE_SETS.indexOf(s.id) < 0) return _T`<button class="sheet lk" data-id="${s.id}"><span class="sh-h"><b>${SET_NAME(s.id)}</b><span class="lkb">🔒</span></span><span class="sh-s">${sub}</span><span class="sh-lk">${s.n} سؤال مع الشرح للمشتركين</span></button>`;
       return `<button class="sheet ${st.done ? 'done' : st.ans ? 'doing' : ''}${isFree() ? ' fr' : ''}" data-id="${s.id}"><span class="sh-h"><b>${SET_NAME(s.id)}</b>${stamp}</span><span class="sh-s">${sub}</span><span class="sh-dots" aria-hidden="true" style="--c:${cols(s.n, 16)};--cm:${cols(s.n, 12)}">${dotsHtml(s.id, s.n, -1)}</span><span class="sh-f">${foot}</span></button>`;
     }).join('');
+    $('#mixb').onclick = () => { if (isFree()) { if (window.QGT) QGT.ev('lock', 'mix'); return subDlg(tab === 'quant' ? _T('دمج الأقسام') : _T('دمج النماذج')); } mixDlg(tab === 'quant' ? 'q' : 'v'); };   // 🧩 v157
     grid.querySelectorAll('.sheet').forEach(b => b.onclick = () => { if (b.classList.contains('lk')) { if (window.QGT) QGT.ev('lock', SET_NAME(b.dataset.id)); return subDlg(SET_NAME(b.dataset.id)); } location.hash = b.dataset.id; });
     bindSub(app); payNudgeBind();
+    const xx = $('#xsx'); if (xx) xx.onclick = () => { lsSet(XSX_LS, Date.now() + 30 * 864e5); const st = xx.closest('.istrip'); if (st) st.remove(); };   // 📝 v178 ✕ = يختفي 30 يوم
     const ix = $('#istx'); if (ix) ix.onclick = () => { lsSet(INVX_LS, Date.now() + 30 * 864e5); const st = ix.closest('.istrip'); if (st) st.remove(); };   // 🎁 ✕ = يختفي 30 يوم
     const bindGoal = () => { const g = $('#goal'); if (g) g.onclick = () => { const cur = goalGet(); const nx = GOALS[(GOALS.indexOf(cur) + 1) % GOALS.length]; lsSet(GOAL_LS, nx); $('#rz').innerHTML = rzHtml(); bindGoal(); toast(_T('هدفك اليومي صار ') + nx + _T(' سؤال')); }; };
     bindGoal();
+    const vsbt = $('#vsel'); if (vsbt) vsbt.onclick = () => auPick(vsbt);   // 🔊 v180
     const rb = $('#rem'); if (rb) rb.onclick = () => remDlg().then(() => { const l = $('#reml'); if (l) l.textContent = remLabel(); });
     if (!isFree()) badgeCheckSoon(); remCtx();
     const paintTrip = () => { const t = $('#trip'); if (!t) return; t.innerHTML = tripHtml(); bindExam(t, paintTrip); const x = $('#trx'); if (x) x.onclick = () => { lsSet(TRIPX_LS, 1); t.innerHTML = ''; }; const ph = $('#pth'); if (ph) ph.innerHTML = pathStrip(); };
@@ -1583,7 +1709,7 @@
   function prefetchSets() {
     if (prefetching || !manifest) return; const c = navigator.connection || {}; if (c.saveData) return; prefetching = true;
     const ids = isFree() ? ['q1', 'v1'] : [...manifest.quant, ...manifest.verbal].map(s => s.id);
-    const run = () => { const id = ids.shift(); if (!id) return; fetch('/p/data/' + (isFree() ? 'free/' : '') + id + '.bin?v=' + DATA_V, { priority: 'low' }).catch(() => {}).finally(() => setTimeout(run, 400)); };
+    const run = () => { const id = ids.shift(); if (!id) return; fetch('/p/data/' + (isFree() ? 'free/' : '') + id + '.bin?v=' + setV(id), { priority: 'low' }).catch(() => {}).finally(() => setTimeout(run, 400)); };
     setTimeout(run, 2500);
   }
   async function renderWorkbooks() {
@@ -1592,7 +1718,7 @@
     const card = (title, icon, desc, k, more) => _T`<div class="wbc"><div class="ic">${icon}</div><div class="tx"><b>${title}</b><span class="mut">${desc}</span></div>
         <div class="ac"><a class="btn sm" href="#wb-${k}">📖 افتح المذكرة التفاعلية (مع القلم)</a><a class="btn sm ghost wbsol" href="#wb-${k}s">📗 النسخة المحلولة</a>${more || ''}</div></div>`;
     // 🧱 مذكرات التأسيس (لكل المشتركين): تنقرا وينكتب عليها بالقلم داخل الموقع، وما تتحمّل
-    const pkl = noFound();   // 📦 باقة «التدريب»: مذكرتا التأسيس مقفلتين (زر الترقية)
+    const pkl = noFound();   // 📦 باقة «التدريب والمحاكيات»: مذكرتا التأسيس مقفلتين (زر الترقية)
     const fcard = (k, icon, desc, more) => pkl ? _T`<div class="wbc lk"><div class="ic">${icon}</div><div class="tx"><b>${WB_T[k][0]} <span class="lkb">🔒 باقة التأسيس</span></b><span class="mut">${desc}</span></div>
         <div class="ac"><button type="button" class="btn sm ghost" data-up="${WB_T[k][0]}">⬆️ رقّ باقتك</button></div></div>`
       : _T`<div class="wbc"><div class="ic">${icon}</div><div class="tx"><b>${WB_T[k][0]}</b><span class="mut">${desc}</span></div>
@@ -1601,7 +1727,7 @@
       fcard('tv', '📖', _T('قواعد اللفظي · طريقة حل كل نوع من أسئلة اللفظي')) +
       _T('<h3 class="wbg">🏋️ التدريب</h3>') +
       card(_T('مذكرة الكمي'), '📐', _T('194 صفحة · 14 قسماً'), 'q') +
-      card(_T('مذكرة اللفظي'), '📖', _T('193 صفحة · 14 نموذجاً'), 'v') +
+      card(_T('مذكرة اللفظي'), '📖', _T('140 صفحة · 14 نموذجاً'), 'v') +
       _T`<div class="wbc"><div class="ic">🌐</div><div class="tx"><b>مذكرة اللفظي المترجمة</b><span class="mut">عربي وإنجليزي: كل سؤال وتحته ترجمته، وكل خيار وتحته معناه · 180 صفحة · 14 نموذجاً</span></div>
         <div class="ac"><a class="btn sm" href="#wb-va">📖 افتح المترجمة (مع القلم)</a><a class="btn sm ghost wbsol" href="#wb-vas">📗 المترجمة المحلولة (مع الشرح)</a></div></div>` +
       `<p class="mut" style="font-size:13px;margin:6px 0 0;grid-column:1/-1">${_T('تفتح المذكرات من حسابك في الموقع، وكتابتك بالقلم تُحفظ على جهازك.')}<br>${_T('📗 النسخة المحلولة نفس صفحات المذكرة وجنب كل سؤال إجابته. لا تعتمد عليها 100%، ممكن يكون فيها أخطاء، فإذا شكّيت في إجابة راجع شرح المقطع.')}</p>`;
@@ -1611,9 +1737,39 @@
   // ---------- interactive workbook viewer (pages + pen) ----------
   let WB = null;
   // solved = 📗 النسخة المحلولة: نفس الصفحات وجنب كل سؤال إجابته (meta.sp = الصفحات اللي فيها أسئلة، والباقي نفس الأصلية)
-  // 🧱 مذكرات التأسيس: نفس العارض (القلم، بدون تحميل) لكل المشتركين — tq = قواعد الكمي · tv = قواعد اللفظي (صفحة كل درس من دروس عبدالله الشمراني: TV_PAGE)
+  // 🧱 مذكرات التأسيس: نفس العارض (القلم، بدون تحميل) لكل المشتركين — tq = قواعد الكمي · tv = قواعد اللفظي (صفحة كل درس من دروس تأسيس اللفظي: TV_PAGE)
   const WB_T = { tq: [_T('تأسيس الكمي'), '📐'], tv: [_T('تأسيس اللفظي'), '📖'] }, TV_PAGE = { 1: 2, 2: 3, 3: 3, 4: 4 };
-  const WB_V = 7;   // ⬆️ ارفعه لو تغيّرت meta.json لأي مذكرة (4 = قواعد الكمي v2: 271 صفحة، فيها الوحدة 0 «مهارات قبل التأسيس»)
+  const WB_V = 9;   // v170 the four verbal workbooks: passage marks (was 8)   // v167 training workbook: p/wb/v + vs rebuilt from the bank (140 pages; was 7)   // ⬆️ ارفعه لو تغيّرت meta.json لأي مذكرة (4 = قواعد الكمي v2: 271 صفحة، فيها الوحدة 0 «مهارات قبل التأسيس»)
+  // ---------- 📖 v193 عارض المذكرات الجديد (المالك 17 ديسمبر 2026: «السلاسة في الحركة والتنقل · الزوم · التنقل بين الصفحات · تقفيل الضغط مرتين للزوم ·
+  //    المحافظة على الجودة اثناء الزوم · عرض ال pdf تحت بعض · حاسبة داخل البي دي اف خيارات كتابة وملاحظات · واجهة كاملة لعرض ال pdf») ----------
+  // الصفحات كلها تحت بعض في إطار واحد يملا الشاشة (#wbview يتحرك بالإصبع أو العجلة)، وتنرسم بس الصفحات القريبة من الشاشة (IntersectionObserver) وتنشال البعيدة (ذاكرة الجوال).
+  // الزوم: القرصة تكبّر بـ transform وقت الحركة (سلسة) وتنثبت لما ترتفع الأصابع، فتنرسم الصفحات من جديد بدقة حجمها الجديد (canvas بحجم الشاشة × dpr، لين حد دقة الصفحة الأصلية).
+  //   + و − والنسبة في الشريط، Ctrl + العجلة (لوحة اللمس)، + − 0 بالكيبورد. الضغط مرتين ما يكبّر (طلب المالك)، والمتصفح نفسه ما يكبّر (touch-action).
+  // القلم: نفس مفاتيح الكتابة (qg_wb_<kind>[v<ver>]_<page>): قلم واحد كامل الأدوات يكون على الصفحة اللي يكتب فيها (pen.rehost)، والصفحات الثانية تعرض كتابتها بس (قلم بدون شريط).
+  // 🧮 حاسبة تتحرك بالسحب · 📝 ملاحظة لكل صفحة (على الجهاز) · ⛶ ملء الشاشة · قائمة الأقسام / النماذج / الدروس.
+  const WBX_GAP = 12;
+  const wbNoteKey = (kind, n) => 'qg_wbn_' + kind + '_' + n;
+  function wbSecs(kind, VA) {
+    if (kind === 'q') return WBQ_PG.map((p, i) => [_T`القسم ${i + 1}`, p]);
+    if (kind === 'v' && !VA) return WBV_PG.map((p, i) => [_T`النموذج ${i + 1}`, p]);
+    if (kind === 'tq') return QR_S.map((x, i) => [_T`المهارة ${i + 1}` + ': ' + (EN ? x[1] : x[0]), x[2]]).concat(QR_L.map((x, i) => [_T`الدرس ${i + 1}` + ': ' + (EN ? x[1] : x[0]), x[2]]));
+    return [];
+  }
+  function calcEval(src) {   // 🧮 + − × ÷ ^ ² √ π ( ) والضرب بدون إشارة (2π، 3(4)) — بدون eval
+    const s = String(src).replace(/×/g, '*').replace(/÷/g, '/').replace(/[−–]/g, '-').replace(/π/g, 'p').replace(/√/g, 'r').replace(/[\s,]/g, '');
+    let i = 0; const eat = c => (s[i] === c ? (i++, true) : false);
+    const expr = () => { let v = term(); for (;;) { if (eat('+')) v += term(); else if (eat('-')) v -= term(); else return v; } };
+    const term = () => { let v = un(); for (;;) { if (eat('*')) v *= un(); else if (eat('/')) v /= un(); else if (i < s.length && /[\d.(rp]/.test(s[i])) v *= un(); else return v; } };
+    const un = () => (eat('-') ? -un() : eat('+') ? un() : pw());
+    const pw = () => { let b = atom(); for (;;) { if (eat('²')) b = b * b; else if (eat('^')) b = Math.pow(b, un()); else return b; } };
+    const atom = () => {
+      if (eat('(')) { const v = expr(); eat(')'); return v; }
+      if (eat('r')) return Math.sqrt(pw());
+      if (eat('p')) return Math.PI;
+      const m = /^(\d+\.?\d*|\.\d+)/.exec(s.slice(i)); if (!m) throw new Error('calc'); i += m[0].length; return parseFloat(m[0]);
+    };
+    const v = expr(); if (i < s.length || !isFinite(v)) throw new Error('calc'); return v;
+  }
   async function renderWorkbook(kind, solved, startPage) {
     const found = !!WB_T[kind], VA = kind === 'va', dirK = VA && solved ? 'vas' : kind;   // 🌐 va = المترجمة: المحلولة منها مذكرة كاملة لحالها (vas، صفحاتها غير)
     const title = found ? WB_T[kind][0] : EN ? (kind === 'q' ? 'Quant workbook' : VA ? 'Verbal workbook (with Arabic)' : 'Verbal workbook') + (solved ? ' (solved)' : '') : (kind === 'q' ? 'مذكرة الكمي' : VA ? 'مذكرة اللفظي المترجمة' : 'مذكرة اللفظي') + (solved ? ' المحلولة' : '');   // i18n:skip
@@ -1622,27 +1778,204 @@
     try { meta = await (await fetch(mu)).json(); } catch (e) { try { const c = window.caches && await caches.match(mu); meta = c ? await c.json() : null; } catch (x) { meta = null; } }   // 📥 v138: بدون نت = النسخة المحفوظة
     if (!meta) { toast(_T('تعذّر تحميل المذكرة: تأكد من النت')); location.hash = ''; return; }
     if (meta.key === 2 && !auth.wbk) { try { const r = await api({ op: 'me', session: auth.session }); if (r && r.wbk) { auth.wbk = r.wbk; lsSet(LS.auth, auth); } } catch (e) {} }   // 🔑 مفتاح المذكرات الجديدة (يجي مع الجلسة)
+    if (WB) lwbStop();
     const lastKey = 'qg_wbpage_' + dirK; let page = Math.min(meta.pages, Math.max(1, startPage || lsGet(lastKey, 1)));
-    WB = { kind: dirK, meta, page, cache: {}, pen: null, solved: !!solved && !VA, sp: new Set(meta.sp || []) };
-    app.innerHTML = topbar(_T`<span class="ttl wbttl">${found ? WB_T[kind][1] + ' ' : ''}${title}</span>${found ? '' : _T`<a class="chip wbsw${solved ? ' on' : ''}" href="#wb-${kind}${solved ? '' : 's'}" title="${solved ? _T('ارجع للمذكرة بدون حل') : _T('النسخة المحلولة: نفس الصفحات وجنب كل سؤال إجابته')}" aria-label="${solved ? _T('المذكرة بدون حل') : _T('النسخة المحلولة')}">${solved ? '📘' : '📗'}<span class="tx"> ${solved ? _T('بدون حل') : _T('المحلولة')}</span></a>`}<span class="sp"></span>
-      <button class="ib" id="pgprev" title="الصفحة السابقة">‹</button><span class="chip cnt" dir="ltr"><input id="pgin" type="number" min="1" max="${meta.pages}" value="${page}" style="width:54px;border:0;background:transparent;color:#fff;font-weight:700;text-align:center;font-size:15px"> / ${meta.pages}</span><button class="ib" id="pgnext" title="الصفحة التالية">›</button>`,
+    const me = WB = { kind: dirK, meta, page, cache: {}, pen: null, solved: !!solved && !VA, sp: new Set(meta.sp || []), z: 1, drawn: new Map(), views: new Map(), penN: 0 };
+    const secs = wbSecs(kind, VA), N = meta.pages;
+    const pages = Array.from({ length: N }, (_, i) => `<div class="wbpg" data-n="${i + 1}"><span class="wbpg-n" aria-hidden="true">${i + 1}</span></div>`).join('');
+    app.innerHTML = topbar(_T`<span class="ttl wbttl">${found ? WB_T[kind][1] + ' ' : ''}${title}</span>${found ? '' : _T`<a class="chip wbsw${solved ? ' on' : ''}" href="#wb-${kind}${solved ? '' : 's'}" title="${solved ? _T('ارجع للمذكرة بدون حل') : _T('النسخة المحلولة: نفس الصفحات وجنب كل سؤال إجابته')}" aria-label="${solved ? _T('المذكرة بدون حل') : _T('النسخة المحلولة')}">${solved ? '📘' : '📗'}<span class="tx"> ${solved ? _T('بدون حل') : _T('المحلولة')}</span></a>`}<span class="sp"></span>`,
       _T`<a class="ib" href="#" title="الرئيسية">→</a>`) +
-      _T`<main class="wbmain">${solved ? _T('<div class="wbwarn" role="note">⚠️ نسخة محلولة للمساعدة: لا تعتمد عليها 100%، ممكن يكون فيها أخطاء. إذا شكّيت في إجابة راجع شرح المقطع.</div>') : ''}<div class="wbview" id="wbview"><div class="wbwrap" id="wbwrap"><div class="wbpage" id="wbpage"><div class="center" style="padding:60px 0"><div class="spin" style="margin:0 auto"></div></div></div></div></div>
-      <div class="wbnav"><button class="btn ghost sm" id="pgprev2">‹ السابقة</button><span class="mut" id="pglabel"></span><button class="btn ghost sm" id="pgnext2">التالية ›</button></div><div class="wboff" id="wboff" hidden></div></main>
-      <div class="wbz" id="wbz" role="group" aria-label="${_T('تكبير الصفحة')}"><button type="button" id="wbzo" title="${_T('تصغير')}" aria-label="${_T('تصغير')}">−</button><button type="button" id="wbzv" title="${_T('ملء العرض')}">100%</button><button type="button" id="wbzi" title="${_T('تكبير')}" aria-label="${_T('تكبير')}">＋</button></div>
-      <button class="qgpen-fab" id="penfab" title="القلم">✎</button>`;
+      `<main class="wbx" id="wbx">
+        <div class="wbtb" role="toolbar" aria-label="${_T('أدوات المذكرة')}">
+          <div class="wbtb-g wbtb-pg" dir="ltr"><button type="button" class="wbtb-b" id="pgprev" title="${_T('الصفحة السابقة')}" aria-label="${_T('الصفحة السابقة')}">‹</button><label class="wbtb-cnt"><input id="pgin" type="number" inputmode="numeric" min="1" max="${N}" value="${page}" aria-label="${_T('رقم الصفحة')}"><span>/ ${N}</span></label><button type="button" class="wbtb-b" id="pgnext" title="${_T('الصفحة التالية')}" aria-label="${_T('الصفحة التالية')}">›</button></div>
+          ${secs.length ? `<select class="wbtb-sel" id="wbsec" aria-label="${_T('انتقل إلى')}"><option value="">${_T('انتقل إلى…')}</option>${secs.map(x => `<option value="${x[1]}">${esc(x[0])}</option>`).join('')}</select>` : ''}
+          <span class="sp"></span>
+          <div class="wbtb-g"><button type="button" class="wbtb-b wbtb-t" id="wbpen" aria-pressed="false" title="${_T('القلم')}"><span aria-hidden="true">✎</span><span class="tx">${_T('القلم')}</span></button><button type="button" class="wbtb-b wbtb-t" id="wbcalcb" aria-pressed="false" title="${_T('الحاسبة')}"><span aria-hidden="true">🧮</span><span class="tx">${_T('الحاسبة')}</span></button><button type="button" class="wbtb-b wbtb-t" id="wbnoteb" aria-pressed="false" title="${_T('ملاحظات')}"><span aria-hidden="true">📝</span><span class="tx">${_T('ملاحظات')}</span></button></div>
+          <div class="wbtb-g wbtb-z" dir="ltr" role="group" aria-label="${_T('تكبير الصفحة')}"><button type="button" class="wbtb-b" id="wbzo" title="${_T('تصغير')}" aria-label="${_T('تصغير')}">−</button><button type="button" class="wbtb-b wbtb-zv" id="wbzv" title="${_T('ملء العرض')}">100%</button><button type="button" class="wbtb-b" id="wbzi" title="${_T('تكبير')}" aria-label="${_T('تكبير')}">＋</button></div>
+          <button type="button" class="wbtb-b" id="wbfs" aria-pressed="false" title="${_T('ملء الشاشة')}" aria-label="${_T('ملء الشاشة')}">⛶</button>
+        </div>
+        ${solved ? `<div class="wbwarn wbx-warn" role="note">${_T('⚠️ نسخة محلولة للمساعدة: لا تعتمد عليها 100%، ممكن يكون فيها أخطاء. إذا شكّيت في إجابة راجع شرح المقطع.')}</div>` : ''}
+        <div class="wbsc" id="wbview" dir="ltr"><div class="wbstack" id="wbstack" style="--wbar:${meta.w} / ${meta.h}">${pages}<div class="wboff" id="wboff" dir="rtl" hidden></div></div></div>
+      </main>
+      <div class="wbcalc" id="wbcalc" hidden role="dialog" aria-label="${_T('الحاسبة')}">
+        <div class="wbc-hd" id="wbchd"><b>🧮 ${_T('الحاسبة')}</b><button type="button" id="wbcx" aria-label="${_T('إغلاق')}">✕</button></div>
+        <div class="wbc-scr" dir="ltr"><div class="wbc-ex" id="wbcex"></div><input class="wbc-in" id="wbcin" autocomplete="off" spellcheck="false" aria-label="${_T('الحاسبة')}"></div>
+        <div class="wbc-k" id="wbck" dir="ltr">${['C', '(', ')', '⌫', '√', 'x²', '^', '÷', '7', '8', '9', '×', '4', '5', '6', '−', '1', '2', '3', '+', 'π', '0', '.', '='].map(k => `<button type="button" data-k="${k}" class="${/^[\d.]$/.test(k) ? 'n' : k === '=' ? 'eq' : k === 'C' ? 'c' : ''}">${k}</button>`).join('')}</div>
+      </div>
+      <aside class="wbnotes" id="wbnotes" hidden aria-label="${_T('ملاحظاتك')}">
+        <div class="wbn-hd"><b>📝 ${_T('ملاحظات الصفحة')} <bdi id="wbnpg"></bdi></b><button type="button" id="wbnx" aria-label="${_T('إغلاق')}">✕</button></div>
+        <textarea id="wbnta" dir="auto" placeholder="${_T('اكتب ملاحظتك على هذه الصفحة… تنحفظ في جهازك')}"></textarea>
+        <div class="wbn-all"><small>${_T('كل ملاحظاتك في هذه المذكرة')}</small><div id="wbnlist"></div></div>
+      </aside>`;
     bindCtl();
-    const go = n => { n = Math.min(meta.pages, Math.max(1, n)); if (!WB) return; WB.page = n; lsSet(lastKey, n); $('#pgin').value = n; showPage(n); };
-    $('#pgprev').onclick = $('#pgprev2').onclick = () => go(WB.page - 1);
-    $('#pgnext').onclick = $('#pgnext2').onclick = () => go(WB.page + 1);
-    $('#pgin').onchange = () => go(+$('#pgin').value);
-    document.onkeydown = e => { if (!WB || e.target.tagName === 'INPUT' || e.ctrlKey || e.metaKey) return; const k = e.key || '';
-      if (k === 'ArrowLeft') go(WB.page + 1); else if (k === 'ArrowRight') go(WB.page - 1);
-      else if (k === '+' || k === '=') wbZoom((WB.z || 1) * 1.25); else if (k === '-' || k === '_') wbZoom((WB.z || 1) / 1.25); else if (k === '0') wbZoom(1); };   // 🔍 v138
-    $('#penfab').onclick = () => { const on = WB.pen.toggle(); $('#penfab').classList.toggle('on', on); $('#penfab').textContent = on ? '✕' : '✎'; };
-    WB.pen = QGPen.attach($('#wbwrap'), { storageKey: null, onToggle: on => { $('#penfab').classList.toggle('on', on); $('#penfab').textContent = on ? '✕' : '✎'; } });
-    WB.go = d => go(WB.page + d); wbZoomInit(); wbOffPaint();   // 🔍📥 v138
-    showPage(page);
+    const vw = $('#wbview'), stack = $('#wbstack'), body = document.body, pgEl = n => stack.children[n - 1];
+    body.classList.add('wbx-on');
+    const pkey = n => 'qg_wb_' + dirK + (meta.v ? 'v' + meta.v : '') + '_' + n;   // نفس مفتاح الكتابة القديم: كتابة الطالب ما تضيع
+    // ---- المقاسات ----
+    const baseW = () => Math.max(200, Math.min(vw.clientWidth - (vw.clientWidth > 700 ? 40 : 0), 960));
+    const zMax = () => Math.max(2.5, Math.min(4, 3600 / baseW()));
+    const step = () => { const a = pgEl(1), b = pgEl(2); return b ? b.offsetTop - a.offsetTop : a.offsetHeight + WBX_GAP; };
+    const setW = () => { stack.style.width = Math.round(baseW() * me.z) + 'px'; };
+    const layout = () => { const h = $('header.top'); body.style.setProperty('--wbtop', (body.classList.contains('wbfs') || !h ? 0 : Math.round(h.getBoundingClientRect().height)) + 'px'); };
+    layout(); setW();
+    const pageAt = () => Math.min(N, Math.max(1, Math.floor((vw.scrollTop - pgEl(1).offsetTop + vw.clientHeight * .4) / step()) + 1));
+    const jump = (n, smooth) => { n = Math.min(N, Math.max(1, Math.round(n) || 1)); vw.scrollTo({ top: pgEl(1).offsetTop + (n - 1) * step() - 6, behavior: smooth ? 'smooth' : 'auto' }); setCur(n); };
+    // ---- رسم الصفحات القريبة من الشاشة بس ----
+    function paintCv(cv, bmp) {   // دقة الرسم = حجم الصفحة على الشاشة × dpr (لين دقة الصفحة الأصلية)، وتنعيم عالي الجودة لما تصغر
+      const w = cv.parentElement.clientWidth || 300, dpr = Math.min(3, window.devicePixelRatio || 1), W = Math.max(200, Math.min(bmp.width, Math.round(w * dpr))), H = Math.round(W * bmp.height / bmp.width);
+      if (cv.width === W && cv.__b === bmp) return; cv.width = W; cv.height = H; cv.__b = bmp;
+      const x = cv.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(bmp, 0, 0, W, H);
+    }
+    async function draw(n) {
+      if (me.drawn.has(n)) return; me.drawn.set(n, null); const el = pgEl(n); el.classList.remove('err');
+      try {
+        const bmp = await pageBitmap(me.kind, n, me); if (WB !== me || !me.drawn.has(n)) return;
+        let cv = el.querySelector('canvas.wbcv'); if (!cv) { cv = document.createElement('canvas'); cv.className = 'wbcv'; el.insertBefore(cv, el.firstChild); }
+        paintCv(cv, bmp); me.drawn.set(n, bmp); el.classList.add('ok'); viewPen(n);
+      } catch (e) {
+        me.drawn.delete(n); if (WB !== me) return; const m = String((e && e.message) || '');
+        if (m === 'bad key' && navigator.onLine !== false) return logout();   // المفتاح فعلاً غلط (تغيّر): يدخل من جديد
+        el.classList.add('err'); let b = el.querySelector('.wbpg-err'); if (!b) { b = document.createElement('div'); b.className = 'wbpg-err'; el.appendChild(b); }
+        b.innerHTML = m === 'page net' ? _T('<p>تعذّر تحميل الصفحة: تأكد من النت.<br><small>إذا حفظت المذكرة في جهازك تنفتح بدون نت.</small></p><button type="button" class="btn sm">↻ جرّب مرة ثانية</button>') : _T('<p>تعذّر تحميل الصفحة</p><button type="button" class="btn sm">↻ جرّب مرة ثانية</button>');
+        b.querySelector('button').onclick = () => { b.remove(); draw(n); };
+      }
+    }
+    function undraw(n) {
+      if (!me.drawn.has(n) || n === me.penN) return; me.drawn.delete(n); const el = pgEl(n);
+      const cv = el.querySelector('canvas.wbcv'); if (cv) { cv.width = cv.height = 0; cv.remove(); } el.classList.remove('ok'); dropView(n);
+    }
+    const repaint = () => { me.drawn.forEach((bmp, n) => { if (bmp) { const cv = pgEl(n).querySelector('canvas.wbcv'); if (cv) paintCv(cv, bmp); } }); };
+    const io = new IntersectionObserver(es => es.forEach(e => { const n = +e.target.dataset.n; if (e.isIntersecting) draw(n); else undraw(n); }), { root: vw, rootMargin: '100% 60px' });
+    for (let n = 1; n <= N; n++) io.observe(pgEl(n));
+    // ---- القلم: الكامل على صفحة الكتابة، والباقي عرض بس ----
+    function viewPen(n) {
+      if (n === me.penN || me.views.has(n) || !me.drawn.has(n)) return; let has = false; try { has = !!localStorage.getItem(pkey(n)); } catch (e) {} if (!has) return;
+      try { const v = QGPen.attach(pgEl(n), { storageKey: null, bar: false, text: true }); v.setKey(pkey(n)); me.views.set(n, v); } catch (e) {}
+    }
+    function dropView(n) { const p = me.views.get(n); if (p) { try { p.destroy(); } catch (e) {} me.views.delete(n); } }
+    const penBtn = on => { const b = $('#wbpen'); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } };
+    me.pen = QGPen.attach(pgEl(page), { storageKey: null, rich: true, text: true, onToggle: penBtn }); me.pen.setKey(pkey(page)); me.penN = page;   // 🧰 v160 (setKey = يقرا كتابة الصفحة)
+    function penTo(n) {
+      if (me.penN === n) return; const old = me.penN; dropView(n);
+      if (me.pen.rehost) me.pen.rehost(pgEl(n), pkey(n)); else { const on = me.pen.isOn(); me.pen.commit(); me.pen.destroy(); me.pen = QGPen.attach(pgEl(n), { storageKey: null, rich: true, text: true, onToggle: penBtn }); me.pen.setKey(pkey(n)); if (on) me.pen.toggle(true); }
+      me.penN = n; viewPen(old);
+    }
+    stack.addEventListener('pointerdown', e => { if (!me.pen || !me.pen.isOn()) return; const el = e.target.closest && e.target.closest('.wbpg'); if (!el) return; const n = +el.dataset.n; if (n !== me.penN) { penTo(n); setCur(n); } }, true);   // يكتب على صفحة ثانية: القلم ينتقل لها
+    $('#wbpen').onclick = () => { if (!me.pen) return; const on = !me.pen.isOn(); if (on) penTo(me.page); me.pen.toggle(on); };
+    // ---- الصفحة الحالية ----
+    const secSel = $('#wbsec');
+    function setCur(n) {
+      if (me.page === n && me.cur0) return; me.cur0 = 1; noteSave(); me.page = n; lsSet(lastKey, n);
+      const pi = $('#pgin'); if (pi && document.activeElement !== pi) pi.value = n;
+      $('#pgprev').disabled = n <= 1; $('#pgnext').disabled = n >= N;
+      if (secSel) { let v = ''; secs.forEach(x => { if (x[1] <= n) v = String(x[1]); }); if (secSel.value !== v) secSel.value = v; }
+      if (me.pen && !me.pen.isOn()) penTo(n);   // القلم طافي: يمشي مع الصفحة اللي قدامه (وهو شغّال يبقى على الصفحة اللي يكتب فيها)
+      noteLoad();
+    }
+    let raf = 0; vw.addEventListener('scroll', () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; if (WB === me && !me.pin) setCur(pageAt()); }); }, { passive: true });
+    $('#pgprev').onclick = () => jump(me.page - 1, true); $('#pgnext').onclick = () => jump(me.page + 1, true);
+    $('#pgin').onchange = () => jump(+$('#pgin').value);
+    $('#pgin').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); jump(+$('#pgin').value); e.target.blur(); } };
+    if (secSel) secSel.onchange = () => { if (secSel.value) jump(+secSel.value); };
+    // ---- الزوم ----
+    const zui = () => { $('#wbzv').textContent = Math.round(me.z * 100) + '%'; $('#wbzo').disabled = me.z <= 1.001; $('#wbzi').disabled = me.z >= zMax() - .001; vw.classList.toggle('zoomed', me.z > 1.01); };
+    const qAt = (sx, sy) => { const r = vw.getBoundingClientRect(); return [sx - (r.left - vw.scrollLeft + stack.offsetLeft), sy - (r.top - vw.scrollTop + pgEl(1).offsetTop)]; };   // نقطة على الشاشة ← مكانها على الصفحات
+    function zoomTo(z, q, sx, sy) {   // q تبقى تحت (sx, sy) بعد التكبير
+      z = Math.max(1, Math.min(zMax(), Math.round(z * 100) / 100));
+      const s0 = step(), h0 = pgEl(1).offsetHeight, w0 = stack.offsetWidth, n = Math.max(0, Math.floor(q[1] / s0)), f = (q[1] - n * s0) / h0, fx = q[0] / w0;
+      me.z = z; setW();
+      const s1 = step(), h1 = pgEl(1).offsetHeight, r = vw.getBoundingClientRect();
+      vw.scrollLeft = stack.offsetLeft + fx * stack.offsetWidth - (sx - r.left);
+      vw.scrollTop = pgEl(1).offsetTop + n * s1 + f * h1 - (sy - r.top);
+      zui(); lsSet('qg_wbz', z); clearTimeout(me.rt); me.rt = setTimeout(() => { if (WB === me) repaint(); }, 160);
+    }
+    const zoomAt = (z, sx, sy) => { const r = vw.getBoundingClientRect(); if (sx == null) { sx = r.left + r.width / 2; sy = r.top + r.height * .4; } zoomTo(z, qAt(sx, sy), sx, sy); };
+    $('#wbzi').onclick = () => zoomAt(me.z * 1.25); $('#wbzo').onclick = () => zoomAt(me.z / 1.25); $('#wbzv').onclick = () => zoomAt(1);
+    // قرصة بإصبعين: transform وقت الحركة (بدون إعادة ترتيب الصفحة = سلسة)، وتنثبت لما ترتفع الأصابع. وتحريك بإصبعين مع القلم شغّال.
+    let P = null; const two = e => { const a = e.touches[0], b = e.touches[1]; return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1, x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 }; };
+    vw.addEventListener('touchstart', e => {
+      if (e.touches.length === 2) { const t = two(e), r = vw.getBoundingClientRect(); P = { d: t.d, q: qAt(t.x, t.y), k: 1, x: t.x, y: t.y, ox: r.left - vw.scrollLeft + stack.offsetLeft, oy: r.top - vw.scrollTop + stack.offsetTop, pt: pgEl(1).offsetTop - stack.offsetTop }; me.pin = 1; stack.style.transformOrigin = '0 0'; stack.style.willChange = 'transform'; e.preventDefault(); }
+      else if (e.touches.length > 2 && P) pinchEnd();
+    }, { passive: false });
+    vw.addEventListener('touchmove', e => {
+      if (!P || e.touches.length !== 2) return; e.preventDefault(); const t = two(e);
+      const k = Math.max(1 / me.z, Math.min(zMax() / me.z, t.d / P.d)); P.k = k; P.x = t.x; P.y = t.y;
+      stack.style.transform = `translate(${t.x - P.ox - P.q[0] * k}px,${t.y - P.oy - (P.q[1] + P.pt) * k}px) scale(${k})`;
+    }, { passive: false });
+    function pinchEnd() { const p = P; P = null; if (!p) return; stack.style.transform = ''; stack.style.willChange = ''; zoomTo(me.z * p.k, p.q, p.x, p.y); setTimeout(() => { me.pin = 0; if (WB === me) setCur(pageAt()); }, 60); }
+    const tEnd = e => { if (P && e.touches.length < 2) pinchEnd(); };
+    vw.addEventListener('touchend', tEnd); vw.addEventListener('touchcancel', tEnd);
+    vw.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); zoomAt(me.z * Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * .01), e.clientX, e.clientY); }, { passive: false });   // 🖱 Ctrl + العجلة / قرصة لوحة اللمس
+    vw.addEventListener('dblclick', e => e.preventDefault());   // 🚫 الضغط مرتين ما يكبّر
+    // ---- الكيبورد ----
+    me.key = e => {
+      if (WB !== me || e.ctrlKey || e.metaKey || e.altKey) return; const tg = e.target, k = e.key || '';
+      if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.tagName === 'SELECT' || tg.isContentEditable)) return;
+      if (k === 'ArrowLeft') { e.preventDefault(); jump(me.page + 1, true); } else if (k === 'ArrowRight') { e.preventDefault(); jump(me.page - 1, true); }
+      else if (k === '+' || k === '=') zoomAt(me.z * 1.25); else if (k === '-' || k === '_') zoomAt(me.z / 1.25); else if (k === '0') zoomAt(1);
+      else if (k === 'Escape' && body.classList.contains('wbfs')) fsSet(false);
+    };
+    document.addEventListener('keydown', me.key);
+    // ---- ⛶ ملء الشاشة ----
+    function fsSet(on) {
+      body.classList.toggle('wbfs', on); const b = $('#wbfs'); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.title = on ? _T('خروج من ملء الشاشة') : _T('ملء الشاشة'); }
+      const de = document.documentElement, n = me.page;
+      try { if (on && de.requestFullscreen && !document.fullscreenElement) de.requestFullscreen().catch(() => {}); else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
+      layout(); setTimeout(() => { if (WB === me) { layout(); setW(); jump(n); repaint(); } }, 120);
+    }
+    $('#wbfs').onclick = () => fsSet(!body.classList.contains('wbfs'));
+    me.fsc = () => { if (!document.fullscreenElement && body.classList.contains('wbfs')) fsSet(false); };
+    document.addEventListener('fullscreenchange', me.fsc);
+    me.rs = () => { clearTimeout(me.rst); me.rst = setTimeout(() => { if (WB !== me) return; const n = me.page; layout(); setW(); jump(n); zui(); repaint(); }, 120); };
+    addEventListener('resize', me.rs);
+    // ---- 🧮 الحاسبة ----
+    const calc = $('#wbcalc'), cin = $('#wbcin'), cex = $('#wbcex'), touch = matchMedia('(pointer: coarse)').matches;
+    if (touch) cin.setAttribute('inputmode', 'none');
+    const calcPos = () => { let p = null; try { p = JSON.parse(localStorage.getItem('qg_wbcalc') || 'null'); } catch (e) {} const w = calc.offsetWidth, h = calc.offsetHeight;
+      const x = p ? p.x * innerWidth : innerWidth - w - 16, y = p ? p.y * innerHeight : innerHeight - h - 24;
+      calc.style.left = Math.max(6, Math.min(innerWidth - w - 6, x)) + 'px'; calc.style.top = Math.max(6, Math.min(innerHeight - h - 6, y)) + 'px'; };
+    const calcShow = on => { calc.hidden = !on; $('#wbcalcb').classList.toggle('on', on); $('#wbcalcb').setAttribute('aria-pressed', on); if (on) { calcPos(); if (!touch) cin.focus(); } };
+    $('#wbcalcb').onclick = () => calcShow(calc.hidden); $('#wbcx').onclick = () => calcShow(false);
+    let done = false;
+    const calcRun = () => { const s = cin.value.trim(); if (!s) return; try { const v = calcEval(s); cex.textContent = s + ' ='; cin.value = String(+v.toPrecision(12)); } catch (e) { cex.textContent = _T('تأكد من المسألة'); } done = true; };
+    const calcIns = t => { if (done && /^[\d.(√π]$/.test(t)) cin.value = ''; done = false; const a = cin.selectionStart == null ? cin.value.length : cin.selectionStart, b = cin.selectionEnd == null ? a : cin.selectionEnd; cin.value = cin.value.slice(0, a) + t + cin.value.slice(b); const c = a + t.length; try { cin.setSelectionRange(c, c); } catch (e) {} };
+    $('#wbck').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k;
+      if (k === '=') calcRun(); else if (k === 'C') { cin.value = ''; cex.textContent = ''; done = false; } else if (k === '⌫') { done = false; const a = cin.selectionStart == null ? cin.value.length : cin.selectionStart, z = cin.selectionEnd == null ? a : cin.selectionEnd; if (a !== z) { cin.value = cin.value.slice(0, a) + cin.value.slice(z); try { cin.setSelectionRange(a, a); } catch (x) {} } else if (a > 0) { cin.value = cin.value.slice(0, a - 1) + cin.value.slice(a); try { cin.setSelectionRange(a - 1, a - 1); } catch (x) {} } }
+      else calcIns(k === 'x²' ? '²' : k);
+      if (!touch) cin.focus(); };
+    cin.onkeydown = e => { if (e.key === 'Enter' || e.key === '=') { e.preventDefault(); calcRun(); } else if (e.key === 'Escape') calcShow(false); else if (done && e.key.length === 1) { if (/[\d.(]/.test(e.key)) cin.value = ''; done = false; } };
+    { const hd = $('#wbchd'); let d = null;   // اسحبها من رأسها لأي مكان
+      hd.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; const r = calc.getBoundingClientRect(); d = { dx: e.clientX - r.left, dy: e.clientY - r.top }; try { hd.setPointerCapture(e.pointerId); } catch (x) {} e.preventDefault(); });
+      hd.addEventListener('pointermove', e => { if (!d) return; const w = calc.offsetWidth, h = calc.offsetHeight; calc.style.left = Math.max(6, Math.min(innerWidth - w - 6, e.clientX - d.dx)) + 'px'; calc.style.top = Math.max(6, Math.min(innerHeight - h - 6, e.clientY - d.dy)) + 'px'; });
+      const up = () => { if (!d) return; d = null; lsSet('qg_wbcalc', { x: calc.offsetLeft / innerWidth, y: calc.offsetTop / innerHeight }); };
+      hd.addEventListener('pointerup', up); hd.addEventListener('pointercancel', up); }
+    // ---- 📝 الملاحظات (لكل صفحة، على الجهاز) ----
+    const notes = $('#wbnotes'), nta = $('#wbnta');
+    function noteSave() { if (!me.page || !nta || me.nPage !== me.page) return; const v = nta.value.replace(/\s+$/, ''); try { if (v) localStorage.setItem(wbNoteKey(dirK, me.page), v); else localStorage.removeItem(wbNoteKey(dirK, me.page)); } catch (e) {} }
+    function noteList() {
+      const L = [], pre = wbNoteKey(dirK, ''); try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf(pre) === 0) { const n = +k.slice(pre.length); if (n >= 1 && n <= N) L.push([n, localStorage.getItem(k) || '']); } } } catch (e) {}
+      L.sort((a, b) => a[0] - b[0]);
+      $('#wbnlist').innerHTML = L.length ? L.map(x => `<button type="button" class="wbn-it${x[0] === me.page ? ' on' : ''}" data-n="${x[0]}"><b>${_T('صفحة ') + x[0]}</b><span dir="auto">${esc(x[1].slice(0, 70))}</span></button>`).join('') : `<p class="mut">${_T('ما كتبت ملاحظات للحين.')}</p>`;
+      for (let n = 1; n <= N; n++) pgEl(n).classList.remove('hasn'); L.forEach(x => pgEl(x[0]).classList.add('hasn'));
+    }
+    function noteLoad() { if (notes.hidden) return; me.nPage = me.page; $('#wbnpg').textContent = me.page; let v = ''; try { v = localStorage.getItem(wbNoteKey(dirK, me.page)) || ''; } catch (e) {} if (nta.value !== v) nta.value = v; noteList(); }
+    let nt = 0; nta.oninput = () => { clearTimeout(nt); nt = setTimeout(() => { noteSave(); noteList(); }, 400); };
+    const notesShow = on => { if (!on) { noteSave(); noteList(); } notes.hidden = !on; body.classList.toggle('wbn-on', on); $('#wbnoteb').classList.toggle('on', on); $('#wbnoteb').setAttribute('aria-pressed', on); if (on) { noteLoad(); if (!touch) nta.focus(); } };
+    $('#wbnoteb').onclick = () => notesShow(notes.hidden); $('#wbnx').onclick = () => notesShow(false);
+    $('#wbnlist').onclick = e => { const b = e.target.closest('[data-n]'); if (b) { noteSave(); jump(+b.dataset.n, true); } };
+    noteList();
+    // ---- إيقاف (يطلع من المذكرة) ----
+    me.stop = () => {
+      try { noteSave(); } catch (e) {} io.disconnect(); clearTimeout(me.rt); clearTimeout(me.rst);
+      document.removeEventListener('keydown', me.key); document.removeEventListener('fullscreenchange', me.fsc); removeEventListener('resize', me.rs);
+      me.views.forEach(p => { try { p.destroy(); } catch (e) {} }); me.views.clear();
+      body.classList.remove('wbx-on', 'wbfs', 'wbn-on'); body.style.removeProperty('--wbtop');
+      try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
+    };
+    me.go = d => jump(me.page + d, true);
+    zui(); setCur(page); jump(page);
+    const z0 = +lsGet('qg_wbz', 1) || 1; if (z0 > 1.01) setTimeout(() => { if (WB === me) { zoomAt(z0); jump(me.page); } }, 60);
+    wbOffPaint();   // 📥 v138
   }
   // ---------- 🔍📥 v138 المذكرات على الجوال (المالك 26 نوفمبر 2026: «لما افتح الموقع بالجوال يطلع صغير ولا اقدر ازوم … وعشان برضو اقدر أفتح
   //    الملف وأراجع منه حتى بدون نت خل فيه ميزة كويسة الطلاب مايسربون ويقدرون يستعملون الملف») ----------
@@ -1652,43 +1985,23 @@
   // 📥 بدون نت: «احفظها في جهازك» = كل صفحات المذكرة بنفس ملفاتها المشفّرة في ذاكرة الموقع (cache qg-wb؛ pageBitmap يقرأ منها أول، وsw.js ما يمسحها)،
   //    فتنفتح بدون نت داخل الموقع أو التطبيق. ما تنقرأ إلا بمفتاح حسابه (في جلسته)، وتنحذف لما يطلع من حسابه — ما فيه ملف ينرسل لأحد.
   const WBC = 'qg-wb';
-  const wbZMax = () => { const vw = $('#wbview'); return Math.max(1.5, Math.min(3.5, 2600 / ((vw && vw.clientWidth) || 400))); };   // لوحة القلم تكبر مع الصفحة: حد معقول للذاكرة
-  function wbZoom(z, cx, cy) {   // cx / cy = نقطة على الشاشة تبقى مكانها (افتراضياً نص الإطار الظاهر)
-    const vw = $('#wbview'), wr = $('#wbwrap'); if (!vw || !wr || !WB) return;
-    z = Math.max(1, Math.min(wbZMax(), Math.round(z * 100) / 100)); const z0 = WB.z || 1;
-    if (Math.abs(z - z0) < .005) { const v = $('#wbzv'); if (v) v.textContent = Math.round(z * 100) + '%'; return; }
-    const r = vw.getBoundingClientRect(); if (cx == null) { cx = r.left + r.width / 2; cy = Math.max(r.top, 0) + (Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)) / 2; }
-    const ox = vw.scrollLeft + (cx - r.left), oy = cy - r.top;   // مكان النقطة على الصفحة قبل التكبير
-    WB.z = z; wr.style.width = (z * 100) + '%'; vw.classList.toggle('zoomed', z > 1.01);
-    vw.scrollLeft = ox * z / z0 - (cx - r.left);
-    const r2 = vw.getBoundingClientRect(); window.scrollBy(0, (r2.top + oy * z / z0) - cy);
-    const v = $('#wbzv'); if (v) v.textContent = Math.round(z * 100) + '%'; $('#wbzo').disabled = z <= 1.001; $('#wbzi').disabled = z >= wbZMax() - .001;
-    lsSet('qg_wbz', z); clearTimeout(WB.zt); WB.zt = setTimeout(() => { if (WB && WB.pen) WB.pen.resize(); }, 140);
-  }
-  function wbZoomInit() {
-    const vw = $('#wbview'); if (!vw) return; WB.z = 1;
-    $('#wbzi').onclick = () => wbZoom((WB.z || 1) * 1.35); $('#wbzo').onclick = () => wbZoom((WB.z || 1) / 1.35); $('#wbzv').onclick = () => wbZoom(1);
-    $('#wbzo').disabled = true; const z0 = +lsGet('qg_wbz', 1) || 1; if (z0 > 1.01) setTimeout(() => wbZoom(z0), 60);
-    let pin = null, sw = null, tap = 0; const penOn = () => !!(WB && WB.pen && WB.pen.isOn());
-    vw.addEventListener('touchstart', e => {
-      if (penOn()) { pin = sw = null; return; }
-      if (e.touches.length === 2) { const [a, b] = e.touches; pin = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1, z: WB.z || 1 }; sw = null; e.preventDefault(); }
-      else if (e.touches.length === 1) { const t = e.touches[0]; sw = { x: t.clientX, y: t.clientY, t: Date.now() }; }
-    }, { passive: false });
-    vw.addEventListener('touchmove', e => { if (!pin || e.touches.length !== 2) return; const [a, b] = e.touches;
-      wbZoom(pin.z * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pin.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); e.preventDefault(); }, { passive: false });
-    vw.addEventListener('touchend', e => {
-      if (pin) { if (e.touches.length < 2) pin = null; sw = null; return; }
-      if (!sw || penOn() || e.changedTouches.length !== 1) { sw = null; return; }
-      const t = e.changedTouches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y, dt = Date.now() - sw.t; sw = null;
-      if (Math.abs(dx) < 12 && Math.abs(dy) < 12 && dt < 280) {   // ضغطة: الثانية خلال 300 ms = تكبير مكانها أو رجوع لملء العرض
-        const now = Date.now(); if (now - tap < 300) { tap = 0; e.preventDefault(); wbZoom((WB.z || 1) > 1.05 ? 1 : 2.2, t.clientX, t.clientY); } else tap = now; return; }
-      if ((WB.z || 1) <= 1.01 && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.8 && dt < 700) WB.go(dx < 0 ? 1 : -1);   // سحب = الصفحة اللي بعدها / قبلها
-    });
+  // 🔍 v182 (المالك: «حاولت ازوم باصبعي ماقدرت»): إصبعين = تكبير وتصغير (القرصة) وتحريك الصفحة، في المذكرة كاملة ومذكرة صفحة الدرس، والقلم شغّال أو طافي
+  //    (إصبع واحد يكتب بالقلم؛ pen.js يلغي الخط لما ينزل الإصبع الثاني). الكتابة محفوظة بنسبة من الصفحة فتبقى مكانها مهما كبّر.
+  function wbPinch(vw, getZ, zoomAt) {
+    let P = null; const two = e => { const a = e.touches[0], b = e.touches[1]; return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1, x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 }; };
+    const sp = () => { for (let p = vw.parentElement; p && p !== document.body; p = p.parentElement) { const o = getComputedStyle(p).overflowY; if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight + 1) return p; } return window; };
+    vw.addEventListener('touchstart', e => { if (e.touches.length === 2) { const t = two(e); P = { d: t.d, z: getZ(), x: t.x, y: t.y, s: sp() }; e.preventDefault(); } else if (e.touches.length > 2) P = null; }, { passive: false });
+    vw.addEventListener('touchmove', e => { if (!P || e.touches.length !== 2) return; e.preventDefault(); const t = two(e);
+      zoomAt(P.z * t.d / P.d, t.x, t.y); const dx = t.x - P.x, dy = t.y - P.y; P.x = t.x; P.y = t.y; if (dx) vw.scrollLeft -= dx; if (dy) P.s.scrollBy(0, -dy); }, { passive: false });
+    const end = e => { if (P && e.touches.length < 2) setTimeout(() => { P = null; }, 0); };
+    vw.addEventListener('touchend', end); vw.addEventListener('touchcancel', end);
+    return { on: () => !!P };
   }
   // 📥 بدون نت — رابط كل صفحة نفس اللي يطلبه pageBitmap بالضبط
   const wbUrl = (dir, n, ver) => `/p/wb/${dir}/${String(n).padStart(3, '0')}.bin${ver ? '?v=' + ver : ''}`;
-  const wbUrls = () => { const { kind, meta } = WB, L = []; for (let n = 1; n <= meta.pages; n++) L.push(WB.solved && WB.sp.has(n) ? wbUrl(kind + 's', n, meta.sv || 1) : wbUrl(kind, n, meta.v || 0)); return L; };
+  // v176: صفحة تبدّلت لحالها (meta.pv = {صفحة: رقم} · المحلولة meta.spv) ← عنوانها هي بس يتغيّر، ورقم المذكرة (v) يبقى فكتابة القلم على كل الصفحات تبقى
+  const wbVer = (meta, n, s) => { const b = s ? meta.sv || 1 : meta.v || 0, x = (s ? meta.spv : meta.pv) || {}; return x[n] ? b + '.' + x[n] : b; };
+  const wbUrls = () => { const { kind, meta } = WB, L = []; for (let n = 1; n <= meta.pages; n++) L.push(WB.solved && WB.sp.has(n) ? wbUrl(kind + 's', n, wbVer(meta, n, 1)) : wbUrl(kind, n, wbVer(meta, n, 0))); return L; };
   async function wbOffCount(L) { try { const c = await caches.open(WBC); const have = new Set((await c.keys()).map(r => { const u = new URL(r.url); return u.pathname + u.search; })); return L.filter(u => have.has(u)).length; } catch (e) { return 0; } }
   async function wbOffPaint() {
     const el = $('#wboff'); if (!el || !WB || !window.caches) return; const L = wbUrls(), n = await wbOffCount(L), all = L.length; if (!WB || !el.isConnected) return;
@@ -1720,33 +2033,211 @@
     try { const c = await caches.open(WBC); for (const r of await c.keys()) { const u = new URL(r.url); if (L.has(u.pathname + u.search) || u.pathname === '/p/wb/' + WB.kind + '/meta.json') await c.delete(r); } } catch (e) {}
     toast(_T('انحذفت المذكرة من جهازك')); wbOffPaint();
   }
-  async function pageBitmap(kind, n) {
-    const dir = WB.solved && WB.sp.has(n) ? kind + 's' : kind, key = dir + n; if (WB.cache[key]) return WB.cache[key];
-    const ver = dir !== kind ? WB.meta.sv || 1 : WB.meta.v || 0;   // v = نسخة المذكرة (لما تنبدّل صفحاتها، ما نقرأ القديمة من كاش المتصفح)
+  // 🟩 v161 (owner 29 Nov 2026 «كيف الاخضر على الاجابة B و D»): in the solved verbal pages the green answer box is often drawn too tall
+  // (it runs over the next option row, or below the last row). The page pictures stay as they are; here we trim each box to its own row.
+  function vsFix(ctx, W, H) {
+    const im = ctx.getImageData(0, 0, W, H), d = im.data;
+    const isG = i => { const r = d[i], g = d[i + 1], b = d[i + 2]; return g - r > 40 && g - b > 15 && g < 200; };
+    const isInk = i => { const r = d[i], g = d[i + 1], b = d[i + 2]; return Math.max(r, g, b) < 150 && Math.abs(r - g) < 30 && Math.abs(g - b) < 40; };
+    const isL = i => { const r = d[i], g = d[i + 1], b = d[i + 2]; return g - r > 10 && g > 200 && r < 245 && g - b > 3; };
+    function comps(test) {   // round letter badges (18–40 px squares)
+      const lab = new Uint8Array(W * H), out = [];
+      for (let p = 0; p < W * H; p++) {
+        if (lab[p] || !test(p * 4)) continue;
+        const st = [p]; let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1, n = 0; lab[p] = 1;
+        while (st.length) { const q = st.pop(); n++; const qx = q % W, qy = (q - qx) / W; if (qx < x0) x0 = qx; if (qx > x1) x1 = qx; if (qy < y0) y0 = qy; if (qy > y1) y1 = qy; if (n > 5000) continue;
+          for (const o of [q - 1, q + 1, q - W, q + W]) { if (o < 0 || o >= W * H || lab[o]) continue; if (test(o * 4)) { lab[o] = 1; st.push(o); } } }
+        const w = x1 - x0 + 1, h = y1 - y0 + 1; if (w >= 18 && w <= 40 && h >= 18 && h <= 40 && Math.abs(w - h) < 6) out.push({ x0, x1, y0, y1, n });
+      }
+      return out;
+    }
+    const ans = comps(isG); if (!ans.length) return 0;
+    const all = ans.concat(comps(isInk).filter(c => c.n < (c.x1 - c.x0 + 1) * (c.y1 - c.y0 + 1) * 0.55));
+    let fixed = 0;
+    for (const a of ans) {
+      const nA = ans.filter(c => c.y0 > a.y1 + 20).sort((p, q) => p.y0 - q.y0)[0];
+      const nxt = all.filter(c => c !== a && c.y0 > a.y1 && c.y0 < a.y1 + 120).sort((p, q) => p.y0 - q.y0)[0];
+      let limit;
+      if (nxt) limit = nxt.y0 - 6;   // the next option row starts here
+      else {   // last row: end under the lowest text line of this row
+        const mates = all.filter(c => c !== a && Math.abs(c.y0 - a.y0) < 8), xs = [a, ...mates].map(c => c.x1 + 4), xL = Math.min(...xs), xR = Math.min(W - 1, Math.max(...xs) + 300);
+        let last = a.y1, emp = 0;
+        for (let y = a.y0; y <= a.y1 + 200 && y < H; y++) { let ink = false; for (let x = xL; x < xR; x++) if (isInk((y * W + x) * 4)) { ink = true; break; } if (ink) { if (emp >= 12) break; last = y; emp = 0; } else emp++; }
+        limit = last + 7;
+      }
+      const end = Math.min(nA ? nA.y0 - 12 : H - 1, limit + 220);
+      let xR = a.x1; for (let x = a.x1; x < W; x++) { if (isL(((a.y1 + 3) * W + x) * 4)) xR = x; else if (x - xR > 20) break; }
+      let n = 0;
+      for (let y = limit + 1; y <= end + 1 && y < H; y++) for (let x = Math.max(0, a.x0 - 6); x <= Math.min(W - 1, xR + 6); x++) {
+        const i = (y * W + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2]; if (g <= r + 3) continue;
+        const al = Math.max(0, Math.min(1, (232 - g) / 190));
+        if (al < 0.05) d[i] = d[i + 1] = d[i + 2] = 255; else { d[i] = Math.round(r + (1 - al) * 34); d[i + 1] = Math.round(g + (1 - al) * 15); d[i + 2] = Math.round(b + (1 - al) * 29); }
+        n++;
+      }
+      if (n) fixed++;
+    }
+    if (fixed) ctx.putImageData(im, 0, 0);
+    return fixed;
+  }
+  async function pageBitmap(kind, n, S) {
+    S = S || WB;   // 📘 v158: S = عارض المذكرة الكامل (WB) أو مذكرة الدرس تحت المقطع (LW)
+    const dir = S.solved && S.sp.has(n) ? kind + 's' : kind, key = dir + n; if (S.cache[key]) return S.cache[key];
+    const ver = wbVer(S.meta, n, dir !== kind);   // v = نسخة المذكرة (لما تنبدّل صفحاتها، ما نقرأ القديمة من كاش المتصفح)
     const u = wbUrl(dir, n, ver); let r = null;
     try { if (window.caches) r = await caches.match(u); } catch (e) {}   // 📥 v138: محفوظة في جهازه؟ (تنفتح بدون نت)
     if (!r) { try { r = await fetch(u, { cache: 'force-cache' }); } catch (e) { throw new Error('page net'); } }   // 🐞 v138: النت انقطع غير المفتاح الغلط (قبل كان يطلّعه من حسابه)
     if (!r.ok) throw new Error('page ' + r.status);
-    const buf = new Uint8Array(await r.arrayBuffer()); const k = WB.meta.key === 2 ? await getKey2() : await getKey();
+    const buf = new Uint8Array(await r.arrayBuffer()); const k = S.meta.key === 2 ? await getKey2() : await getKey();
     let plain; try { plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, k, buf.slice(12)); } catch (e) { throw new Error('bad key'); }
-    const bmp = await createImageBitmap(new Blob([plain], { type: 'image/jpeg' }));
-    const keys = Object.keys(WB.cache); if (keys.length > 12) delete WB.cache[keys[0]];
-    WB.cache[key] = bmp; return bmp;
+    let bmp = await createImageBitmap(new Blob([plain], { type: 'image/jpeg' }));
+    if ((dir === 'vs' || dir === 'vas') && !S.meta.gen) { try { const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(bmp, 0, 0); if (vsFix(x, c.width, c.height)) bmp = await createImageBitmap(c); } catch (e) {} }   // 🟩 v161
+    const keys = Object.keys(S.cache); if (keys.length > 12) delete S.cache[keys[0]];
+    S.cache[key] = bmp; return bmp;
   }
-  // v116 (طلب المالك 19 نوفمبر 2026): انشال ختم «اسم الطالب · رقمه» من رأس كل صفحة والغلاف وأول كل قسم (meta.slots باقية بس ما تنرسم)
-  async function showPage(n) {
-    const { kind, meta } = WB; const el = $('#wbpage'); if (!el) return;
-    $('#pglabel').textContent = _T('صفحة ') + n + _T(' من ') + meta.pages;
-    try {
-      const bmp = await pageBitmap(kind, n); if (!WB || WB.page !== n) return;
-      let cv = el.querySelector('canvas'); if (!cv) { el.innerHTML = ''; cv = document.createElement('canvas'); el.appendChild(cv); }
-      cv.width = meta.w; cv.height = meta.h; const ctx = cv.getContext('2d'); ctx.drawImage(bmp, 0, 0);
-      WB.pen.setKey('qg_wb_' + kind + (WB.meta.v ? 'v' + WB.meta.v : '') + '_' + n); WB.pen.resize();   // نسخة جديدة من المذكرة = صفحات جديدة، فكتابة القلم القديمة ما تنحط عليها
-      window.scrollTo({ top: 0 });
-      pageBitmap(kind, Math.min(meta.pages, n + 1)).catch(() => {});
-    } catch (e) { const m = String((e && e.message) || ''); if (m === 'bad key' && navigator.onLine !== false) return logout();   // المفتاح فعلاً غلط (تغيّر): يدخل من جديد
-      el.innerHTML = m === 'page net' ? _T('<div class="center wbnet">تعذّر تحميل الصفحة: تأكد من النت.<br><small>إذا حفظت المذكرة في جهازك تنفتح بدون نت.</small><br><button type="button" class="btn sm" id="wbretry">↻ جرّب مرة ثانية</button></div>') : _T('<div class="center">تعذّر تحميل الصفحة</div>');
-      const b = $('#wbretry'); if (b) b.onclick = () => showPage(n); }
+  // ---------- 📘 v158 مذكرة الدرس تحت المقطع (طلب المالك 29 نوفمبر 2026: «شيل باقة مداد … طور طريقة ممتازة يكون فيه مميزات حل المذكرة داخل الموقع نفسه مع الشرح
+  //    يعني لو الطالب تابع شرح التأسيس المقطع الخامس يكون فيه تحت البي دي اف عن شرح المقطع الخامس وبطريقة جداً ممتازة ومرتبة») ----------
+  // تحت كل مقطع (#watch-…): صفحات المذكرة اللي تخص نفس الدرس بس (نفس الملفات المشفّرة ونفس المفتاح، صفحة صفحة على canvas، بدون تحميل)
+  //   تأسيس الكمي (ss / ts المهارات · sf / tf الدروس) → tq من صفحة الدرس لين قبل الدرس اللي بعده (QR_S / QR_L)
+  //   تأسيس اللفظي (af / tb) → tv صفحة الدرس (TV_PAGE) · شرح الأقسام (q / tq) → مذكرة الكمي q · النماذج (v / tm / at) → مذكرة اللفظي v (+ 📗 المحلولة)
+  // القلم نفس مفتاح العارض الكامل (qg_wb_<kind>[v<ver>]_<page>): اللي يكتبه هنا يلقاه في المذكرة كاملة والعكس · «✓ خلّصت الصفحة» = qg_lwbd (على الجهاز)
+  // ⛶ «ركّز»: المذكرة تملا الشاشة وتحتها أزرار المقطع (تشغيل/إيقاف، ±10 ثواني) — يسمع الشرح ويحل بنفس الوقت
+  // الزائر: بطاقة مقفلة تفتح نافذة الاشتراك · باقة «التدريب»: مذكرات التأسيس مقفلة (زر الترقية) — نفس قواعد «📘 مذكراتك»
+  const WBQ_PG = [4, 16, 30, 42, 54, 66, 77, 90, 102, 116, 131, 144, 157, 168], WBV_PG = [2, 13, 24, 35, 45, 53, 64, 74, 83, 93, 100, 109, 119, 131];   // أول صفحة لكل قسم / نموذج (meta.slots.owner)
+  const WB_END = { tq: 271, tv: 4, q: 193, v: 139 };   // آخر صفحة فيها محتوى (الأخيرة في q / v = الغلاف الخلفي)
+  const LWD_LS = 'qg_lwbd', LWP_LS = 'qg_lwbp';
+  let LW = null;
+  function lwbFor(k, n, cur) {
+    const rng = (L, i, end) => [L[i], i + 1 < L.length ? L[i + 1] - 1 : end];
+    let kind, a, b, sub;
+    if (k === 'ss' || k === 'ts') { kind = 'tq'; const st = QR_S.map(x => x[2]); [a, b] = rng(st, n - 1, QR_L[0][2] - 1); sub = _T`المهارة ${n}`; }
+    else if (k === 'sf' || k === 'tf') { kind = 'tq'; [a, b] = rng(QR_L.map(x => x[2]), n - 1, WB_END.tq); sub = _T`الدرس ${n}`; }
+    else if (k === 'af' || k === 'tb') { kind = 'tv'; a = b = TV_PAGE[n]; sub = _T`الدرس ${n}`; }
+    else if (k === 'q' || k === 'tq') { if (n > WBQ_PG.length) return null; kind = 'q'; [a, b] = rng(WBQ_PG, n - 1, WB_END.q); sub = _T`القسم ${n}`; }
+    else if (k === 'v' || k === 'tm' || k === 'at') { const m = k === 'at' ? cur.m : n; if (!m || m > WBV_PG.length) return null; kind = 'v'; [a, b] = rng(WBV_PG, m - 1, WB_END.v); sub = _T`النموذج ${m}`; }
+    else return null;
+    if (!a || !b || b < a) return null;
+    const found = kind === 'tq' || kind === 'tv';
+    const name = found ? WB_T[kind][0] : kind === 'q' ? _T('مذكرة الكمي') : _T('مذكرة اللفظي');
+    return { k, n, kind, a, b, sol: !found, found, name, sub, id: k + ':' + (k === 'at' ? cur.m : n), on: !isFree() && !(found && noFound()) };
+  }
+  function lwbBox(lw) {
+    const cnt = lw.b - lw.a + 1, pgs = cnt === 1 ? _T`صفحة ${lw.a}` : _T`الصفحات ${lw.a}–${lw.b}`;
+    const head = `<div class="lwb-ti"><span class="lwb-ic" aria-hidden="true">📘</span><div><h3 id="lwbh">${_T('مذكرة الدرس')}</h3><small>${esc(lw.name)} · ${esc(lw.sub)} · <bdi>${pgs}</bdi></small></div></div>`;
+    if (!lw.on) {
+      const btn = isFree() ? `<button type="button" class="btn sm gold" data-lock="${lw.found ? 'مذكرات التأسيس' : 'المذكرات'}"${lw.found ? ' data-pk="full"' : ''}>${_T('🔓 اشترك وافتحها')}</button>`
+        : `<button type="button" class="btn sm gold" data-up="${WB_T[lw.kind] ? WB_T[lw.kind][0] : ''}">${_T('⬆️ رقّ باقتك')}</button>`;
+      return `<section class="lwb lk" id="lwb" aria-labelledby="lwbh"><div class="lwb-hd">${head}</div>
+        <div class="lwb-lk"><span class="lwb-lki" aria-hidden="true">🔒</span><p>${isFree() ? _T('تحت كل شرح صفحات المذكرة اللي تخص نفس الدرس: تشاهد وتحل تحته بالقلم مباشرة. للمشتركين في الدورة.') : _T('مذكرات التأسيس في باقة «التأسيس والتدريب».')}</p>${btn}</div></section>`;
+    }
+    return `<section class="lwb" id="lwb" aria-labelledby="lwbh">
+      <div class="lwb-hd">${head}<div class="lwb-pr" id="lwbpr" aria-live="polite"></div></div>
+      ${cnt > 1 ? `<div class="lwb-tabs" id="lwbtabs" role="tablist" aria-label="${_T('صفحات الدرس')}"></div>` : ''}
+      <div class="lwb-tb" role="toolbar" aria-label="${_T('أدوات المذكرة')}">
+        <button type="button" class="lwb-b lwb-pen" id="lwbpen" aria-pressed="false"><span aria-hidden="true">✎</span><span class="tx">${_T('اكتب بالقلم')}</span></button>
+        ${lw.sol ? `<button type="button" class="lwb-b" id="lwbsol" aria-pressed="false"><span aria-hidden="true">📗</span><span class="tx">${_T('المحلولة')}</span></button>` : ''}
+        <span class="lwb-z" role="group" aria-label="${_T('تكبير الصفحة')}"><button type="button" id="lwbzo" aria-label="${_T('تصغير')}" disabled>−</button><button type="button" id="lwbzv" title="${_T('ملء العرض')}">100%</button><button type="button" id="lwbzi" aria-label="${_T('تكبير')}">＋</button></span>
+        <span class="sp"></span>
+        <button type="button" class="lwb-b" id="lwbfs" aria-pressed="false"><span aria-hidden="true">⛶</span><span class="tx">${_T('ركّز')}</span></button>
+        <a class="lwb-b" id="lwbfull" href="#wb-${lw.kind}@${lw.a}"><span aria-hidden="true">↗</span><span class="tx">${_T('المذكرة كاملة')}</span></a>
+      </div>
+      <div class="wbwarn lwb-warn" id="lwbwarn" role="note" hidden>${_T('⚠️ نسخة محلولة للمساعدة: لا تعتمد عليها 100%، ممكن يكون فيها أخطاء. إذا شكّيت في إجابة ارجع للشرح فوق.')}</div>
+      <div class="wbview lwb-view" id="lwbview"><div class="wbwrap" id="lwbwrap"><div class="wbpage" id="lwbpage"><div class="center lwb-ld"><div class="spin"></div></div></div></div></div>
+      <div class="lwb-ft">
+        <button type="button" class="btn ghost sm" id="lwbprev">${_T('‹ السابقة')}</button>
+        <button type="button" class="lwb-done" id="lwbdone" aria-pressed="false"><span class="ck" aria-hidden="true"></span><span class="tx"></span></button>
+        <button type="button" class="btn ghost sm" id="lwbnext">${_T('التالية ›')}</button>
+      </div>
+      <p class="lwb-note">${_T('كتابتك بالقلم تنحفظ في جهازك، وتلقاها نفسها لو فتحت المذكرة كاملة.')}</p>
+      <div class="lwb-vc" id="lwbvc" role="group" aria-label="${_T('المقطع')}"><button type="button" id="lwbvb" aria-label="${_T('ارجع 10 ثواني')}">↺ 10</button><button type="button" class="pp" id="lwbvp" aria-label="${_T('تشغيل وإيقاف')}">▶</button><button type="button" id="lwbvf" aria-label="${_T('قدّم 10 ثواني')}">10 ↻</button><span class="t" id="lwbvt" dir="ltr"></span><button type="button" class="x" id="lwbvx">${_T('✕ خروج')}</button></div>
+    </section>`;
+  }
+  function lwbStop() {
+    if (WB) { try { if (WB.stop) WB.stop(); } catch (e) {} if (WB.pen) { try { WB.pen.commit(); WB.pen.destroy(); } catch (e) {} } WB = null; }   // 🧰 v160 · 📖 v193 WB.stop
+    if (!LW) return; const me = LW; LW = null;
+    try { if (me.pen) { me.pen.commit(); me.pen.destroy(); } } catch (e) {}
+    if (me.io) me.io.disconnect(); clearInterval(me.vt); document.removeEventListener('keydown', me.key); document.body.classList.remove('lwb-lock');
+  }
+  async function lwbInit(lw) {
+    lwbStop();
+    const box = $('#lwb'); if (!box) return;
+    const go1 = $('[data-lwgo]'); if (go1) go1.onclick = () => box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (!lw.on) { bindSub(box); bindUp(box); return; }
+    const me = LW = { lw, kind: lw.kind, page: 0, cache: {}, solved: false, sp: new Set(), meta: null, pen: null, z: 1 };
+    const P = lsGet(LWP_LS, {}); let start = +P[lw.id] || lw.a; if (start < lw.a || start > lw.b) start = lw.a;
+    const pkey = n => 'qg_wb_' + lw.kind + (me.meta && me.meta.v ? 'v' + me.meta.v : '') + '_' + n;
+    const dkey = n => lw.kind + (me.meta && me.meta.v ? 'v' + me.meta.v : '') + '_' + n;
+    const isDone = n => !!lsGet(LWD_LS, {})[dkey(n)];
+    const hasInk = n => { try { return !!localStorage.getItem(pkey(n)); } catch (e) { return false; } };
+    const paintTabs = () => {
+      const t = $('#lwbtabs'), D = lsGet(LWD_LS, {}); let done = 0;
+      for (let n = lw.a; n <= lw.b; n++) if (D[dkey(n)]) done++;
+      if (t) t.innerHTML = Array.from({ length: lw.b - lw.a + 1 }, (_, i) => { const n = lw.a + i, d = !!D[dkey(n)], ink = !d && hasInk(n);
+        return `<button type="button" role="tab" class="lwb-c${n === me.page ? ' on' : ''}${d ? ' done' : ''}${ink ? ' ink' : ''}" data-p="${n}" aria-selected="${n === me.page}" title="${_T('صفحة ') + n}${d ? ' · ' + _T('خلّصتها') : ink ? ' · ' + _T('كتبت فيها') : ''}"><b>${n}</b><i aria-hidden="true">${d ? '✓' : ink ? '✎' : ''}</i></button>`; }).join('');
+      const all = lw.b - lw.a + 1, pr = $('#lwbpr');
+      if (pr) pr.innerHTML = all > 1 ? `<span class="lwb-prt">${done >= all ? _T('✓ خلّصت صفحات الدرس كلها') : _T`خلّصت ${done} من ${all}`}</span><i class="lwb-prb"><span style="width:${Math.round(done * 100 / all)}%"></span></i>` : '';
+      const db = $('#lwbdone'); if (db) { const d = isDone(me.page); db.classList.toggle('on', d); db.setAttribute('aria-pressed', d); db.querySelector('.tx').textContent = d ? _T('خلّصت هالصفحة') : _T('علّمها: خلّصتها'); }
+      if (t) { const on = t.querySelector('.on'); if (on && t.scrollWidth > t.clientWidth) { const r = on.getBoundingClientRect(), R = t.getBoundingClientRect(); if (r.left < R.left || r.right > R.right) t.scrollLeft += (r.left + r.width / 2) - (R.left + R.width / 2); } }
+      $('#lwbprev').disabled = me.page <= lw.a; $('#lwbnext').disabled = me.page >= lw.b;
+    };
+    const show = async n => {
+      n = Math.min(lw.b, Math.max(lw.a, n)); me.page = n; const P2 = lsGet(LWP_LS, {}); P2[lw.id] = n; lsSet(LWP_LS, P2); paintTabs();
+      const el = $('#lwbpage'); if (!el || LW !== me) return;
+      try {
+        const bmp = await pageBitmap(lw.kind, n, me); if (LW !== me || me.page !== n) return;
+        let cv = el.querySelector('canvas'); if (!cv) { el.innerHTML = ''; cv = document.createElement('canvas'); el.appendChild(cv); }
+        cv.width = me.meta.w; cv.height = me.meta.h; cv.getContext('2d').drawImage(bmp, 0, 0); cv.setAttribute('aria-label', _T('صفحة ') + n);
+        me.pen.setKey(pkey(n)); me.pen.resize();
+        if (n < lw.b) pageBitmap(lw.kind, n + 1, me).catch(() => {});
+      } catch (e) { if (LW !== me) return; const m = String((e && e.message) || '');
+        el.innerHTML = m === 'page net' ? _T('<div class="center wbnet">تعذّر تحميل الصفحة: تأكد من النت.<br><button type="button" class="btn sm" id="lwbretry">↻ جرّب مرة ثانية</button></div>') : m === 'bad key' ? _T('<div class="center wbnet">انتهت جلستك. اطلع من حسابك وادخل مرة ثانية عشان تنفتح المذكرة.</div>') : _T('<div class="center wbnet">تعذّر تحميل الصفحة</div>');
+        const b = $('#lwbretry'); if (b) b.onclick = () => show(n); }
+    };
+    const zoom = (z, cx, cy) => { const vw = $('#lwbview'), wr = $('#lwbwrap'); if (!vw || !wr) return; const z0 = me.z; z = Math.max(1, Math.min(3, Math.round(z * 100) / 100)); if (Math.abs(z - z0) < .005) return;
+      const r = vw.getBoundingClientRect(); if (cx == null) cx = r.left + r.width / 2; const ox = vw.scrollLeft + (cx - r.left), oy = cy == null ? 0 : cy - r.top;   // v182: نقطة القرصة تبقى تحت الأصابع
+      me.z = z; wr.style.width = (z * 100) + '%'; vw.classList.toggle('zoomed', z > 1.01); vw.scrollLeft = ox * z / z0 - (cx - r.left);
+      if (cy != null) { const r2 = vw.getBoundingClientRect(); (box.classList.contains('fs') ? box : window).scrollBy(0, (r2.top + oy * z / z0) - cy); }
+      $('#lwbzv').textContent = Math.round(z * 100) + '%'; $('#lwbzo').disabled = z <= 1.001; $('#lwbzi').disabled = z >= 2.999; clearTimeout(me.zt); me.zt = setTimeout(() => { if (me.pen) me.pen.resize(); }, 140); };
+    const penUi = on => { const b = $('#lwbpen'); if (!b) return; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.querySelector('.tx').textContent = on ? _T('وقّف القلم') : _T('اكتب بالقلم'); if (!on) setTimeout(paintTabs, 0); };
+    const fs = on => { box.classList.toggle('fs', on); document.body.classList.toggle('lwb-lock', on); const b = $('#lwbfs'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+      b.querySelector('.tx').textContent = on ? _T('رجوع') : _T('ركّز'); if (on) box.scrollTop = 0; else box.scrollIntoView({ block: 'start' }); setTimeout(() => { if (me.pen) me.pen.resize(); }, 60); vSync(); };
+    const vid = () => $('#wvv');
+    const fmt = t => { t = Math.max(0, Math.floor(t || 0)); const m = Math.floor(t / 60), s = t % 60; return m + ':' + String(s).padStart(2, '0'); };
+    const vSync = () => { const v = vid(), p = $('#lwbvp'), t = $('#lwbvt'); if (!v || !p) return; const ok = !!v.currentSrc; $('#lwbvc').classList.toggle('nov', !ok); p.textContent = (!v.paused && !v.ended) || (v._sw && v._sw.play) ? '❚❚' : '▶'; if (t) t.textContent = ok && vD(v) ? fmt(vT(v)) + ' / ' + fmt(vD(v)) : ''; };   // 🎬 v175 وقت المونتاج
+    $('#lwbvp').onclick = () => { const v = vid(); if (!v || !v.currentSrc) return; vsPlay(v); setTimeout(vSync, 50); };
+    $('#lwbvb').onclick = () => { const v = vid(); if (v && v.currentSrc) { vGo(v, Math.max(0, vT(v) - 10)); vSync(); } };
+    $('#lwbvf').onclick = () => { const v = vid(); if (v && v.currentSrc && vD(v)) { vGo(v, Math.min(vD(v) - .5, vT(v) + 10)); vSync(); } };
+    $('#lwbvx').onclick = () => fs(false);
+    me.vt = setInterval(() => { if (box.classList.contains('fs')) vSync(); }, 500);
+    me.key = e => { if (e.key === 'Escape' && box.classList.contains('fs') && !(me.pen && me.pen.editing())) { e.preventDefault(); fs(false); } };
+    document.addEventListener('keydown', me.key);
+    $('#lwbprev').onclick = () => show(me.page - 1); $('#lwbnext').onclick = () => show(me.page + 1);
+    const tabs = $('#lwbtabs'); if (tabs) tabs.onclick = e => { const b = e.target.closest('[data-p]'); if (b) show(+b.dataset.p); };
+    $('#lwbdone').onclick = () => { const D = lsGet(LWD_LS, {}), k = dkey(me.page); if (D[k]) delete D[k]; else D[k] = Date.now(); lsSet(LWD_LS, D); paintTabs();
+      if (D[k] && me.page < lw.b) setTimeout(() => { if (LW === me) show(me.page + 1); }, 350); else if (D[k]) toast(_T('✓ خلّصت صفحات هالدرس')); };
+    $('#lwbpen').onclick = () => { if (me.pen) penUi(me.pen.toggle()); };
+    $('#lwbfs').onclick = () => fs(!box.classList.contains('fs'));
+    $('#lwbzi').onclick = () => zoom(me.z * 1.35); $('#lwbzo').onclick = () => zoom(me.z / 1.35); $('#lwbzv').onclick = () => zoom(1);
+    const sb = $('#lwbsol'); if (sb) sb.onclick = () => { me.solved = !me.solved; sb.classList.toggle('on', me.solved); sb.setAttribute('aria-pressed', me.solved); $('#lwbwarn').hidden = !me.solved; show(me.page); };
+    // 👆 الجوال: سحب يمين / يسار = الصفحة اللي بعدها / قبلها (لما القلم طافي والصفحة بحجمها) · ضغطتين = تكبير
+    const vw = $('#lwbview'); let sw = null, tap = 0; wbPinch(vw, () => me.z, zoom);   // 🔍 v182: قرصة بإصبعين
+    vw.addEventListener('touchstart', e => { sw = e.touches.length === 1 && me.pen && !me.pen.isOn() ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() } : null; }, { passive: true });
+    vw.addEventListener('touchend', e => { if (!sw || e.changedTouches.length !== 1) { sw = null; return; } const t = e.changedTouches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y, dt = Date.now() - sw.t; sw = null;
+      if (Math.abs(dx) < 12 && Math.abs(dy) < 12 && dt < 280) { tap = 0; return; }   // 📖 v193: الضغط مرتين ما يكبّر (المالك)
+      if (me.z <= 1.01 && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.8 && dt < 700) show(me.page + (dx < 0 ? 1 : -1)); });
+    // المذكرة تنحمّل لما يقرب منها (ما نصرف نت الطالب لو ما نزل لتحت)
+    const load = async () => {
+      if (me.meta || LW !== me) return; me.meta = 1;
+      const mu = '/p/wb/' + lw.kind + '/meta.json?v=' + WB_V; let meta = null;
+      try { meta = await (await fetch(mu)).json(); } catch (e) { try { const c = window.caches && await caches.match(mu); meta = c ? await c.json() : null; } catch (x) { meta = null; } }
+      if (LW !== me) return;
+      if (!meta) { me.meta = null; $('#lwbpage').innerHTML = _T('<div class="center wbnet">تعذّر تحميل المذكرة: تأكد من النت.<br><button type="button" class="btn sm" id="lwbretry">↻ جرّب مرة ثانية</button></div>'); $('#lwbretry').onclick = load; return; }
+      if (meta.key === 2 && !auth.wbk) { try { const r = await api({ op: 'me', session: auth.session }); if (r && r.wbk) { auth.wbk = r.wbk; lsSet(LS.auth, auth); } } catch (e) {} }
+      me.meta = meta; me.sp = new Set(meta.sp || []); if (lw.b > meta.pages) lw.b = meta.pages;
+      me.pen = QGPen.attach($('#lwbwrap'), { storageKey: null, onToggle: penUi, rich: true, text: true });   // 🧰 v160
+      show(start);
+    };
+    paintTabs(); me.page = start; paintTabs();
+    if ('IntersectionObserver' in window) { me.io = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) { me.io.disconnect(); load(); } }, { rootMargin: '600px 0px' }); me.io.observe(box); } else load();
   }
 
   // ---------- 🎬 مشغّل المقاطع داخل الموقع (المجاني والتحويل) ----------
@@ -1758,8 +2249,8 @@
     list.forEach(k => { if (typeof k === 'string' && /^[a-z]{1,2}:\d{1,3}$/.test(k) && !(W[k] && W[k].w)) { W[k] = Object.assign({}, W[k], { w: 1, t: 0 }); ch = 1; } }); if (ch) lsSet(VW_LS, W); }   // {مفتاح: {t: آخر ثانية, w: 1 = شافه كامل تقريباً}}
   let VID = null;
   // 👨‍🏫 مقاطع المدرسين اللي ما لها يوتيوب (داخل الموقع لكل المشتركين): مين المدرس، وصفحته وقسمها، ورابط قواعد الدرس في مذكرة التأسيس
-  const TK = { af: { t: 1, page: 'abdullah', tab: 'f', head: _T('🧱 تأسيس اللفظي'), wb: n => '#wb-tv@' + TV_PAGE[n] },
-    at: { t: 1, page: 'abdullah', tab: 't', sv: 'v', head: _T('🏋️ تدريب اللفظي') },
+  const TK = { af: { t: 2, page: 'talal', tab: 'f', head: _T('🧱 تأسيس اللفظي'), wb: n => '#wb-tv@' + TV_PAGE[n] },
+    at: { t: 2, page: 'talal', tab: 't', sv: 'v', head: _T('🏋️ تدريب اللفظي') },
     sf: { t: 0, page: 'salman', tab: 'f', head: _T('🧱 تأسيس الكمي'), wb: n => '#wb-tq@' + QR_L[n - 1][2] },
     ss: { t: 0, page: 'salman', tab: 'f', head: _T('🧱 تأسيس الكمي'), wb: n => '#wb-tq@' + QR_S[n - 1][2] },   // 🧱 الوحدة 0: مهارات قبل التأسيس
     // 👨‍🏫 طلال وايل: تأسيس الكمي (ts مهارات الوحدة 0 + tf الدروس) · تأسيس اللفظي tb · تدريب الكمي tq (الأقسام) · تدريب اللفظي tm (النماذج)
@@ -1769,7 +2260,7 @@
     tq: { t: 2, page: 'talal', tab: 't', sv: 'q', head: _T('🏋️ تدريب الكمي') },
     tm: { t: 2, page: 'talal', tab: 't', sv: 'v', head: _T('🏋️ تدريب اللفظي') } };
   function vidList(k) {
-    if (k === 'af') return ABD.found.map(n => ({ key: 'af:' + n, h: 'af' + n, n, label: PART_AR[n], dur: '' }));   // 🧱 تأسيس عبدالله الشمراني
+    if (k === 'af') return ABD.found.map(n => ({ key: 'af:' + n, h: 'af' + n, n, label: PART_AR[n], dur: '' }));   // 🧱 af = مخفي (v181)
     if (k === 'at') return ABD_P.map(x => ({ key: 'at:' + x.n, h: 'at' + x.n, n: x.n, m: x.m, p: x.p, of: x.of, q0: x.q0, sl: abdPart(x.s), label: vLabel('v', x.m) + ' · ' + abdPart(x.s), dur: '' }));   // 🏋️ تدريبه على النماذج: جزء جزء (v136)
     if (k === 'sf') return QR_L.map((x, i) => ({ key: 'sf:' + (i + 1), h: 'sf' + (i + 1), n: i + 1, label: qrName(i + 1), dur: '' }));   // 🧱 تأسيس سلمان الفرج (قواعد الكمي)
     if (k === 'ss') return QR_S.map((x, i) => ({ key: 'ss:' + (i + 1), h: 'ss' + (i + 1), n: i + 1, label: qsName(i + 1), dur: '' }));   // 🧱 الوحدة 0: مهارات قبل التأسيس
@@ -1782,14 +2273,19 @@
     YT[k].v.forEach((raw, i) => L.push({ key: k + ':' + (i + 1), h: k + (i + 1), n: i + 1, label: vLabel(k, i + 1), dur: raw.slice(raw.indexOf(':') + 1) }));
     return L;
   }
-  function vidStop() { if (!VID) return; clearInterval(VID.sv); document.removeEventListener('fullscreenchange', VID.fs); document.removeEventListener('webkitfullscreenchange', VID.fs); if (VID.ui) VID.ui.destroy(); try { VID.v.pause(); VID.v.removeAttribute('src'); VID.v.load(); } catch (e) {} VID = null; }
+  function vidStop() { lwbStop(); if (!VID) return; clearInterval(VID.sv); document.removeEventListener('fullscreenchange', VID.fs); document.removeEventListener('webkitfullscreenchange', VID.fs); if (VID.ui) VID.ui.destroy(); try { VID.v.pause(); VID.v.removeAttribute('src'); VID.v.load(); } catch (e) {} VID = null; }
   // ---------- 🎬 v137 مشغّل المقاطع: أزرار مرتبة وواضحة مثل يوتيوب (طلب طالب أرسله المالك، 26 نوفمبر 2026: «مافي زر تكبير وتصغير زي اليوتيوب
   //    حرف F وتخطي خمس ثواني بالاسهم وتوقيف المقطع K ورتبها وخليها واضحه») ----------
   // الشريط تحت: مكان المقطع (اضغط أو اسحب) · تشغيل/إيقاف · رجوع 5 ث · تقديم 5 ث · الصوت · الوقت · السرعة · ملء الشاشة (ترتيبها من اليسار مثل يوتيوب)
   // الكيبورد بمكان الحرف (e.code، فيشتغل والكيبورد عربي): K أو المسافة = تشغيل/إيقاف · ← → = 5 ثواني · J / L = 10 ثواني · F = ملء الشاشة · M = كتم
   // الماوس: ضغطة على المقطع = تشغيل/إيقاف، ضغطتين = ملء الشاشة · اللمس: ضغطة = تظهر الأزرار أو تختفي، ضغطتين على الطرف = 5 ثواني
   // آيفون: ملء الشاشة = مشغّل الآيفون نفسه (ما يسمح بغيره) · الاختيارات (الصوت والسرعة) تنحفظ في qg_vp
-  const VP_RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
+  // ⚡ v164 سرعة أدق (طلب المالك 29 نوفمبر 2026: «ابي تحكم اكثر في السرعة للطلاب يعني زيادة تكون اكثر دقة»):
+  //    من 0.5× إلى 3× بخطوة 0.05 — شريط سحب + زرين − + واختيارات سريعة · الكيبورد: , . = 0.05 ومع Shift = 0.25 · R = عادي · تنحفظ في qg_vp
+  const VP_RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+  const VP_MIN = 0.5, VP_MAX = 3, VP_STEP = 0.05;
+  const vpR = r => { r = +r; if (!isFinite(r) || !r) r = 1; return Math.round(Math.max(VP_MIN, Math.min(VP_MAX, r)) * 20) / 20; };
+  const vpRT = r => { r = vpR(r); return (r === 1 ? '1' : String(r)) + '×'; };
   const VP_I = {
     play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>',
     pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4.2" height="14" rx="1.2"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.2"/></svg>',
@@ -1801,6 +2297,84 @@
     fsx: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     again: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V2L7.5 5.6 12 9.2V7a5.5 5.5 0 1 1-5.5 5.5H4.3A7.7 7.7 0 1 0 12 5z"/></svg>' };
   const vpT = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, '0'); return h ? h + ':' + String(m).padStart(2, '0') + ':' + x : m + ':' + x; };
+  // 🎬 v175 المونتاج (المالك): v._seq = [[src, a, b], …] = اللقطات بالترتيب، كل وحدة من ملف (src '' = ملف المقطع نفسه · 'k:<مفتاح>' = مقطع ثاني من الموقع ·
+  //    'c:<id>' = لقطة رفعها المالك). v._srcs = {src: رابط} · v._pi = اللقطة الحالية · v._cur = الملف اللي في المشغّل الحين · v._sw = تبديل ملف (ينتظر يحمّل).
+  //    القص القديم (v173) {s, e, x} يتحوّل للقطات من نفس الملف أول ما تنعرف مدته. المشغّل يعرض وقت المقطع بعد المونتاج، ويكمّل من لقطة للي بعدها لحاله.
+  const vcKeep = (c, d) => { if (!c || !(d > 0)) return null; const e0 = c.e > 0 ? Math.min(d, c.e) : d; let K = [[Math.max(0, Math.min(c.s || 0, e0)), e0]];
+    (c.x || []).forEach(p => { const a = +p[0], b = +p[1]; K = K.flatMap(([u, w]) => b <= u || a >= w ? [[u, w]] : [[u, Math.max(u, a)], [Math.min(w, b), w]]).filter(([u, w]) => w - u > .05); });
+    return K.length ? K : null; };
+  const vsLen = S => S.reduce((n, p) => n + p[2] - p[1], 0);
+  const vsOff = (S, i) => { let n = 0; for (let j = 0; j < i && j < S.length; j++) n += S[j][2] - S[j][1]; return n; };
+  const vsAt = (S, x) => { let n = 0; for (let i = 0; i < S.length; i++) { const L = S[i][2] - S[i][1]; if (x < n + L - 1e-6 || i === S.length - 1) return [i, S[i][1] + Math.max(0, Math.min(L, x - n))]; n += L; } return [0, 0]; };
+  // من vid_url {cut, src}: اللقطات اللي لها رابط · 0 = قص قديم (ينتظر مدة الملف) · null = المقطع كامل
+  const vsMake = (c, srcs) => { if (!c) return null; if (!Array.isArray(c.seq)) return c.s || c.e || (c.x && c.x.length) ? 0 : null;
+    const S = c.seq.map(p => [String(p[0] || ''), +p[1], +p[2]]).filter(p => p[2] - p[1] > .05 && srcs[p[0]]); return S.length ? S : null; };
+  // أول ما تنعرف مدة الملف اللي في المشغّل: القص القديم ← لقطات · لقطات هالملف ما تطلع برا مدته
+  function vsReady(v) {
+    const d = v.duration; if (!(d > 0) || !isFinite(d)) return;
+    if (v._seq === 0) { const K = vcKeep(v._cut, d); v._seq = K ? K.map(([a, b]) => ['', a, b]) : null; }
+    const S = v._seq; if (!S) return;
+    S.forEach(p => { if (p[0] === v._cur && p[2] > d) p[2] = d; });
+    for (let i = S.length - 1; i >= 0 && S.length > 1; i--) if (S[i][2] - S[i][1] < .05) { S.splice(i, 1); if (v._pi > i) v._pi--; }
+    if (v._pi >= S.length) v._pi = S.length - 1;
+  }
+  const vcK = v => v._seq || null;
+  const vD = v => v._seq ? vsLen(v._seq) : (v.duration && isFinite(v.duration) ? v.duration : 0);
+  const vT = v => { const S = v._seq; if (!S) return v.currentTime || 0; if (v._sw) return v._sw.x;
+    const i = Math.min(v._pi || 0, S.length - 1), p = S[i]; return vsOff(S, i) + Math.max(0, Math.min(p[2] - p[1], (v.currentTime || 0) - p[1])); };
+  const vsB = (v, e) => { const S = v._seq, i = Math.min(v._pi || 0, S.length - 1), p = S[i]; return vsOff(S, i) + Math.max(0, Math.min(p[2] - p[1], e - p[1])); };   // المحمّل من الملف الحالي ← وقت المقطع
+  // يروح للقطة i عند الثانية t من ملفها: نفس الملف = تقديم · ملف ثاني = يبدّله ويكمّل التشغيل لو كان شغّال
+  function vsTo(v, i, t, play) {
+    const S = v._seq, s = S[i][0], x = vsOff(S, i) + t - S[i][1]; v._pi = i; v._cutEnd = 0;
+    if (play == null) play = v._sw ? v._sw.play : !v.paused;
+    if (s === v._cur) {
+      if (v._sw) { Object.assign(v._sw, { i, t, x, play }); return; }
+      try { v.currentTime = t; } catch (e) {}
+      if (play && v.paused) { const p = v.play(); if (p && p.catch) p.catch(() => {}); }
+      return; }
+    v._sw = { i, t, x, play }; v._cur = s;
+    const go = () => { v.removeEventListener('loadedmetadata', go); const w = v._sw; if (!w || v._cur !== s) return; vsReady(v); v._sw = null;
+      try { v.currentTime = w.t; } catch (e) {} if (w.play) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } };
+    v.addEventListener('loadedmetadata', go); v.src = v._srcs[s]; v.load();
+  }
+  const vGo = (v, x) => { v._cutEnd = 0; const S = v._seq; if (!S) { v.currentTime = x; return; } const [i, t] = vsAt(S, Math.max(0, Math.min(vsLen(S), x))); vsTo(v, i, t); };
+  // قبل نهاية اللقطة بـ 8 ثواني: لو اللي بعدها من ملف ثاني نحمّل أولها من الحين (التبديل يصير أسرع)
+  function vsWarm(v, i, left) {
+    const S = v._seq, n = S[i + 1]; if (!n || n[0] === v._cur || left > 8 || v.paused) return;
+    const k = n[0] + '@' + n[1]; if (v._wk === k) return; v._wk = k;
+    try { if (v._wm) { v._wm.removeAttribute('src'); v._wm.load(); }
+      const w = v._wm = document.createElement('video'); w.muted = true; w.preload = 'auto'; w.src = v._srcs[n[0]];
+      w.addEventListener('loadedmetadata', () => { try { w.currentTime = n[1]; } catch (e) {} }, { once: true }); } catch (e) {}
+  }
+  // نهاية اللقطة i: اللي بعدها (من نفس المكان = يكمّل بدون قفز) · آخر لقطة = يوقف عند نهايتها (2)
+  function vsNext(v, i, play) {
+    const S = v._seq, p = S[i], n = S[i + 1];
+    if (!n) { const was = !v.paused; if (was) v.pause(); if (Math.abs((v.currentTime || 0) - p[2]) > .3) try { v.currentTime = p[2]; } catch (e) {}
+      if (!v._cutEnd) { v._cutEnd = 1; if (was) v.dispatchEvent(new Event('ended')); } return 2; }
+    if (n[0] === p[0] && Math.abs(n[1] - p[2]) < .06 && !v.ended) { v._pi = i + 1; return 0; }
+    vsTo(v, i + 1, n[1], play); return 1;
+  }
+  // وهو شغّال (كل 60 ms + timeupdate): داخل اللقطة = ما نسوي شي · طلع قبلها = لأولها · وصل آخرها = اللي بعدها
+  function vcFix(v) {
+    const S = v._seq; if (!S || v._sw || !(v.readyState >= 1)) return 0;
+    const i = Math.min(v._pi || 0, S.length - 1), p = S[i], t = v.currentTime || 0;
+    if (p[0] !== v._cur) { vsTo(v, i, p[1]); return 1; }
+    if (t < p[1] - .3) { try { v.currentTime = p[1]; } catch (e) {} return 1; }
+    if (t < p[2] - .04 && !v.ended) { vsWarm(v, i, p[2] - t); return 0; }
+    return vsNext(v, i, !v.paused || v.ended);
+  }
+  // 'ended' من الملف: اللقطة كانت لين آخر ملفها وبعدها لقطات = نكمّل · 'ended' قديم بعد ما انتقلنا للقطة ثانية = نتجاهله (true) · غير كذا = خلص المقطع (false)
+  const vsEnd = v => { const S = v._seq; if (!S) return false; if (v._sw) return true; if (v._cutEnd) return false;
+    const i = Math.min(v._pi || 0, S.length - 1); if (S[i][0] === v._cur && (v.currentTime || 0) < S[i][2] - .5) return true;
+    if (i >= S.length - 1) { v._cutEnd = 1; return false; } vsTo(v, i + 1, S[i + 1][1], true); return true; };
+  // زر التشغيل (المشغّل نفسه + أزرار وضع «ركّز»): وهو يبدّل ملف = يقلب «يشتغل أول ما يحمّل» · خلص المقطع = يبدأ من أوله
+  function vsPlay(v) {
+    if (v._sw) { const on = v._sw.play || !v.paused; v._sw.play = !on; if (on) v.pause(); return; }
+    if (v.paused || v.ended) { if (v._cutEnd || (vcK(v) && vT(v) >= vD(v) - .3)) vGo(v, 0); v._cutEnd = 0;
+      if (v._sw) v._sw.play = true; else { const p = v.play(); if (p && p.catch) p.catch(() => {}); } }
+    else v.pause();
+  }
+  const vsKill = v => { if (v && v._wm) { try { v._wm.removeAttribute('src'); v._wm.load(); } catch (e) {} v._wm = null; v._wk = ''; } };
   function vpBuild(box, v, fsToggle, fsOn) {
     const C = box.querySelector('#vpc'), K = document.getElementById('vpkeys'); if (!C) return null;
     const lbl = { play: _T('تشغيل (K)'), pause: _T('إيقاف (K)'), back: _T('رجوع 5 ثواني (←)'), fwd: _T('تقديم 5 ثواني (→)'), mute: _T('كتم الصوت (M)'), unmute: _T('رجّع الصوت (M)'), fs: _T('ملء الشاشة (F)'), fsx: _T('خروج من ملء الشاشة (F)'), rate: _T('سرعة التشغيل') };
@@ -1813,35 +2387,40 @@
           <span class="vp-time"><span class="vp-now">0:00</span> / <span class="vp-dur">0:00</span></span><span class="vp-sp"></span>
           <button type="button" class="vp-b vp-rate" title="${lbl.rate}" aria-label="${lbl.rate}" aria-haspopup="true" aria-expanded="false">1×</button>
           <button type="button" class="vp-b vp-fs" title="${lbl.fs}" aria-label="${lbl.fs}">${VP_I.fs}</button></div>
-        <div class="vp-menu" role="menu" hidden>${VP_RATES.map(r => `<button type="button" role="menuitemradio" data-r="${r}">${r === 1 ? _T('عادي') : r + '×'}</button>`).join('')}</div></div>`;
+        <div class="vp-menu" role="dialog" aria-label="${lbl.rate}" hidden><div class="vp-mh"><span>${_T('السرعة')}</span><b class="vp-rv">1×</b></div>
+          <div class="vp-rs"><button type="button" class="vp-rm" title="${_T('أبطأ')} ( , )" aria-label="${_T('أبطأ')}">−</button><input class="vp-rr" type="range" min="${VP_MIN}" max="${VP_MAX}" step="${VP_STEP}" aria-label="${lbl.rate}"><button type="button" class="vp-rp" title="${_T('أسرع')} ( . )" aria-label="${_T('أسرع')}">+</button></div>
+          <div class="vp-chips">${VP_RATES.map(r => `<button type="button" data-r="${r}" aria-pressed="false">${r === 1 ? _T('عادي') : r + '×'}</button>`).join('')}</div></div></div>`;
     C.hidden = false; if (K) K.hidden = false;
     const $c = s => C.querySelector(s), big = $c('.vp-big'), pb = $c('.vp-play'), mb = $c('.vp-mute'), vr = $c('.vp-volr'), fb = $c('.vp-fs'), rb = $c('.vp-rate'), menu = $c('.vp-menu'), prog = $c('.vp-prog'), track = $c('.vp-track'),
-      cur = $c('.vp-cur'), buf = $c('.vp-buf'), knob = $c('.vp-knob'), tip = $c('.vp-tip'), now = $c('.vp-now'), dur = $c('.vp-dur'), fx = $c('.vp-fx'), hit = $c('.vp-hit');
+      cur = $c('.vp-cur'), buf = $c('.vp-buf'), knob = $c('.vp-knob'), tip = $c('.vp-tip'), now = $c('.vp-now'), dur = $c('.vp-dur'), fx = $c('.vp-fx'), hit = $c('.vp-hit'),
+      rv = $c('.vp-rv'), rr = $c('.vp-rr'), rm = $c('.vp-rm'), rp = $c('.vp-rp');
     let hideT = 0, fxT = 0, tapT = 0, lastTap = 0, shownAt = 0, drag = false, dead = false;
     const set = (b, i, l) => { b.innerHTML = VP_I[i]; b.title = l; b.setAttribute('aria-label', l); };
     const menuOff = () => { menu.hidden = true; rb.setAttribute('aria-expanded', 'false'); };
     // الأزرار تختفي بعد 2.5 ثانية بدون حركة وهو شغّال، وتبقى ظاهرة وهو واقف
     const show = () => { C.classList.remove('hide'); clearTimeout(hideT); hideT = setTimeout(() => { if (!v.paused && menu.hidden && !drag) C.classList.add('hide'); }, 2500); };
-    const paint = () => { const p = !v.paused && !v.ended, i = v.ended ? 'again' : p ? 'pause' : 'play'; C.classList.toggle('playing', p); set(pb, i, p ? lbl.pause : lbl.play); big.innerHTML = VP_I[i]; big.setAttribute('aria-label', p ? lbl.pause : lbl.play); };
-    const time = () => { const d = v.duration && isFinite(v.duration) ? v.duration : 0, t = v.currentTime || 0, f = d ? Math.min(1, t / d) : 0;
+    const paint = () => { const p = (!v.paused && !v.ended) || !!(v._sw && v._sw.play), i = !v._sw && (v.ended || v._cutEnd) ? 'again' : p ? 'pause' : 'play'; C.classList.toggle('playing', p); set(pb, i, p ? lbl.pause : lbl.play); big.innerHTML = VP_I[i]; big.setAttribute('aria-label', p ? lbl.pause : lbl.play); };
+    const time = () => { const d = vD(v), t = vT(v), f = d ? Math.min(1, t / d) : 0, K = vcK(v);   // 🎬 على المقطع بعد المونتاج
       cur.style.width = (f * 100) + '%'; knob.style.left = (f * 100) + '%'; now.textContent = vpT(t); dur.textContent = vpT(d);
       prog.setAttribute('aria-valuenow', Math.round(f * 100)); prog.setAttribute('aria-valuetext', vpT(t) + ' / ' + vpT(d));
-      try { let e = 0; for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= t + .5) e = Math.max(e, v.buffered.end(i)); buf.style.width = (d ? Math.min(100, e * 100 / d) : 0) + '%'; } catch (e) {} };
+      try { let e = 0; for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= (v.currentTime || 0) + .5) e = Math.max(e, v.buffered.end(i)); buf.style.width = (d ? Math.min(100, (K ? vsB(v, e) : e) * 100 / d) : 0) + '%'; } catch (e) {} };
     const vol = () => { const m = v.muted || v.volume === 0; set(mb, m ? 'mute' : 'vol', m ? lbl.unmute : lbl.mute); vr.value = v.muted ? 0 : v.volume; };
-    const rate = () => { rb.textContent = (v.playbackRate === 1 ? '1' : v.playbackRate) + '×'; menu.querySelectorAll('[data-r]').forEach(b => { const on = +b.dataset.r === v.playbackRate; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }); };
+    const rate = () => { const r = vpR(v.playbackRate), t = vpRT(r); rb.textContent = t; rv.textContent = t; rr.value = r; rr.setAttribute('aria-valuetext', t); rr.style.setProperty('--p', ((r - VP_MIN) * 100 / (VP_MAX - VP_MIN)) + '%');
+      rm.disabled = r <= VP_MIN; rp.disabled = r >= VP_MAX; menu.querySelectorAll('[data-r]').forEach(b => { const on = +b.dataset.r === r; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }); };
     const fsP = () => { const on = fsOn(); set(fb, on ? 'fsx' : 'fs', on ? lbl.fsx : lbl.fs); C.classList.toggle('isfs', on);
       if (on && screen.orientation && screen.orientation.lock && matchMedia('(pointer: coarse)').matches) screen.orientation.lock('landscape').catch(() => {}); };   // الجوال: ملء الشاشة بالعرض
     const flash = (txt, side) => { fx.textContent = txt; fx.className = 'vp-fx on ' + (side || 'c'); clearTimeout(fxT); fxT = setTimeout(() => { fx.className = 'vp-fx ' + (side || 'c'); }, 650); };
-    const toggle = () => { if (v.paused || v.ended) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } else v.pause(); show(); };
-    const seek = s => { if (!v.duration || !isFinite(v.duration)) return; v.currentTime = Math.max(0, Math.min(v.duration - .2, (v.currentTime || 0) + s)); time(); show(); flash((s < 0 ? '⏪ ' : '⏩ ') + Math.abs(s) + ' ' + _T('ث'), s < 0 ? 'l' : 'r'); };
+    const toggle = () => { vsPlay(v); paint(); show(); };   // 🎬 v175: vsPlay (وهو يبدّل لملف اللقطة اللي بعدها + نهاية المونتاج)
+    const seek = s => { if (!vD(v)) return; vGo(v, Math.max(0, Math.min(vD(v) - .2, vT(v) + s))); time(); show(); flash((s < 0 ? '⏪ ' : '⏩ ') + Math.abs(s) + ' ' + _T('ث'), s < 0 ? 'l' : 'r'); };
     const mute = () => { v.muted = !v.muted; if (!v.muted && v.volume === 0) v.volume = .6; vol(); show(); flash(v.muted ? '🔇' : '🔊'); };
-    const P = lsGet('qg_vp', {}); if (P.v != null) v.volume = Math.max(0, Math.min(1, +P.v || 0)); if (P.m) v.muted = true; if (VP_RATES.indexOf(+P.r) >= 0) v.playbackRate = v.defaultPlaybackRate = +P.r;
-    const save = () => lsSet('qg_vp', { v: v.volume, m: v.muted ? 1 : 0, r: v.playbackRate });
+    const P = lsGet('qg_vp', {}); if (P.v != null) v.volume = Math.max(0, Math.min(1, +P.v || 0)); if (P.m) v.muted = true; if (+P.r >= VP_MIN && +P.r <= VP_MAX) v.playbackRate = v.defaultPlaybackRate = vpR(P.r);
+    const save = () => lsSet('qg_vp', { v: v.volume, m: v.muted ? 1 : 0, r: vpR(v.playbackRate) });
+    const setRate = (r, fl) => { r = vpR(r); try { v.playbackRate = v.defaultPlaybackRate = r; } catch (e) {} rate(); save(); if (fl) flash('⚡ ' + vpRT(r)); show(); };
     // مكان المقطع: اضغط أو اسحب على الشريط
     const at = e => { const r = track.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / (r.width || 1))); };
-    const tipAt = e => { const f = at(e), r = track.getBoundingClientRect(); tip.textContent = vpT(f * (v.duration || 0)); tip.style.left = (f * r.width + r.left - prog.getBoundingClientRect().left) + 'px'; };
-    prog.addEventListener('pointerdown', e => { if (!v.duration) return; drag = true; prog.classList.add('drag'); try { prog.setPointerCapture(e.pointerId); } catch (x) {} v.currentTime = at(e) * v.duration; tipAt(e); time(); show(); e.preventDefault(); });
-    prog.addEventListener('pointermove', e => { tipAt(e); if (drag && v.duration) { v.currentTime = at(e) * v.duration; time(); } });
+    const tipAt = e => { const f = at(e), r = track.getBoundingClientRect(); tip.textContent = vpT(f * vD(v)); tip.style.left = (f * r.width + r.left - prog.getBoundingClientRect().left) + 'px'; };
+    prog.addEventListener('pointerdown', e => { if (!vD(v)) return; drag = true; prog.classList.add('drag'); try { prog.setPointerCapture(e.pointerId); } catch (x) {} vGo(v, at(e) * vD(v)); tipAt(e); time(); show(); e.preventDefault(); });
+    prog.addEventListener('pointermove', e => { tipAt(e); if (drag && vD(v)) { vGo(v, at(e) * vD(v)); time(); } });
     const up = () => { if (!drag) return; drag = false; prog.classList.remove('drag'); show(); };
     prog.addEventListener('pointerup', up); prog.addEventListener('pointercancel', up);
     // الضغط على المقطع نفسه
@@ -1858,11 +2437,15 @@
     C.addEventListener('mouseleave', () => { if (!v.paused && menu.hidden && !drag) { clearTimeout(hideT); C.classList.add('hide'); } });
     big.onclick = toggle; pb.onclick = toggle; $c('.vp-back').onclick = () => seek(-5); $c('.vp-fwd').onclick = () => seek(5); mb.onclick = mute; fb.onclick = () => { fsToggle(); show(); };
     vr.oninput = () => { v.volume = +vr.value; v.muted = v.volume === 0; vol(); save(); show(); };
-    rb.onclick = e => { e.stopPropagation(); menu.hidden = !menu.hidden; rb.setAttribute('aria-expanded', String(!menu.hidden)); show(); };
-    menu.onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; v.playbackRate = v.defaultPlaybackRate = +b.dataset.r; rate(); save(); menuOff(); flash(rb.textContent); show(); };
-    const ev = { play: () => { paint(); show(); }, pause: () => { paint(); show(); }, ended: () => { paint(); C.classList.remove('hide'); }, timeupdate: time, progress: time, durationchange: time,
+    menu.onclick = e => { e.stopPropagation(); const b = e.target.closest('[data-r]'); if (b) setRate(+b.dataset.r, true); };
+    rm.onclick = () => setRate(vpR(v.playbackRate) - VP_STEP, true); rp.onclick = () => setRate(vpR(v.playbackRate) + VP_STEP, true);
+    rr.oninput = () => setRate(+rr.value);
+    rb.onclick = e => { e.stopPropagation(); menu.hidden = !menu.hidden; rb.setAttribute('aria-expanded', String(!menu.hidden)); if (!menu.hidden) { const b = C.getBoundingClientRect().bottom - rb.getBoundingClientRect().top; menu.style.maxHeight = Math.max(96, C.clientHeight - b - 8) + 'px'; } show(); };   // القائمة ما تطلع برا المقطع (جوال صغير = تنسحب) rr.onchange = () => flash('⚡ ' + vpRT(rr.value));
+    menu.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); menuOff(); rb.focus(); } });
+    let vcTick = 0; const tick = on => { clearInterval(vcTick); vcTick = on && v._seq != null ? setInterval(() => { if (vcFix(v)) time(); }, 60) : 0; };   // 🎬 ينتقل من لقطة للي بعدها بدقة وهو شغّال
+    const ev = { play: () => { v._cutEnd = 0; vcFix(v); tick(1); paint(); show(); }, pause: () => { tick(0); paint(); show(); }, ended: () => { if (vsEnd(v)) return; tick(0); paint(); C.classList.remove('hide'); }, loadstart: () => { if (v._sw) { C.classList.add('wait'); paint(); } }, timeupdate: () => { vcFix(v); time(); }, progress: time, durationchange: time, seeked: () => { C.classList.remove('wait'); vcFix(v); time(); },
       loadedmetadata: () => { time(); C.classList.add('ready'); }, volumechange: vol, ratechange: rate,
-      waiting: () => C.classList.add('wait'), playing: () => C.classList.remove('wait'), canplay: () => C.classList.remove('wait'), seeked: () => C.classList.remove('wait') };
+      waiting: () => C.classList.add('wait'), playing: () => C.classList.remove('wait'), canplay: () => C.classList.remove('wait') };
     Object.keys(ev).forEach(k => v.addEventListener(k, ev[k]));
     // الكيبورد — ما يشتغل وهو يكتب (تعليق، بحث…) ولا ونافذة مفتوحة فوق الصفحة
     const key = e => {
@@ -1875,16 +2458,19 @@
       else if (c === 'KeyJ' || c === 'KeyL') { e.preventDefault(); seek(c === 'KeyJ' ? -10 : 10); }
       else if (c === 'KeyF') { e.preventDefault(); fsToggle(); }
       else if (c === 'KeyM') { e.preventDefault(); mute(); }
+      else if (c === 'Period' || c === 'Comma') { e.preventDefault(); setRate(vpR(v.playbackRate) + (c === 'Period' ? 1 : -1) * (e.shiftKey ? 0.25 : VP_STEP), true); }
+      else if (c === 'KeyR') { e.preventDefault(); setRate(1, true); }
+      else if (c === 'Escape' && !menu.hidden) menuOff();
     };
     document.addEventListener('keydown', key);
     paint(); time(); vol(); rate(); fsP();
-    return { fs: fsP, destroy: () => { dead = true; document.removeEventListener('keydown', key); clearTimeout(hideT); clearTimeout(fxT); clearTimeout(tapT); Object.keys(ev).forEach(k => v.removeEventListener(k, ev[k])); } };
+    return { fs: fsP, destroy: () => { dead = true; clearInterval(vcTick); vsKill(v); document.removeEventListener('keydown', key); clearTimeout(hideT); clearTimeout(fxT); clearTimeout(tapT); Object.keys(ev).forEach(k => v.removeEventListener(k, ev[k])); } };
   }
   async function renderWatch(h) {
     vidStop();
     const hm = /^(af|at|sf|ss|ts|tf|tb|tq|tm|q|v)(\d{1,3})$/.exec(h) || [], k = hm[1], n = +hm[2], X = TK[k], fd = !!(X && X.tab === 'f'), L = k ? vidList(k) : [], cur = L.find(x => x.n === n);
     if (!cur) { location.replace('#sharh'); return; }
-    // اسم المقطع: التأسيس = اسم الدرس · تدريب عبدالله = «تدريب النموذج 3» · سلمان = «شرح القسم 3»
+    // اسم المقطع: التأسيس = اسم الدرس · تدريب النماذج = «تدريب النموذج 3» · سلمان = «شرح القسم 3»
     const what = fd ? esc(cur.label) : X ? _T`تدريب ${esc(cur.label)}` : _T`شرح ${esc(cur.label)}`;
     document.title = (fd ? _T('التأسيس: ') + cur.label : X ? _T('تدريب ') + cur.label : _T('شرح ') + cur.label) + ' | Q-Guide';
     const i = L.indexOf(cur), W = lsGet(VW_LS, {}); let prev = L[i - 1], next = L[i + 1];
@@ -1892,9 +2478,11 @@
     if ((k === 'sf' || k === 'tf') && !prev) prev = vidList(k === 'sf' ? 'ss' : 'ts')[QR_S.length - 1];
     // 🧱 التأسيس: «📘 قواعد الدرس» في مذكرة التأسيس + رجعة لدروسه · التدريب والشرح: «حل النموذج/القسم»
     const tpH = X ? '#sharh-' + X.page + '/' + X.tab : '';
-    const hasQ = (k === 'af' || k === 'tb') && !isFree();   // 📝 الدرس له اختبار (دروس تأسيس اللفظي)
+    const qq = fqqId(k, n), hasQ = ((k === 'af' || k === 'tb') || (qq && !noFound())) && !isFree(), qH = qq ? '#fqq-' + qq : '#fq-' + n;   // 📝 الدرس له اختبار (تأسيس اللفظي · v182 تأسيس الكمي)
+    if (qq) FQQ_BACK = location.hash;
+    const lw = lwbFor(k, n, cur);   // 📘 v158: صفحات المذكرة اللي تخص هالمقطع (تنعرض تحته)
     const hasW = /^(ss|sf|ts|tf)$/.test(k) && !isFree() && !!(auth && auth.wbk) && !noFound();   // 📚 v123: اختبار كلمات درس تأسيس الكمي (بعد ما يشوفه، أو لو المقطع ما نزل)
-    const solve = fd ? (hasQ ? _T`<a class="btn sm gold" href="#fq-${n}">📝 اختبر فهمك</a>` : '') + _T`<a class="btn sm${hasQ ? ' ghost' : ''}" href="${X.wb(n)}">📘 قواعد الدرس</a><a class="btn sm ghost" href="${tpH}">🧱 دروس التأسيس</a>`
+    const solve = fd ? (hasQ ? _T`<a class="btn sm gold" href="${qH}">📝 اختبر فهمك</a>` : '') + (lw && lw.on ? _T`<button type="button" class="btn sm${hasQ ? ' ghost' : ''}" data-lwgo>📘 مذكرة الدرس ↓</button>` : _T`<a class="btn sm${hasQ ? ' ghost' : ''}" href="${X.wb(n)}">📘 قواعد الدرس</a>`) + _T`<a class="btn sm ghost" href="${tpH}">🧱 دروس التأسيس</a>`
       : k === 'at' ? _T`<a class="btn sm" href="#v${cur.m}${cur.q0 ? '@' + cur.q0 : ''}">✍️ حل أسئلة الجزء</a><a class="btn sm ghost" href="${tpH}">🏋️ التدريب</a>`   // 🏋️ v136: يفتح النموذج على أول سؤال في هالجزء
       : X ? _T`<a class="btn sm" href="#${X.sv}${n}">✍️ حل ${vLabel(X.sv, n)}</a><a class="btn sm ghost" href="${tpH}">🏋️ التدريب</a>` : _T`<a class="btn sm" href="#${k}${n}">✍️ حل ${vLabel(k, n)}</a>`;
     const teach = TEACHERS[X ? X.t : 0].name, sub = fd ? (k === 'ss' || k === 'ts' ? _T`المهارة ${n} من ${L.length}` : _T`الدرس ${n} من ${L.length}`) : k === 'at' ? _T`الجزء ${cur.p} من ${cur.of}` : X ? _T`${n} من ${L.length}` : `<bdi dir="ltr">${esc(cur.dur || '')}</bdi>`;
@@ -1913,16 +2501,17 @@
         <div class="wvbox" id="wvbox"><video id="wvv" playsinline preload="metadata" controlslist="nodownload noremoteplayback" disablepictureinpicture disableremoteplayback></video>
           <div class="vpc" id="vpc" hidden></div>
           <div class="wvmsg" id="wvmsg"><div class="spin"></div></div></div>
-        <p class="vp-keys" id="vpkeys" hidden><span aria-hidden="true">⌨️</span> ${_T('اختصارات المقطع:')} <b>K</b> ${_T('تشغيل وإيقاف')} · <b>← →</b> ${_T('خمس ثواني')} · <b>F</b> ${_T('ملء الشاشة')} · <b>M</b> ${_T('كتم الصوت')}</p>
+        <p class="vp-keys" id="vpkeys" hidden><span aria-hidden="true">⌨️</span> ${_T('اختصارات المقطع:')} <b>K</b> ${_T('تشغيل وإيقاف')} · <b>← →</b> ${_T('خمس ثواني')} · <b>F</b> ${_T('ملء الشاشة')} · <b>M</b> ${_T('كتم الصوت')} · <b>, .</b> ${_T('السرعة')} · <b>R</b> ${_T('السرعة العادية')}</p>
         <div class="wvbar"><div class="wvt"><b>${what}</b><span class="mut"><span class="wvteach">👨‍🏫 ${teach}</span> · ${sub}</span></div>
           <div class="wvact">${solve}${prev ? nav(prev, _T('‹ السابق')) : ''}${next ? nav(next, _T('التالي ›')) : ''}</div></div>
-        ${hasQ ? _T`<a class="wvq" id="wvq" href="#fq-${n}"${W[cur.key] && W[cur.key].w ? '' : ' hidden'}><span class="wvqi" aria-hidden="true">📝</span><span class="wvqx"><b>خلّصت الدرس؟ اختبر فهمك</b><small>12 سؤال قصير، وبعد كل سؤال شرحه والقاعدة اللي تخصه</small></span><span class="wvqg" aria-hidden="true">${EN ? '›' : '‹'}</span></a>` : ''}
+        ${hasQ ? _T`<a class="wvq" id="wvq" href="${qH}"${W[cur.key] && W[cur.key].w ? '' : ' hidden'}><span class="wvqi" aria-hidden="true">📝</span><span class="wvqx"><b>خلّصت الدرس؟ اختبر فهمك</b><small>${qq ? _T('10 أسئلة من أسئلة الدورة، وبعد كل سؤال حله والقاعدة اللي تخصه') : _T('12 سؤال قصير، وبعد كل سؤال شرحه والقاعدة اللي تخصه')}</small></span><span class="wvqg" aria-hidden="true">${EN ? '›' : '‹'}</span></a>` : ''}
         ${hasW ? wdLesCard(k, n, !!(W[cur.key] && W[cur.key].w)) : ''}
+        ${lw ? lwbBox(lw) : ''}
         ${cmOk ? cmBox() : ''}
         <div class="wvhead">${head}</div>
         <div class="wvlist">${(k === 'at' ? L.filter(x => x.m === cur.m) : L).map(li).join('')}</div>
       </main>`;
-    bindCtl(); window.scrollTo({ top: 0 }); if (cmOk) cmInit(cur.key);
+    bindCtl(); window.scrollTo({ top: 0 }); if (cmOk) cmInit(cur.key); if (lw) lwbInit(lw);
     if (fr) { bindSub(app); app.querySelectorAll('[data-lock]').forEach(b => b.addEventListener('click', () => { try { $('#wvv').pause(); } catch (e) {} })); }   // 🆓 نافذة الاشتراك فوق المقطع: نوقّفه
     const box = $('#wvbox'), v = $('#wvv'), msg = $('#wvmsg');
     const say = (t, link) => { msg.innerHTML = `<div class="wvm">${t}${link || ''}</div>`; msg.hidden = false; };
@@ -1944,19 +2533,21 @@
     const st = () => { const A = lsGet(VW_LS, {}); return A[cur.key] || {}; };
     const put = o => { const A = lsGet(VW_LS, {}); A[cur.key] = Object.assign(A[cur.key] || {}, o); lsSet(VW_LS, A); };
     let st0w = st().w ? 1 : 0;   // شافه كامل قبل؟ (أول مرة يكمله: يروح لحسابه)
-    const saveT = () => { if (!v.duration || !isFinite(v.duration)) return; const t = v.currentTime, done = t / v.duration > .9; put(Object.assign({ t: done ? 0 : Math.floor(t) }, done ? { w: 1 } : {}));
+    const saveT = () => { if (!v.duration || !isFinite(v.duration)) return; const t = vT(v), done = (v._cutEnd ? 1 : vT(v) / (vD(v) || 1)) > .9; put(Object.assign({ t: done ? 0 : Math.floor(t) }, done ? { w: 1 } : {}));   // ✂️ «شاهدته» على المدة بعد القص (v174: put رجع قبل التعليق)
       if (done) { const a = document.querySelector('.wvi.on'); if (a && !a.classList.contains('ok')) { a.classList.add('ok'); a.querySelector('small').textContent = _T('✓ شاهدته'); } const q = $('#wvq'); if (q) q.hidden = false; const lq = $('#wvlq'); if (lq) lq.hidden = false; if (!st0w) { st0w = 1; skillsPushSoon(3000); } } };
     VID.sv = setInterval(saveT, 5000); v.onpause = saveT; v.onended = saveT;
     let want = st().t || 0;
-    v.onloadedmetadata = () => { msg.hidden = true; if (want > 10 && want < v.duration - 5) v.currentTime = want; want = 0; };
-    v.onerror = () => { if (!VID || VID.v !== v) return; if (VID.tries < 2) { VID.tries++; want = Math.floor(v.currentTime || want); load(); } else say(_T('تعذّر تشغيل المقطع. تأكد من النت وحدّث الصفحة.')); };
+    v.onloadedmetadata = () => { msg.hidden = true; if (v._sw) return;   // 🎬 v175: أول ملف بس (التبديل بين ملفات اللقطات يكمّل لحاله)
+      if (!v._st) { v._st = 1; vsReady(v); if (want > 10 && want < vD(v) - 5) vGo(v, want); else if (v._seq) vGo(v, 0); want = 0; } vcFix(v); };
+    v.onerror = () => { if (!VID || VID.v !== v) return; if (VID.tries < 2) { VID.tries++; want = Math.floor(vT(v) || want); load(); } else say(_T('تعذّر تشغيل المقطع. تأكد من النت وحدّث الصفحة.')); };
     const load = async () => {
       let r; try { r = await api({ op: 'vid_url', session: auth.session, v: cur.key }); } catch (e) { r = null; }
       if (!VID || VID.v !== v) return;
       if (r && r.error === 'missing') { soon(fd ? _T('الدرس هذا ينزل قريباً.') : X ? _T('التدريب هذا ينزل قريباً.') : _T('المقطع هذا ينزل للموقع قريباً. لين ينزل، حل أسئلته وشرح كل سؤال مع المرشد الذكي.')); return; }
-      if (r && r.error === 'pkg') { auth.plan = 'train'; lsSet(LS.auth, auth); say(esc(r.msg || '')); upDlg(what); return; }   // 📦 باقته «التدريب»: الدرس من التأسيس
+      if (r && r.error === 'pkg') { auth.plan = 'train'; lsSet(LS.auth, auth); say(esc(r.msg || '')); upDlg(what); return; }   // 📦 باقته «التدريب والمحاكيات»: الدرس من التأسيس
       if (!r || !r.ok) { say(esc((r && r.msg) || _T('تعذّر تشغيل المقطع. تأكد من النت وحدّث الصفحة.'))); return; }
-      v.src = r.url; v.load();
+      v._cut = r.cut || null; v._srcs = Object.assign({}, r.src || {}, { '': r.url }); v._seq = vsMake(v._cut, v._srcs); v._pi = 0; v._sw = null; v._st = 0; v._cutEnd = 0; vsKill(v);   // 🎬 v175 المونتاج
+      v._cur = v._seq ? v._seq[0][0] : ''; v.src = v._srcs[v._cur]; v.load();
     };
     load();
   }
@@ -1964,7 +2555,7 @@
   // ---------- 💬 تعليقات مقاطع المدرسين — v113، طلب المالك 16 نوفمبر 2026: «خانة تعليقات بالموقع في مقاطع التأسيس والتدريب عند كل معلم» ----------
   // تحت كل مقطع (#watch-…): المشترك يكتب سؤاله أو تعليقه، مدرس المقطع يرد (شارة «المدرس»)، والفريق يرد باسم «فريق Q-Guide».
   // يحذف: صاحب التعليق، ومدرس المقطع، والمالك (في كل المقاطع). الخادم: cm_list {v, before?} · cm_add {v, x, p?} · cm_del {id} (q-guide-api/src/comments.js)
-  // الزائر ما يشوفها (المقاطع مقفلة عليه)، وصاحب باقة «التدريب» ما يشوف تعليقات دروس التأسيس.
+  // الزائر ما يشوفها (المقاطع مقفلة عليه)، وصاحب باقة «التدريب والمحاكيات» ما يشوف تعليقات دروس التأسيس.
   const CM_MAX = 1000, CM_TOP = 3, CM_GO = 'qg_cm_go';   // CM_TOP = كم تعليق يطلع قبل «عرض كل التعليقات» · CM_GO = تعليق نفتح عليه (من قائمة المدرس)
   let CM = null;   // {v, items, more, n, can: {post, mod}, me: {n, a, r, t}, all, rp = الرد مفتوح تحت هالتعليق, rpx = نص الرد}
   const cmLen = s => [...String(s || '').trim()].length;
@@ -2086,38 +2677,37 @@
   // ---------- 👨‍🏫 الشرح والمدرسين: كل مدرس له صفحة بقسمين — 🧱 التأسيس و🏋️ التدريب ----------
   const TEACHERS = [
     { id: 'salman', name: _T('سلمان الفرج'), s: ['q', 'v'], on: 1, href: '#sharh-salman', note: _T('تأسيس وتدريب') },
-    { id: 'abdullah', name: _T('عبدالله الشمراني'), s: ['v'], on: 1, href: '#sharh-abdullah', note: _T('تأسيس وتدريب') },
+    { id: 'x', name: '', s: ['v'], on: 0, hide: 1 },   // v181: المدرس انشال (مكانه باقي عشان أرقام t)
     { id: 'talal', name: _T('طلال وايل'), s: ['q', 'v'], on: 1, href: '#sharh-talal', note: _T('تأسيس وتدريب') },
   ];
   const SUBJ = { q: _T('الكمي'), v: _T('اللفظي') };
   function renderSharh() {
     document.title = _T('الشرح والمدرسين | Q-Guide');
-    // بطاقة المدرس اللي له صفحة: رابط لصفحته (التأسيس والتدريب)
+    // بطاقة المدرس اللي له صفحة: رابط لصفحته (التأسيس الكمي واللفظي + التدريب)
     const tcard = t => { const tag = t.href ? 'a' : 'div';
       return `<${tag} class="tch${t.on ? ' on' : ' soon'}${t.href ? ' go' : ''}"${t.href ? ` href="${t.href}"` : ''}><span class="tav" aria-hidden="true">${t.name[0]}</span>
       <span class="ttx"><b>${t.name}</b><span>${t.s.length > 1 ? _T('الكمي واللفظي') : SUBJ[t.s[0]]}${t.note ? ' · ' + t.note : ''}</span></span><span class="tst">${t.href ? _T('افتح ‹') : t.on ? _T('✓ موجود') : _T('⏳ قريباً')}</span></${tag}>`; };
     app.innerHTML = topbar(_T`<span class="ttl">👨‍🏫 الشرح والمدرسين</span><span class="sp"></span>`, _T`<a class="ib" href="#" title="الرئيسية">→</a>`) +
       _T`<main class="wrap sharh">
-        <div class="hero"><div><h1>الشرح والمدرسين</h1><p>كل مدرس له صفحة فيها قسمين: 🧱 التأسيس يبدأ معك من القواعد، و🏋️ التدريب يشرح لك الأسئلة. ${salOn() ? _T('سلمان الفرج للكمي واللفظي، وعبدالله الشمراني للفظي.') : _T('طلال وايل للكمي واللفظي، وعبدالله الشمراني للفظي.')}</p></div></div>
-        <div class="tchs">${TEACHERS.filter(t => t.id !== 'salman' || salOn()).map(tcard).join('')}</div></main>`;   // 🙈 v137: بطاقة سلمان للمشترك والمالك بس
+        <div class="hero"><div><h1>الشرح والمدرسين</h1><p>كل مدرس له صفحة فيها قسمين: 🧱 التأسيس يبدأ معك من القواعد، و🏋️ التدريب يشرح لك الأسئلة. ${salOn() ? _T('سلمان الفرج وطلال وايل للكمي واللفظي.') : _T('طلال وايل للكمي واللفظي.')}</p></div></div>
+        <div class="tchs">${TEACHERS.filter(t => !t.hide && (t.id !== 'salman' || salOn())).map(tcard).join('')}</div></main>`;   // 🙈 v137: بطاقة سلمان للمشترك والمالك بس
     bindCtl(); window.scrollTo({ top: 0 });
   }
-  // 👨‍🏫 صفحة المدرس (سلمان الفرج · عبدالله الشمراني): قسمين — 🧱 التأسيس (دروس داخل الموقع لكل المشتركين) و🏋️ التدريب
+  // 👨‍🏫 صفحة المدرس (سلمان الفرج · طلال وايل): قسمين — 🧱 التأسيس (دروس داخل الموقع لكل المشتركين) و🏋️ التدريب
   //    سلمان: التأسيس = دروس «قواعد الكمي» الـ24 (sf) · التدريب = شرح الأقسام والنماذج (يوتيوب أو داخل الموقع مثل قبل)
-  //    عبدالله: التأسيس = 4 دروس اللفظي (af) · التدريب = النماذج الـ14 (at)
   const TP = {
     salman: { t: 0, ls: 'qg_tp_sal', fk: 'sf', fn: QR_S.length + QR_L.length, pre: QR_S.length, wb: 'tq', ft: _T('تأسيس الكمي'), desc: _T('مدرس الكمي واللفظي. يأسّسك في قواعد الكمي درس درس، ويشرح لك أقسام الكمي ونماذج اللفظي.') },
-    // 👨‍🏫 طلال وايل: تأسيس الكمي (نفس دروس سلمان: ts + tf) + تأسيس اللفظي (نفس دروس عبدالله: tb، ومعها اختباراتها) · التدريب: أقسام الكمي tq + نماذج اللفظي tm
+    // 👨‍🏫 طلال وايل: تأسيس الكمي (نفس دروس سلمان: ts + tf) + تأسيس اللفظي (tb، ومعها اختباراتها) · التدريب: أقسام الكمي tq + نماذج اللفظي tm
     talal: { t: 2, ls: 'qg_tp_tal', fk: 'tf', fn: QR_S.length + QR_L.length + ABD.found.length, pre: QR_S.length, wb: 'tq', ft: _T('التأسيس'), desc: _T('مدرس الكمي واللفظي. يأسّسك في قواعد الكمي واللفظي درس درس، ويدرّبك على أقسام الكمي ونماذج اللفظي.') },
     abdullah: { t: 1, ls: 'qg_tp_abd', fk: 'af', fn: ABD.found.length, wb: 'tv', quiz: 1, ft: _T('تأسيس اللفظي'), desc: _T('مدرس اللفظي. يبدأ معك من الأساس بطريقة حل كل نوع من أسئلة اللفظي الأربعة، وبعدها يدرّبك على النماذج.') },
   };
   function renderTeach(id, tabHint) {
     const C = TP[id], t = TEACHERS[C.t]; document.title = t.name + ' | Q-Guide';
-    const W = lsGet(VW_LS, {}), free = isFree(), adm = auth.role === 'admin', seen = k => W[k] && W[k].w, pkl = noFound();   // 📦 pkl = باقته «التدريب»: التأسيس مقفل (يفتح نافذة الترقية)
+    const W = lsGet(VW_LS, {}), free = isFree(), adm = auth.role === 'admin', seen = k => W[k] && W[k].w, pkl = noFound();   // 📦 pkl = باقته «التدريب والمحاكيات»: التأسيس مقفل (يفتح نافذة الترقية)
     const fkeys = id === 'talal' ? QR_S.map((_, i) => 'ts:' + (i + 1)).concat(QR_L.map((_, i) => 'tf:' + (i + 1)), ABD.found.map(n => 'tb:' + n))
       : Array.from({ length: C.fn }, (_, i) => C.pre ? (i < C.pre ? 'ss:' + (i + 1) : C.fk + ':' + (i - C.pre + 1)) : C.fk + ':' + (i + 1)), fUp = fkeys.filter(vidHas).length, fSeen = fkeys.filter(seen).length;
     // حالة كل درس: الزائر 🔒 (يفتح نافذة الاشتراك) · شاهده ✓ · انرفع ▶ · ما انرفع ⏳
-    // 📝 اختبار الدرس (دروس عبدالله): زر جنب كل درس فيه أفضل نتيجة للطالب
+    // 📝 اختبار الدرس (دروس تأسيس اللفظي): زر جنب كل درس فيه أفضل نتيجة للطالب
     const quiz = (n, on = C.quiz) => { if (!on) return ''; const B = fqBest(n);
       if (free) return _T`<button type="button" class="tlq lock" data-lock="اختبارات التأسيس" data-pk="full"><span class="tlqi" aria-hidden="true">📝</span><span class="tlqx"><b>اختبار الدرس</b><small>🔒 للمشتركين</small></span></button>`;
       if (pkl) return _T`<button type="button" class="tlq lock" data-up="اختبارات التأسيس"><span class="tlqi" aria-hidden="true">📝</span><span class="tlqx"><b>اختبار الدرس</b><small>🔒 باقة التأسيس</small></span></button>`;
@@ -2129,7 +2719,9 @@
       if (pkl) return _T`<button type="button" class="tle lock" data-up="${C.ft}">${body}<span class="tls">🔒 باقة التأسيس</span></button>`;
       if (!has) return _T`<div class="tle soon" aria-disabled="true">${body}<span class="tls">⏳ قريباً</span></div>`;
       return _T`<a class="tle${w ? ' ok' : ''}" href="#watch-${fk}${n}">${body}<span class="tls">${w ? _T('✓ شاهدته') : _T('▶ شاهد الدرس')}</span></a>`; };
-    const lesson = (n, fk) => C.quiz || fk === 'tb' ? `<div class="tlw">${lesson0(n, fk)}${quiz(n, 1)}</div>` : lesson0(n, fk);   // تأسيس اللفظي: كل درس معه اختباره
+    const lesson = (n, fk) => C.quiz || fk === 'tb' ? `<div class="tlw">${lesson0(n, fk)}${quiz(n, 1)}</div>`
+      : fqqId(fk, n) ? `<div class="tlw tlwc">${lesson0(n, fk)}${fqqBtn(fqqId(fk, n), free, pkl)}</div>` : lesson0(n, fk);   // 📝 v182: درس تأسيس الكمي معه اختباره
+    FQQ_BACK = '#sharh-' + id + '/f';   // تأسيس اللفظي: كل درس معه اختباره
     const unitH = (no, u) => `<h3 class="tpu"><span class="tpun" aria-hidden="true">${no}</span>${EN ? u[1] : u[0]}<small>${EN ? 'Unit ' + no : _T`الوحدة ${no}`}</small></h3>`;
     const qUnits = (sk, lk) => unitH(0, QR_S_U) + `<div class="tles">${QR_S.map((x, i) => lesson(i + 1, sk)).join('')}</div>` + QR_U.map((u, ui) => unitH(ui + 1, u) + `
           <div class="tles">${QR_L.map((x, i) => x[3] === ui + 1 ? lesson(i + 1, lk) : '').join('')}</div>`).join('');
@@ -2138,16 +2730,16 @@
       : id === 'talal' ? _T`<h3 class="tsub">📐 الكمي <small>${qN}</small></h3>` + qUnits('ts', 'tf') + _T`<h3 class="tsub">📖 اللفظي <small>4 دروس</small></h3>` + `<div class="tles wq">${ABD.found.map(n => lesson(n, 'tb')).join('')}</div>`
       : `<div class="tles${C.quiz ? ' wq' : ''}">${ABD.found.map(n => lesson(n)).join('')}</div>`;
     const pct = Math.round(fSeen * 100 / C.fn), fN = C.pre ? (EN ? C.pre + ' skills + ' + (C.fn - C.pre) + ' lessons' : C.pre + ' مهارات و' + (C.fn - C.pre) + ' درس') : EN ? enN(C.fn, 'lesson', 'lessons') : C.fn + (C.fn <= 10 ? ' دروس' : ' درس');   // i18n:skip
-    const fUpg = pkl ? _T`<div class="tpup"><span class="tpup-i" aria-hidden="true">🔒</span><div class="tpup-t"><b>التأسيس ضمن باقة «التأسيس والتدريب»</b><span>باقتك الحين «التدريب». رقّها وتنفتح لك دروس التأسيس واختباراتها ومذكرتا التأسيس.</span></div><button type="button" class="btn gold sm" data-up="${C.ft}">⬆️ رقّ باقتك</button></div>` : '';
+    const fUpg = pkl ? _T`<div class="tpup"><span class="tpup-i" aria-hidden="true">🔒</span><div class="tpup-t"><b>التأسيس ضمن باقة «التأسيس الكمي واللفظي + التدريب»</b><span>باقتك الحين «التدريب والمحاكيات». رقّها وتنفتح لك دروس التأسيس واختباراتها ومذكرتا التأسيس.</span></div><button type="button" class="btn gold sm" data-up="${C.ft}">⬆️ رقّ باقتك</button></div>` : '';
     const fSoon = pkl ? '' : !fUp && !adm ? _T`<div class="tpsoon"><b>⏳ التأسيس ينزل قريباً</b><span>${t.name} يشرح ${C.ft} درس درس (${fN}). لين ينزل، ابدأ من <a href="#wb-${C.wb}">مذكرة التأسيس</a>.</span></div>` : '';
     const WBS = id === 'talal' ? [['tq', _T('📘 مذكرة الكمي')], ['tv', _T('📘 مذكرة اللفظي')]] : [[C.wb, _T('📘 مذكرة التأسيس')]];   // طلال: مذكرتا التأسيس
     const wbBtn = ([w, lab]) => free ? `<button type="button" class="btn sm ghost" data-lock="${C.ft}" data-pk="full">${lab} 🔒</button>` : pkl ? `<button type="button" class="btn sm ghost" data-up="${C.ft}">${lab} 🔒</button>` : `<a class="btn sm ghost" href="#wb-${w}">${lab}</a>`;
     const fBar = _T`<div class="tpbar"><div class="tpbt"><b>${C.ft}</b><span>${free || pkl ? (id === 'salman' ? _T`${fN}: كل قواعد الكمي من الأساس` : id === 'talal' ? _T`${fN}: قواعد الكمي واللفظي من الأساس` : _T('4 دروس: طريقة حل كل نوع من أسئلة اللفظي')) : fSeen ? _T`شاهدت ${fSeen} من ${C.fn}` : fUp ? _T('ابدأ بالدرس الأول، وكل درس يجهّزك لنوع من الأسئلة') : _T`${fN} بنفس ترتيب مذكرة التأسيس`}</span></div>
       ${free || pkl || !fUp ? '' : `<i class="pg" aria-hidden="true"><span style="width:${pct}%"></span></i>`}${WBS.length > 1 ? `<span class="tpwbs">${WBS.map(wbBtn).join('')}</span>` : wbBtn(WBS[0])}</div>`;
-    // 🏋️ التدريب — سلمان: الأقسام والنماذج · عبدالله: النماذج الـ14 داخل الموقع (at)
+    // 🏋️ التدريب — سلمان: الأقسام والنماذج · طلال: الأقسام والنماذج داخل الموقع
     let tN, tPane;
     if (id === 'salman') {
-      const item = (k, n) => { const y = ytFor(k + n); if (!y) return ''; const w = seen(k + ':' + n), lab = vLabel(k, n);   // 🎬 داخل الموقع بس (مثل بطاقات عبدالله وطلال)
+      const item = (k, n) => { const y = ytFor(k + n); if (!y) return ''; const w = seen(k + ':' + n), lab = vLabel(k, n);   // 🎬 داخل الموقع بس (مثل بطاقات طلال)
         if (free && !freeVid(k + ':' + n)) return _T`<button type="button" class="wvi lock" data-lock="${k === 'q' ? _T('شرح أقسام الكمي') : _T('شرح نماذج اللفظي')}"><b>${lab}</b><small>🔒 للمشتركين</small></button>`;
         if (free) return `<a class="wvi${w ? ' ok' : ''}" href="${y.url}"><b>${lab}</b><small>${w ? _T('✓ شاهدته') : `▶ <bdi dir="ltr">${esc(y.dur || '')}</bdi> · <span class="wvfree">${_T('مجاني')}</span>`}</small></a>`;   // 🆓 شرح القسم 1 للزائر
         if (y.soon && !adm) return _T`<div class="wvi dis" aria-disabled="true"><b>${lab}</b><small>⏳ قريباً</small></div>`;
@@ -2175,11 +2767,11 @@
         return _T`<a class="wvi${w ? ' ok' : ''}" href="#watch-at${x.n}"><b>${lab}</b><small>${w ? _T('✓ شاهدته') : _T('▶ شاهد التدريب')}</small></a>`; };
       const mod = n => { const ps = ABD_P.filter(x => x.m === n); return `<h3 class="tsub">${vLabel('v', n)} <small>${abdN(ps.length)}</small></h3><div class="wvlist tpmods">${ps.map(prt).join('')}</div>`; };
       tN = EN ? enN(ABD.models, 'model', 'models') : ABD.models + ' نموذج';   // i18n:skip
-      tPane = (!tUp && !adm ? _T`<div class="tpsoon"><b>⏳ التدريب ينزل قريباً</b><span>تدريب الأستاذ عبدالله على النماذج الـ14.${salOn() ? _T` لين ينزل، شرح النماذج موجود عند <a href="#sharh-salman/t">سلمان الفرج</a>.` : ''}</span></div>` : '')
+      tPane = (!tUp && !adm ? _T`<div class="tpsoon"><b>⏳ التدريب ينزل قريباً</b><span>التدريب على النماذج الـ14.${salOn() ? _T` لين ينزل، شرح النماذج موجود عند <a href="#sharh-salman/t">سلمان الفرج</a>.` : ''}</span></div>` : '')
         + Array.from({ length: ABD.models }, (_, i) => mod(i + 1)).join('');
     }
     // القسم: من الرابط (/f أو /t) · وإلا آخر واحد فتحه · وإلا التأسيس (سلمان: التدريب لين ينزل تأسيسه)
-    const last = lsGet(C.ls, ''); let tab = tabHint || (pkl ? 't' : last === 'f' || last === 't' ? last : id === 'salman' && !fUp ? 't' : 'f');   // 📦 باقة «التدريب»: يفتح على التدريب
+    const last = lsGet(C.ls, ''); let tab = tabHint || (pkl ? 't' : last === 'f' || last === 't' ? last : id === 'salman' && !fUp ? 't' : 'f');   // 📦 باقة «التدريب والمحاكيات»: يفتح على التدريب
     app.innerHTML = topbar(_T`<span class="ttl">👨‍🏫 ${t.name}</span><span class="sp"></span>`, _T`<a class="ib" href="#sharh" title="المدرسين">→</a>`) +
       _T`<main class="wrap sharh tpage">
         <div class="tphead"><span class="tav" aria-hidden="true">${t.name[0]}</span>
@@ -2198,7 +2790,7 @@
   }
 
 
-  // ---------- 📝 اختبارات دروس التأسيس (#fq-1…#fq-4): اختبار قصير لكل درس من دروس تأسيس اللفظي (عبدالله الشمراني) ----------
+  // ---------- 📝 اختبارات دروس التأسيس (#fq-1…#fq-4): اختبار قصير لكل درس من دروس تأسيس اللفظي ----------
   // 12 سؤال لكل درس: «فهمت الطريقة؟» (بالعربي) + تطبيق بنفس شكل أسئلة قياس. بعد كل إجابة: القاعدة اللي تخص السؤال وشرحه.
   // النتيجة: وش تراجع (قواعد الأسئلة اللي غلط فيها) + الدرس والقواعد والتدريب. البيانات p/data/fqN.bin (المولّد الخاص found_quiz.py).
   // أفضل نتيجة تنحفظ على الجهاز (qg_fq) وتتزامن مع حسابه، وتنرسل للخادم (result: set = fqN) عشان المرشد والمالك يشوفونها.
@@ -2208,14 +2800,14 @@
   const fqName = n => EN ? ABD.en[n] : PART_AR[n];
   function fqMerge(rem) {
     if (!rem || typeof rem !== 'object') return; const L = fqGet(); let ch = false;
-    for (const k in rem) { const r = rem[k], l = L[k]; if (!/^[1-4]$/.test(k) || !r || !r.n) continue;
+    for (const k in rem) { const r = rem[k], l = L[k]; if (!/^([1-4]|s[1-5]|l(0[1-9]|1\d|2[0-4]))$/.test(k) || !r || !r.n) continue;   // v182: + تأسيس الكمي
       if (!l || (r.at || 0) > (l.at || 0) || (r.best || 0) > (l.best || 0)) {
         const newer = !l || (r.at || 0) >= (l.at || 0);
         L[k] = { n: r.n, best: Math.max(r.best || 0, (l && l.best) || 0), last: newer ? r.last : l.last, at: Math.max(r.at || 0, (l && l.at) || 0), tries: Math.max(r.tries || 0, (l && l.tries) || 0) }; ch = true; } }
     if (ch) lsSet(FQ_LS, L);
   }
   let FQ = null;   // {n, set, i, a: [{s, c, ms}], sel, tq}
-  const fqTop = (n, right) => topbar(_T`<span class="ttl">📝 اختبار ${esc(fqName(n))}</span><span class="sp"></span>${right || ''}`, _T`<a class="ib" href="#sharh-abdullah/f" title="دروس التأسيس">→</a>`);
+  const fqTop = (n, right) => topbar(_T`<span class="ttl">📝 اختبار ${esc(fqName(n))}</span><span class="sp"></span>${right || ''}`, _T`<a class="ib" href="#sharh-talal/f" title="دروس التأسيس">→</a>`);
   async function renderFq(n) {
     document.title = _T('اختبار الدرس: ') + fqName(n) + ' | Q-Guide';
     app.innerHTML = fqTop(n) + '<main class="wrap fq" id="fqw"><div class="center"><div class="spin" style="margin:0 auto"></div></div></main>'; bindCtl();
@@ -2250,7 +2842,7 @@
     const q = con ? (EN && it.qe ? it.qe : it.q) : it.q, opts = con ? (EN && it.oe ? it.oe : it.opts) : it.opts, arq = con && !(EN && it.qe);
     const stem = con ? `<p class="txt${arq ? ' fqar' : ' ltr'}">${esc(q)}</p>`
       : `<p class="txt ltr${n === 1 ? ' fqana' : ''}">${n === 3 ? fqMark(q, opts) : esc(q).replace(/_{4,}/g, '<span class="fqb" aria-label="blank"></span>')}</p>`;
-    const pass = it.p && set.passage ? _T`<div class="pass fqpass"><div class="ph"><span>📄 القطعة: <bdi dir="ltr">${esc(set.passage.title)}</bdi></span></div><div class="pb">${set.passage.text.split(/\n\n+/).map((p, k) => `<p><sup>${k + 1}</sup> ${esc(p)}</p>`).join('')}</div></div>` : '';
+    const pass = it.p && set.passage ? _T`<div class="pass fqpass"><div class="ph"><span>📄 القطعة: <bdi dir="ltr">${esc(set.passage.title)}</bdi></span></div><div class="pb">${pmWrap(set.passage.text, esc).split(/\n\n+/).map((p, k) => `<p><sup>${k + 1}</sup> ${p}</p>`).join('')}</div></div>` : '';
     const two = !arq && opts.every(o => o.length <= 28);
     $('#fqw').innerHTML = pass + _T`<div class="q fqq"><div class="hd"><span class="n">سؤال ${i + 1}<small>من ${N}</small></span><span class="tag">${con ? _T('🧠 فهم الطريقة') : _T('✍️ تطبيق')}</span></div>
         ${n === 3 && !con ? _T('<p class="fqins">اختر الكلمة اللي ما تناسب معنى الجملة:</p>') : ''}${stem}
@@ -2296,13 +2888,139 @@
         <p class="fqrp">${pass ? _T`فهمت طريقة حل ${esc(fqName(n))}. الحين طبّقها على أسئلة الدورة.` : mid ? _T('راجع القواعد اللي تحت، وأعد الاختبار وتشوف الفرق.') : _T('شاهد الدرس مرة ثانية وركّز على القواعد اللي تحت، وبعدها أعد الاختبار.')}${prev && correct > prev.best ? _T` <b class="fqup">تحسّنت عن أفضل نتيجة لك (<bdi dir="ltr">${prev.best}/${prev.n}</bdi>) 📈</b>` : ''}</p>
         ${R.length ? _T`<div class="fqrv"><h3>📌 وش تراجع</h3><ul>${R.map(r => _T`<li><b>${esc(r.t)}</b><small>${r.q.length === 1 ? _T`سؤال ${r.q[0]}` : _T`الأسئلة ${r.q.join(EN ? ', ' : '، ')}`}</small></li>`).join('')}</ul></div>` : ''}
         <div class="fqa c">${pass ? _T`<a class="btn gold" href="#t-${topic}">🏋️ تدرّب على أسئلة ${esc(fqName(n))}</a>` : _T`<a class="btn gold" href="#watch-af${n}">🎬 شاهد الدرس</a>`}<a class="btn ghost" href="#wb-tv@${TV_PAGE[n]}">📘 قواعد الدرس</a><button type="button" class="btn ghost" id="fqag">🔁 أعد الاختبار</button></div>
-        ${nx ? _T`<a class="fqnext" href="${pass ? '#watch-af' + nx : '#fq-' + nx}"><span>${pass ? _T('الدرس التالي') : _T('اختبار الدرس التالي')}</span><b>${esc(fqName(nx))}</b>${nb ? `<small><bdi dir="ltr">${nb.best}/${nb.n}</bdi></small>` : ''}<span aria-hidden="true">${EN ? '›' : '‹'}</span></a>` : pass ? _T`<a class="fqnext" href="#sharh-abdullah/t"><span>خلّصت دروس التأسيس</span><b>ابدأ التدريب على النماذج</b><span aria-hidden="true">${EN ? '›' : '‹'}</span></a>` : ''}
+        ${nx ? _T`<a class="fqnext" href="${pass ? '#watch-af' + nx : '#fq-' + nx}"><span>${pass ? _T('الدرس التالي') : _T('اختبار الدرس التالي')}</span><b>${esc(fqName(nx))}</b>${nb ? `<small><bdi dir="ltr">${nb.best}/${nb.n}</bdi></small>` : ''}<span aria-hidden="true">${EN ? '›' : '‹'}</span></a>` : pass ? _T`<a class="fqnext" href="#sharh-talal/t"><span>خلّصت دروس التأسيس</span><b>ابدأ التدريب على النماذج</b><span aria-hidden="true">${EN ? '›' : '‹'}</span></a>` : ''}
         <details class="fqall"><summary>راجع إجاباتك (${N})</summary><ol>${set.items.map((it, k) => { const x = a[k] || {}, o = it.c && EN && it.oe ? it.oe : it.opts, q = it.c && EN && it.qe ? it.qe : it.q;
           return `<li class="${x.c ? 'ok' : 'bad'}"><p class="${it.c && !(EN && it.qe) ? 'fqar' : 'ltr'}">${esc(q)}</p><span class="fqmy">${x.c ? '✓' : '✕'} <bdi${it.c && !(EN && it.oe) ? '' : ' dir="ltr"'}>${esc(o[x.s] != null ? o[x.s] : '—')}</bdi></span>${x.c ? '' : `<span class="fqright">✓ <bdi${it.c && !(EN && it.oe) ? '' : ' dir="ltr"'}>${esc(o[it.ans])}</bdi></span>`}</li>`; }).join('')}</ol></details>
       </section></main>`;
     bindCtl(); window.scrollTo({ top: 0 });
     $('#fqag').onclick = () => { FQ = { n, set, a: [], sel: null, tq: 0 }; fqShow(0); };
     if (pass && !RM()) confetti();
+  }
+  // ---------- 📝 v182 اختبارات دروس تأسيس الكمي (#fqq-s1…s5 · #fqq-l01…l24) — المالك 11 ديسمبر 2026: «ابيك تسوي اختبار لكل درس في التأسيس يختبر الطالب» ----------
+  //   10 أسئلة لكل درس، بنفس شكل اختبارات تأسيس اللفظي. القائمة من الخادم (op fqq، باقة التأسيس): l = أرقام أسئلة من بنك الدورة، والسؤال نفسه
+  //   (صورته وخياراته ومفتاحه وشرحه) من ملفات الأقسام المشفّرة (loadSet) فما يتغيّر فيه شي · s = أسئلة الوحدة 0 من كتاب الكمي.
+  //   بعد كل إجابة: القاعدة + الحل المكتوب + «اشرح لي أكثر» (المساعد، لأسئلة البنك). النتيجة: وش تراجع + راجع أي سؤال بحله + أعد الاختبار.
+  //   أفضل نتيجة في qg_fq بمفتاح الدرس (s1 / l14) وتتزامن مع حسابه، وللخادم result set = fq + الدرس (المرشد والمالك يشوفونها).
+  const FQQ_RE = /^(s[1-5]|l(0[1-9]|1\d|2[0-4]))$/, FQQ_C = {};
+  const fqqId = (k, n) => /^(ss|ts)$/.test(k) ? 's' + n : /^(sf|tf)$/.test(k) ? 'l' + String(n).padStart(2, '0') : '';
+  const fqqR = id => id[0] === 's' ? QR_S[+id.slice(1) - 1] : QR_L[+id.slice(1) - 1];
+  const fqqName = id => { const r = fqqR(id); return r ? (EN ? r[1] : r[0]) : id; };
+  const fqqOk = b => !!(b && b.n && b.best >= Math.ceil(b.n * .8));   // ينجح بـ 8 من 10
+  const fqqAll = () => QR_S.map((_, i) => 's' + (i + 1)).concat(QR_L.map((_, i) => 'l' + String(i + 1).padStart(2, '0')));
+  const fqqRule = (T, n) => { const r = T && T.rules[n - 1]; return r ? _T`القاعدة ${n}: ` + (EN ? r[1] : r[0]) : ''; };
+  const fqqLab = o => String(o == null ? '' : o).replace(/^[A-D]\)\s*/, '');
+  const fqqVid = id => { const sal = /salman|watch-s[sf]/.test(FQQ_BACK), s = id[0] === 's'; return (sal ? (s ? 'ss' : 'sf') : (s ? 'ts' : 'tf')) + ':' + (+id.slice(1)); };
+  let FQQ = null, FQQ_LAST = null, FQQ_BACK = '#sharh-talal/f';   // FQQ_BACK: صفحة المدرس أو مقطع الدرس اللي جا منه
+  // زر «اختبار الدرس» جنب كل درس في صفحة المدرس (تحت الدرس، عشان الشبكة عمودين)
+  function fqqBtn(id, free, pkl) {
+    if (free) return _T`<button type="button" class="tlq lock" data-lock="اختبارات التأسيس" data-pk="full"><span class="tlqi" aria-hidden="true">📝</span><span class="tlqx"><b>اختبار الدرس</b><small>🔒 للمشتركين</small></span></button>`;
+    if (pkl) return _T`<button type="button" class="tlq lock" data-up="اختبارات التأسيس"><span class="tlqi" aria-hidden="true">📝</span><span class="tlqx"><b>اختبار الدرس</b><small>🔒 باقة التأسيس</small></span></button>`;
+    const B = fqBest(id), ok = fqqOk(B);
+    return _T`<a class="tlq${B ? (ok ? ' ok' : ' mid') : ''}" href="#fqq-${id}"><span class="tlqi" aria-hidden="true">${ok ? '✓' : '📝'}</span><span class="tlqx"><b>اختبار الدرس</b><small>${B ? _T`أفضل نتيجة لك <bdi dir="ltr">${B.best}/${B.n}</bdi>` : _T('10 أسئلة تتأكد فيها من فهمك')}</small></span></a>`;
+  }
+  const fqqTop = (id, right) => topbar(_T`<span class="ttl">📝 اختبار ${esc(fqqName(id))}</span><span class="sp"></span>${right || ''}`, `<a class="ib" href="${FQQ_BACK}" title="${_T('دروس التأسيس')}">→</a>`);
+  async function fqqLoad(id) {
+    const r = await api({ op: 'fqq', session: auth.session, id });
+    if (!r || !r.ok || !r.t) { const e = new Error('fqq'); e.msg = r && r.msg; throw e; }
+    const t = r.t; let items;
+    if (id[0] === 's') items = t.items.map((x, j) => ({ n: j + 1, q: x.q, opts: x.o, ans: x.k, exp: x.x, rule: x.rule }));
+    else {
+      const S = {}; await Promise.all([...new Set(t.items.map(x => x[0].split(':')[0]))].map(s => loadSet(s).then(p => { S[s] = p; })));
+      items = t.items.map(([ref, rule]) => { const [s, k] = ref.split(':'), it = S[s] && S[s].items[+k]; return it ? Object.assign({}, it, { src: s, sidx: +k, rule }) : null; }).filter(Boolean).map((it, j) => Object.assign(it, { n: j + 1 }));
+    }
+    if (!items.length) throw new Error('fqq empty');
+    return { id, rules: t.rules || [], items };
+  }
+  async function renderFqq(id) {
+    document.title = _T('اختبار الدرس: ') + fqqName(id) + ' | Q-Guide';
+    if (FQQ && FQQ.T.id === id && !FQQ.rev && FQQ.a.length && FQQ.a.length < FQQ.T.items.length) return fqqShow(FQQ.a.length);   // رجع وهو في نص الاختبار
+    app.innerHTML = fqqTop(id) + '<main class="wrap fq" id="fqw"><div class="center"><div class="spin" style="margin:0 auto"></div></div></main>'; bindCtl();
+    let T; try { T = FQQ_C[id] || (FQQ_C[id] = await fqqLoad(id)); }
+    catch (e) { const w = $('#fqw'); if (w) w.innerHTML = `<div class="sum">${esc((e && e.msg) || _T('تعذّر تحميل الاختبار. تأكد من النت وحدّث الصفحة.'))}</div>`; return; }
+    if (location.hash !== '#fqq-' + id) return;
+    fqqIntro(T);
+  }
+  function fqqIntro(T) {
+    FQQ = null; const W = $('#fqw'); if (!W) return; const id = T.id, s = id[0] === 's', n = +id.slice(1), B = fqBest(id), N = T.items.length, vk = fqqVid(id), has = vidHas(vk) || auth.role === 'admin', seen = (lsGet(VW_LS, {})[vk] || {}).w;
+    const all = fqqAll(), done = all.filter(k => fqqOk(fqBest(k))).length;
+    W.innerHTML = _T`<section class="fqi">
+        <span class="fqk">${s ? _T`تأسيس الكمي · المهارة ${n} من ${QR_S.length}` : _T`تأسيس الكمي · الدرس ${n} من ${QR_L.length}`}</span>
+        <h1>اختبار درس ${esc(fqqName(id))}</h1>
+        <p class="fqd">${N} أسئلة من أسئلة الدورة على قواعد هالدرس. بعد كل سؤال يطلع لك حله والقاعدة اللي تخصه.</p>
+        <ul class="fqf"><li><b>${N}</b><span>سؤال</span></li><li><b>≈ ${Math.max(5, Math.round(N * .9))}</b><span>دقايق</span></li><li class="${B ? (fqqOk(B) ? 'ok' : 'mid') : ''}"><b><bdi dir="ltr">${B ? B.best + '/' + B.n : '—'}</bdi></b><span>أفضل نتيجة لك</span></li></ul>
+        <div class="fqa"><button type="button" class="btn gold" id="fqgo">${B ? _T('🔁 أعد الاختبار') : _T('▶ ابدأ الاختبار')}</button>${has ? _T`<a class="btn ghost" href="#watch-${vk.replace(':', '')}">${seen ? _T('🎬 راجع الدرس') : _T('🎬 شاهد الدرس أول')}</a>` : ''}</div>
+        ${has && !seen && !B ? _T('<p class="fqh">ما شاهدت الدرس للحين؟ الأفضل تشوفه أول، والاختبار ينتظرك.</p>') : ''}
+        <p class="fqqp">${_T`أتقنت ${done} من ${all.length} درس في تأسيس الكمي`}</p>
+      </section>`;
+    $('#fqgo').onclick = () => { FQQ = { T, a: [], sel: null, tq: 0 }; fqqShow(0); };
+  }
+  function fqqShow(i) {
+    const { T } = FQQ, N = T.items.length, it = T.items[i], a = FQQ.a[i], rev = !!FQQ.rev;
+    if (!$('#fqcnt')) { app.innerHTML = fqqTop(T.id, '<span class="chip cnt" id="fqcnt" dir="ltr"></span>') + '<div class="pbar"><i id="fqpb"></i></div><main class="wrap fq" id="fqw"></main>'; bindCtl(); }
+    $('#fqcnt').textContent = (i + 1) + ' / ' + N; $('#fqpb').style.width = Math.round((a ? i + 1 : i) * 100 / N) + '%';
+    FQQ.i = i; FQQ.sel = null; if (!a) FQQ.tq = Date.now();
+    const stem = it.src ? `<img class="qi" src="${it.img}" width="${it.w}" height="${it.h}" alt="Question ${i + 1}">` + qtrHtml(it) : `<p class="txt ltr fqqs">${qFx(it.q)}</p>`;
+    const wr = rev ? T.items.map((_, k) => k).filter(k => k > i && !(FQQ.a[k] && FQQ.a[k].c)) : [];
+    const nxt = rev ? (wr.length ? _T('الغلط التالي ←') : _T('النتيجة 🏁')) : i + 1 < N ? _T('التالي ←') : _T('النتيجة 🏁');
+    $('#fqw').innerHTML = _T`<div class="q fqq fqqq"><div class="hd"><span class="n">سؤال ${i + 1}<small>من ${N}</small></span>${rev ? _T('<span class="tag">👀 مراجعة</span>') : ''}</div>
+        ${stem}
+        <div class="opts two">${it.opts.map((o, k) => { let cls = ''; if (a) { if (k === it.ans) cls = 'ok'; else if (k === a.s) cls = 'bad'; }
+          return `<button class="opt ${cls}" data-k="${k}"${a ? ' disabled' : ''}><span class="L">${LETTERS[k]}</span><span>${qOpt(fqqLab(o))}</span></button>`; }).join('')}</div>
+        <div id="fqfb">${a ? fqqFb(it, a, i) : ''}</div>
+        <div class="acts">${rev ? _T('<button class="btn ghost" id="fqres">‹ النتيجة</button>') : ''}<span class="sp"></span>${a ? `<button class="btn" id="fqnx">${nxt}</button>` : _T('<button class="btn gold" id="fqok" disabled>✓ تأكيد الإجابة</button>')}</div>
+        <div class="kbd" style="margin-top:8px">${a ? _T('Enter للتالي') : _T('اختر إجابة ثم اضغط تأكيد · A–D أو 1–4 للاختيار و Enter للتأكيد')}</div></div>`;
+    if (a && window.QGAI) QGAI.fill($('#fqfb'));
+    window.scrollTo({ top: 0, behavior: RM() ? 'auto' : 'smooth' });
+    const pick = k => { if (FQQ.a[i]) return; FQQ.sel = k; document.querySelectorAll('.fqq .opt').forEach(x => x.classList.toggle('sel', +x.dataset.k === k)); const c = $('#fqok'); if (c) c.disabled = false; };
+    document.querySelectorAll('.fqq .opt').forEach(b => b.onclick = () => pick(+b.dataset.k));
+    const ok = $('#fqok'); if (ok) ok.onclick = () => { if (FQQ.sel == null) return; const c = FQQ.sel === it.ans; FQQ.a[i] = { s: FQQ.sel, c, ms: Math.min(Q_CAP, Date.now() - FQQ.tq) }; daysAdd(); fqqShow(i);
+      const b = document.querySelector('.fqq .opt.' + (c ? 'ok' : 'bad')); if (b && !RM()) { if (c) burst(b); else b.classList.add('shake'); }
+      const f = $('#fqfb'); if (f) f.scrollIntoView({ block: 'nearest', behavior: RM() ? 'auto' : 'smooth' }); };
+    const nx = $('#fqnx'); if (nx) nx.onclick = () => { if (rev) { if (wr.length) fqqShow(wr[0]); else fqqResult(); } else if (i + 1 < N) fqqShow(i + 1); else fqqDone(); };
+    const rs = $('#fqres'); if (rs) rs.onclick = () => fqqResult();
+    document.onkeydown = e => { if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || '')) return;
+      const m = /^Key([A-D])$/.exec(e.code || '') || /^(?:Digit|Numpad)([1-4])$/.exec(e.code || '');
+      if (m && !FQQ.a[i]) { e.preventDefault(); pick(/[A-D]/.test(m[1]) ? 'ABCD'.indexOf(m[1]) : +m[1] - 1); }
+      else if (e.key === 'Enter') { const b = $('#fqok') || $('#fqnx'); if (b && !b.disabled) { e.preventDefault(); b.click(); } } };
+  }
+  function fqqFb(it, a, i) {
+    const ok = a.c, T = FQQ.T;
+    const ai = it.src && window.QGAI ? QGAI.slot({ ref: it.src + ':' + it.sidx, pick: a.s, wrong: !ok, label: _T`سؤال ${i + 1} · الإجابة الصحيحة ${LETTERS[it.ans]}` + (ok ? '' : _T` · إجابتك ${LETTERS[a.s]} ✗`) }) : '';
+    return _T`<div class="fb ${ok ? 'ok' : 'bad'} fqfb"><div class="h">${ok ? _T('✅ إجابة صحيحة') : _T('❌ إجابة خاطئة')}</div>
+      ${ok ? '' : _T`<div class="ans">الإجابة الصحيحة: <b>${LETTERS[it.ans]}) ${qOpt(fqqLab(it.opts[it.ans]))}</b></div>`}
+      <div class="fqrule"><span aria-hidden="true">📌</span><span>${esc(fqqRule(T, it.rule))}</span></div>
+      ${it.exp ? `<div class="ex">${fmtExp(it.exp, true)}</div>` : ''}${ai}</div>`;
+  }
+  function fqqDone() {
+    const { T, a } = FQQ, N = T.items.length, correct = a.filter(x => x && x.c).length, id = T.id;
+    const secs = Math.round(a.reduce((t, x) => t + ((x && x.ms) || 0), 0) / 1000), prev = fqBest(id), L = fqGet();
+    L[id] = { n: N, best: Math.max(correct, (prev && prev.best) || 0), last: correct, at: Date.now(), tries: ((prev && prev.tries) || 0) + 1 }; lsSet(FQ_LS, L); skillsPushSoon(1500);
+    api({ op: 'result', session: auth.session, set: 'fq' + id, kind: 'quiz', n: N, correct, secs, wrong: T.items.filter((it, k) => !(a[k] && a[k].c)).map(it => it.n).join(',') }).catch(() => {}); ADVR = null;
+    FQQ_LAST = { T, a, prev, correct }; FQQ = null; fqqResult(true);
+  }
+  function fqqResult(fresh) {
+    const R0 = FQQ_LAST; if (!R0) return; const { T, a, prev, correct } = R0, N = T.items.length, id = T.id; FQQ = null; document.onkeydown = null;
+    const pass = correct >= Math.ceil(N * .8), mid = !pass && correct >= Math.ceil(N * .5), C = 2 * Math.PI * 52;
+    const R = []; T.items.forEach((it, k) => { if (a[k] && a[k].c) return; const t = fqqRule(T, it.rule); let r = R.find(x => x.t === t); if (!r) R.push(r = { t, q: [] }); r.q.push(k + 1); });
+    const all = fqqAll(), nx = all[all.indexOf(id) + 1], nb = nx ? fqBest(nx) : null, vk = fqqVid(id), has = vidHas(vk) || auth.role === 'admin', wh = '#watch-' + vk.replace(':', '');
+    const nvk = nx ? fqqVid(nx) : '', nhas = nx && (vidHas(nvk) || auth.role === 'admin');
+    const first = T.items.findIndex((_, k) => !(a[k] && a[k].c));
+    app.innerHTML = fqqTop(id) + _T`<main class="wrap fq" id="fqw"><section class="sum fqr ${pass ? 'ok' : mid ? 'mid' : 'low'}">
+        <div class="fqring" role="img" aria-label="${correct} من ${N}"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" class="bg"/><circle cx="60" cy="60" r="52" class="fg" stroke-dasharray="${(correct / N * C).toFixed(1)} ${C.toFixed(1)}"/></svg><b><bdi dir="ltr">${correct}<small>/${N}</small></bdi></b></div>
+        <h2>${pass ? (correct === N ? _T('العلامة الكاملة 🎉') : _T('أتقنت الدرس 👏')) : mid ? _T('قريب! باقي لك شوي') : _T('الدرس يحتاج مراجعة')}</h2>
+        <p class="fqrp">${pass ? _T`فهمت قواعد ${esc(fqqName(id))}. كمّل على الدرس اللي بعده.` : mid ? _T('راجع حل الأسئلة اللي غلطت فيها، وأعد الاختبار وتشوف الفرق.') : _T('شاهد الدرس مرة ثانية وركّز على القواعد اللي تحت، وبعدها أعد الاختبار.')}${fresh && prev && correct > prev.best ? _T` <b class="fqup">تحسّنت عن أفضل نتيجة لك (<bdi dir="ltr">${prev.best}/${prev.n}</bdi>) 📈</b>` : ''}</p>
+        ${R.length ? _T`<div class="fqrv"><h3>📌 وش تراجع</h3><ul>${R.map(r => _T`<li><b>${esc(r.t)}</b><small>${r.q.length === 1 ? _T`سؤال ${r.q[0]}` : _T`الأسئلة ${r.q.join(EN ? ', ' : '، ')}`}</small></li>`).join('')}</ul></div>` : ''}
+        <div class="fqa c">${first >= 0 ? _T('<button type="button" class="btn gold" id="fqrw">👀 راجع أخطائك بحلها</button>') : ''}${!pass && has ? _T`<a class="btn ghost" href="${wh}">🎬 شاهد الدرس</a>` : ''}<button type="button" class="btn ghost" id="fqag">🔁 أعد الاختبار</button></div>
+        ${nx ? _T`<a class="fqnext" href="${pass && nhas ? '#watch-' + nvk.replace(':', '') : '#fqq-' + nx}"><span>${pass && nhas ? _T('الدرس التالي') : _T('اختبار الدرس التالي')}</span><b>${esc(fqqName(nx))}</b>${nb ? `<small><bdi dir="ltr">${nb.best}/${nb.n}</bdi></small>` : ''}<span aria-hidden="true">${EN ? '›' : '‹'}</span></a>` : pass ? _T`<a class="fqnext" href="#q1"><span>خلّصت تأسيس الكمي</span><b>ابدأ التدريب على الأقسام</b><span aria-hidden="true">${EN ? '›' : '‹'}</span></a>` : ''}
+        <details class="fqall"${fresh ? '' : ' open'}><summary>راجع إجاباتك (${N})</summary><ol class="fqqall">${T.items.map((it, k) => { const x = a[k] || {};
+          return `<li class="${x.c ? 'ok' : 'bad'}"><button type="button" class="fqqrv" data-i="${k}"><span class="fqqn">${_T`سؤال ${k + 1}`}</span><span class="fqqt">${esc(fqqRule(T, it.rule))}</span><span class="fqmy">${x.c ? '✓' : '✕'} <bdi dir="ltr">${x.s != null ? LETTERS[x.s] : '—'}</bdi></span>${x.c ? '' : `<span class="fqright">✓ <bdi dir="ltr">${LETTERS[it.ans]}</bdi></span>`}</button></li>`; }).join('')}</ol></details>
+      </section></main>`;
+    bindCtl(); window.scrollTo({ top: 0 });
+    const rv = k => { FQQ = { T, a, rev: true, sel: null, tq: 0 }; fqqShow(k); };
+    const rw = $('#fqrw'); if (rw) rw.onclick = () => rv(first);
+    document.querySelectorAll('.fqqrv').forEach(b => b.onclick = () => rv(+b.dataset.i));
+    $('#fqag').onclick = () => { FQQ = { T, a: [], sel: null, tq: 0 }; fqqShow(0); };
+    if (fresh && pass && !RM()) confetti();
   }
 
   // ---------- 🎓 مرشدك الأكاديمي (الذكي): يرتب مذاكرة الطالب ويتابعه — بدل المرشد البشري ----------
@@ -2780,7 +3498,7 @@
     const qq = WDL.q.trim().toLowerCase(), shown = (qq ? tabL.filter(x => x[0][1].toLowerCase().indexOf(qq) >= 0 || wdAr(x[0]).indexOf(qq) >= 0) : tabL)
       .sort((a, b) => a[1].d - b[1].d || b[0][4] - a[0][4]).slice(0, 300);
     const t0 = wdDay(), when = s => s.d <= t0 ? _T('مراجعتها اليوم') : s.d === t0 + 1 ? _T('مراجعتها بكرة') : _T`مراجعتها بعد ${dLabel(s.d - t0)}`;
-    W.innerHTML = _T`<section class="wdh"><div><h1>كلماتي</h1><p>كلمات أسئلة الدورة نفسها، مرتّبة من الأكثر تكراراً. تدرّب عليها كل يوم وتفهم إنجليزي الاختبار.</p></div></section>
+    W.innerHTML = voRow() + _T`<section class="wdh"><div><h1>كلماتي</h1><p>كلمات أسئلة الدورة نفسها، مرتّبة من الأكثر تكراراً. تدرّب عليها كل يوم وتفهم إنجليزي الاختبار.</p></div></section>
       ${none ? '' : lvCard(wdLvl(D, P))}
       ${none ? _T`<section class="wdtest"><span class="wdti" aria-hidden="true">🧭</span><div><h2>حدّد مستواك أول</h2><p>36 كلمة من كلمات الدورة، تقريباً 5 دقايق. اللي تعرفه ما نعيده عليك، واللي ما تعرفه يدخل كلماتك.</p></div>
         <div class="wdta"><a class="btn gold" href="#words-test">▶ ابدأ الاختبار</a><button type="button" class="btn ghost" id="wdskip">ابدأ من المستوى الأول</button></div></section>` : ''}
@@ -3343,8 +4061,8 @@
     const topic = (x, cls) => { const T = TOPICS[x.k]; return T ? `<a class="advt ${cls}" href="#t-${x.k}"><span aria-hidden="true">${T.i}</span><b>${T.t}</b><i class="pg" aria-hidden="true"><span style="width:${x.p}%"></span></i><bdi dir="ltr">${x.p}%</bdi></a>` : ''; };
     const weak = (R && R.weak) || [], strong = (R && R.strong) || [];
     // 🧱 التأسيس
-    const VW = lsGet(VW_LS, {}), fl = n => { const B = fqBest(n), seen = VW['af:' + n] && VW['af:' + n].w, ok = B && B.best >= FQ_PASS;
-      return `<div class="advl${ok ? ' ok' : ''}"><span class="advln" aria-hidden="true">${ok ? '✓' : n}</span><span class="advlx"><b>${esc(fqName(n))}</b><small>${seen ? _T('✓ شاهدت الدرس') : _T('ما شاهدت الدرس')} · ${B ? _T`الاختبار <bdi dir="ltr">${B.best}/${B.n}</bdi>` : _T('ما حليت الاختبار')}</small></span><a class="btn sm ghost" href="${seen || !vidHas('af:' + n) ? '#fq-' + n : '#watch-af' + n}">${seen || !vidHas('af:' + n) ? (B ? _T('أعد الاختبار') : _T('📝 الاختبار')) : _T('▶ الدرس')}</a></div>`; };
+    const VW = lsGet(VW_LS, {}), fl = n => { const B = fqBest(n), seen = VW['tb:' + n] && VW['tb:' + n].w, ok = B && B.best >= FQ_PASS;
+      return `<div class="advl${ok ? ' ok' : ''}"><span class="advln" aria-hidden="true">${ok ? '✓' : n}</span><span class="advlx"><b>${esc(fqName(n))}</b><small>${seen ? _T('✓ شاهدت الدرس') : _T('ما شاهدت الدرس')} · ${B ? _T`الاختبار <bdi dir="ltr">${B.best}/${B.n}</bdi>` : _T('ما حليت الاختبار')}</small></span><a class="btn sm ghost" href="${seen || !vidHas('tb:' + n) ? '#fq-' + n : '#watch-tb' + n}">${seen || !vidHas('tb:' + n) ? (B ? _T('أعد الاختبار') : _T('📝 الاختبار')) : _T('▶ الدرس')}</a></div>`; };
     const sfKeys = QR_S.map((_, i) => 'ss:' + (i + 1)).concat(QR_L.map((_, i) => 'sf:' + (i + 1))), sfSeen = sfKeys.filter(k => VW[k] && VW[k].w).length;   // 🧱 مهارات الوحدة 0 + الدروس
     const asks = [_T('وش أذاكر اليوم؟'), _T('رتّب لي جدول مذاكرة لين اختباري'), _T('كيف أرفع درجتي في اللفظي؟'), _T('كيف أرفع درجتي في الكمي؟'), _T('وش أسوي آخر أسبوع قبل الاختبار؟'), _T('أتوتر في الاختبار، وش الحل؟')];
     W.innerHTML = _T`<section class="advh"><span class="advav" aria-hidden="true">✦</span>
@@ -3364,9 +4082,9 @@
         ${weak.length || strong.length ? `<div class="advts">${weak.length ? _T`<div><h3>يبي لها شغل</h3>${weak.map(x => topic(x, 'weak')).join('')}</div>` : ''}${strong.length ? _T`<div><h3>نقطة قوتك</h3>${strong.map(x => topic(x, 'strong')).join('')}</div>` : ''}</div>` : ''}
         ${R && R.cur.exams ? _T`<p class="advex">🧪 اختبارات محاكية هالأسبوع: <b>${R.cur.exams}</b>${R.cur.exam_best != null ? _T` · أفضل نتيجة <b>${R.cur.exam_best}%</b>` : ''}</p>` : ''}</section>
       ${noFound() ? _T`<section class="advf lk" aria-labelledby="advfh"><div class="advwt"><h2 id="advfh">🧱 التأسيس</h2></div>
-        <div class="tpup"><span class="tpup-i" aria-hidden="true">🔒</span><div class="tpup-t"><b>التأسيس ضمن باقة «التأسيس والتدريب»</b><span>باقتك الحين «التدريب». رقّها وتنفتح لك دروس التأسيس واختباراتها ومذكرتا التأسيس.</span></div><button type="button" class="btn gold sm" data-up="التأسيس">⬆️ رقّ باقتك</button></div></section>`
+        <div class="tpup"><span class="tpup-i" aria-hidden="true">🔒</span><div class="tpup-t"><b>التأسيس ضمن باقة «التأسيس الكمي واللفظي + التدريب»</b><span>باقتك الحين «التدريب والمحاكيات». رقّها وتنفتح لك دروس التأسيس واختباراتها ومذكرتا التأسيس.</span></div><button type="button" class="btn gold sm" data-up="التأسيس">⬆️ رقّ باقتك</button></div></section>`
       : `<section class="advf" aria-labelledby="advfh"><div class="advwt"><h2 id="advfh">${_T('🧱 تأسيسك')}</h2><a class="lnk2" href="#sharh">${_T('كل الدروس')}</a></div>
-        <h3 class="advfh3">${_T('اللفظي · عبدالله الشمراني')}</h3><div class="advls">${[1, 2, 3, 4].map(fl).join('')}</div>
+        <h3 class="advfh3">${_T('اللفظي · طلال وايل')}</h3><div class="advls">${[1, 2, 3, 4].map(fl).join('')}</div>
         ${salOn() ? `<a class="advsf" href="#sharh-salman/f"><span aria-hidden="true">📐</span><span class="advlx"><b>${_T('الكمي · سلمان الفرج')}</b><small>${_T`شاهدت ${sfSeen} من ${sfKeys.length} درس`}</small></span><i class="pg" aria-hidden="true"><span style="width:${Math.round(sfSeen * 100 / sfKeys.length)}%"></span></i></a>` : ''}</section>`}
       <section class="advqs" aria-labelledby="advqh"><h2 id="advqh">💬 اسأل مرشدك</h2><div class="advqc">${asks.map(q => `<button type="button" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div></section>`;
     $('#advask').onclick = () => { if (window.QGAI) QGAI.help(); };
@@ -3397,6 +4115,23 @@
   // القطعة (استيعاب المقروء) وأجزاء سؤال الكمي الواحد تبقى مع بعض، والإجابات والمراجع تبقى على رقم السؤال الأصلي
   const SHUF_LS = 'qg_shuf';   // اختياره ينحفظ: كل محاولة جديدة تبدأ ملخبطة لين يرجّعها مرتبة
   const shufOk = id => /^[qv]\d{1,2}$/.test(id);   // الأقسام والنماذج فقط (التدريب الموجّه والدفتر محتواهم يتغيّر)
+  // 🔀 v157 لخبطة الخيارات (اقتراح طالبة): الصح يتنقّل بين A–D عشان يحفظ الإجابة نفسها مو حرفها أو مكانها
+  //   الترتيب ثابت داخل المحاولة (من وقت بدايتها + رقم السؤال) ويتغيّر مع كل محاولة جديدة · الإجابات تنحفظ برقم الخيار الأصلي (الأخطاء والمساعد ما يتأثرون)
+  //   ما نلخبط خيارات «قارن» الأربعة ولا الخيارات اللي تشير لبعضها («كل ما سبق»، «A and B»…)
+  // 🙈 v157 «خبّ الخيارات»: يشوف السؤال بس ويحله بذهنه، بعدين يكشف الخيارات ويختار (الغلط يروح لأخطائي مثل العادة)
+  const OSHUF_LS = 'qg_oshuf', OHIDE_LS = 'qg_ohide';
+  const OPT_FIX = /^(?:[A-D]\)\s*)?(A is greater|B is greater|Equal|Not enough information)$|all of the above|none of the above|\bboth\b|\bneither\b|\b[A-D] (and|or|&) [A-D]\b|كل ما سبق|جميع ما سبق|لا شيء مما سبق|ليس مما سبق/i;
+  const optFixed = it => !it.opts || it.opts.length < 3 || it.opts.some(o => OPT_FIX.test(String(o).trim()));
+  function optPerm(i, it) {
+    const n = (it.opts || []).length, id = Array.from({ length: n }, (_, k) => k);
+    if (!P || !lsGet(OSHUF_LS, 0) || optFixed(it)) return id;
+    let s = (((P.prog.started || 1) % 2147483647) + (i + 1) * 7919) % 2147483647 || 1;
+    const rnd = () => (s = s * 48271 % 2147483647) / 2147483647;
+    const o = id.slice(); for (let k = n - 1; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [o[k], o[j]] = [o[j], o[k]]; }
+    if (o.every((v, x) => v === x)) o.push(o.shift());   // ما يطلع بنفس الترتيب الأصلي
+    return o;
+  }
+  const optL = k => LETTERS[P && P.perm && P.perm.indexOf(k) >= 0 ? P.perm.indexOf(k) : k];   // حرف الخيار k مثل ما يشوفه الطالب الحين
   function shufOrder(set, items) {
     const units = []; let last = null;
     items.forEach((x, i) => {
@@ -3448,9 +4183,9 @@
     if (!items.length) { const star = /^t-star-/.test(id); app.innerHTML = topbar(`<span class="ttl">${esc(set.title)}</span>`, _T`<a class="ib" href="${star ? '#notes' : '#skills'}" title="رجوع">→</a>`) + (star ? _T`<div class="center"><div style="font-size:40px">⭐</div><p>ما حفظت أسئلة في هذا القسم من دفترك.<br><span class="mut">اضغط ⭐ على أي سؤال وأنت تحل عشان ينحفظ هنا وتتدرّب عليه.</span></p><a class="btn" href="#notes">📒 دفتري</a></div>` : _T`<div class="center"><div style="font-size:40px">🎉</div><p>ما عندك أخطاء محفوظة في هذا القسم حالياً.<br><span class="mut">حل أسئلة من الأقسام أو التدريب الموجّه، وأي سؤال تخطئ فيه يُجمع لك هنا.</span></p><a class="btn" href="#skills">🎯 نقاط القوة والضعف</a></div>`); bindCtl(); return; }
     if (!prog.started) prog.started = Date.now();
     // 🔀 ترتيب المحاولة: المحفوظ، أو ترتيب جديد لو الطالب مختار اللخبطة والمحاولة ما بدأت، أو الترتيب الأصلي
-    let ord = shufOk(id) ? ordOf(prog, items.length) : null;
+    let ord = shufOk(id) || set.mix ? ordOf(prog, items.length) : null;
     if (!ord && prog.o) delete prog.o;
-    if (!ord && shufOk(id) && lsGet(SHUF_LS, 0) && !Object.keys(prog.a).length) { ord = shufOrder(set, items); if (ord) prog.o = ord; }
+    if (!ord && ((shufOk(id) && lsGet(SHUF_LS, 0)) || set.mix) && !Object.keys(prog.a).length) { ord = shufOrder(set, items); if (ord) prog.o = ord; }   // 🧩 الدمج دايم ملخبط
     P = { id, set, items, prog, cur: 0, t0: Date.now(), lastAct: Date.now(), hidAt: 0, passOpen: {}, sel: null };
     ordSet(ord);
     let cur = P.ord.find(i => !prog.a[i]); if (cur == null) cur = Math.min(prog.last || 0, items.length - 1);   // أول سؤال بدون إجابة (بترتيب المحاولة)
@@ -3475,7 +4210,7 @@
     const k = (e.key || '').toLowerCase();   // 🐞 v116: Safari يرسل أحياناً keydown بدون key (التعبئة التلقائية) — كان يطيّح الصفحة
     const nav = $('#nav'); if (nav && nav.classList.contains('open')) { if (k === 'escape') nav.classList.remove('open'); return; }
     const idx = 'abcd'.indexOf(k) >= 0 ? 'abcd'.indexOf(k) : ('1234'.indexOf(k) >= 0 ? '1234'.indexOf(k) : -1);
-    if (idx >= 0) { const b = document.querySelectorAll('.opt')[idx]; if (b && !b.disabled) b.click(); }
+    if (idx >= 0) { if ($('#orv')) return; const b = document.querySelectorAll('.opt')[idx]; if (b && !b.disabled) b.click(); }
     else if (k === 'enter' || k === 'arrowleft') { const c = $('#confirm'); if (c && !c.disabled) return c.click(); const n = $('#next'); if (n && !n.disabled) return n.click(); const s = $('#skip'); if (s && k === 'arrowleft') s.click(); }
     else if (k === 'arrowright') { const p = $('#prev'); if (p) p.click(); }
   }
@@ -3487,14 +4222,23 @@
   }
   // أزرار ورقة الإجابة (اللوحة الجانبية + نافذة كل الأسئلة): كل سؤال متاح بضغطة
   // أرقام الأسئلة (ورقة الإجابة + «كل الأسئلة»). في التدريب الموجّه الأسئلة من أقسام/نماذج كثيرة: اسم كل قسم أو نموذج فوق أسئلته عشان يروح له على طول
-  function sheetBtns() { let src = ''; return P.ord.map((i, p) => { const a = P.prog.a[i], sc = P.set.topicSet ? (P.items[i].it.src || '') : '', hd = sc && sc !== src ? `<div class="qg-h">${esc(SET_NAME(sc))}</div>` : ''; src = sc;
+  function sheetBtns() { let src = ''; return P.ord.map((i, p) => { const a = P.prog.a[i], sc = P.set.topicSet && !P.set.mix ? (P.items[i].it.src || '') : '', hd = sc && sc !== src ? `<div class="qg-h">${esc(SET_NAME(sc))}</div>` : ''; src = sc;
     return hd + _T`<button type="button" class="${a ? (a.c ? 'ok' : 'bad') : ''}${i === P.cur ? ' cur' : ''}" data-i="${i}" aria-label="سؤال ${p + 1}${a ? (a.c ? _T('، إجابتك صحيحة') : _T('، إجابتك خاطئة')) : ''}">${p + 1}</button>`; }).join(''); }
   // أقرب سؤال بدون إجابة بعد i بترتيب المحاولة (ويرجع من البداية)، أو -1
   function nextOpen(i) { const n = P.items.length, p0 = P.pos[i]; for (let k = 1; k < n; k++) { const j = P.ord[(p0 + k) % n]; if (!P.prog.a[j]) return j; } return -1; }
+  // 🧯 v186: سؤال ما انرسم (خطأ في نصه أو متصفح قديم): رسالة مكانه بدل صفحة فاضية أو بقاء السؤال اللي قبله · التالي والسابق يشتغلون
   function showQ(i) {
+    const pm = $('#pm'), before = pm && pm.firstElementChild;
+    try { return showQ0(i); } catch (e) {
+      try { CERR('showQ: ' + String((e && e.message) || e), String(P && P.id) + ':' + i); } catch (x) {}
+      try { if (pm && pm.firstElementChild === before) { pm.innerHTML = `<div class="center qg-fail">${EN ? 'This question could not be shown.' : 'تعذّر عرض هالسؤال.'}<br><a href="#" data-qgreload>${EN ? 'Reload' : 'أعد التحميل'}</a></div>`; const a = pm.querySelector('[data-qgreload]'); if (a) a.onclick = ev => { ev.preventDefault(); location.reload(); }; } } catch (x) {}   // i18n:skip
+    }
+  }
+  function showQ0(i) {
     const { set, items, prog } = P; P.cur = i; prog.last = i; progSet(P.id, prog); updateCounter();
     const { it, gi } = items[i]; const a = prog.a[i]; P.sel = null; const p = P.pos[i];
     const mkSrc = it.src || P.id, mkI = it.sidx != null ? it.sidx : i, mk = markOf(mkSrc, mkI);
+    const perm = P.perm = optPerm(i, it), oHide = !a && !!lsGet(OHIDE_LS, 0), oShOn = !!lsGet(OSHUF_LS, 0);
     let html = '';
     // 🔀 قبل أول إجابة في المحاولة: «تبي تصعّبها؟ لخبط الأسئلة» (أو «الأسئلة ملخبطة · رجّعها مرتبة»)
     if (shufOk(P.id) && !Object.keys(prog.a).length) html += P.shuf
@@ -3507,37 +4251,42 @@
       else {
         const open = P.passOpen[gi] != null ? P.passOpen[gi] : true;
         html += _T`<div class="ghd">Passage ${g.num}: ${esc(g.title)} <small>— استيعاب المقروء</small></div>
-        <div class="pass ${open ? '' : 'closed'}" id="pass"><div class="ph" id="ph"><span>📄 القطعة <span class="ar">اضغط للإخفاء/الإظهار</span></span><span id="pch">${open ? '▲' : '▼'}</span></div><div class="pread"><button type="button" class="sayb" data-say-sel="#pass .pb" data-say-t="${esc(g.title || '')}" data-lang="en" aria-label="استمع للقطعة">${SAYSVG}<span>استمع للقطعة</span></button>${auth && auth.wbk && !isFree() ? _T('<button type="button" class="vch" id="vch" aria-haspopup="menu" title="اختر الصوت"></button>') : ''}</div><div class="pb">${wordsHtml(g.passage)}</div>${vocabChips(g.passage, 120) ? _T`<details class="tr vocab pw"><summary>📖 كلمات القطعة <small>(اضغط على أي كلمة في القطعة لترجمتها)</small></summary><div class="vcs">${vocabChips(g.passage, 120)}</div></details>` : ''}</div>`;
+        <div class="pass ${open ? '' : 'closed'}" id="pass"><div class="ph" id="ph"><span>📄 القطعة <span class="ar">اضغط للإخفاء/الإظهار</span></span><span id="pch">${open ? '▲' : '▼'}</span></div><div class="pread"><button type="button" class="sayb" data-say-sel="#pass .pb" data-say-t="${esc(g.title || '')}" data-lang="en" aria-label="استمع للقطعة">${SAYSVG}<span>استمع للقطعة</span></button>${auth && auth.wbk && !isFree() ? _T('<button type="button" class="vch" id="vch" aria-haspopup="menu" title="اختر الصوت"></button>') : ''}</div><div class="pb">${pmWrap(g.passage, t => wordsHtml(t))}</div>${vocabChips(g.passage, 120) ? _T`<details class="tr vocab pw"><summary>📖 كلمات القطعة <small>(اضغط على أي كلمة في القطعة لترجمتها)</small></summary><div class="vcs">${vocabChips(g.passage, 120)}</div></details>` : ''}</div>`;
       }
     }
     const tag = set.kind === 'quant' ? (it.part ? `Question ${it.n} (Part ${it.part})` : `Question ${it.n}`) : `Q ${it.n}`;
     html += _T`<div class="q"><div class="hd"><span class="n">سؤال ${p + 1}<small>من ${items.length}</small></span><span class="hd-r">${set.kind === 'verbal' ? sayBtn(it.q, 'en') : ''}<button type="button" class="mk st ${mk && mk.s ? 'on' : ''}" id="mkS" aria-pressed="${!!(mk && mk.s)}" title="احفظ السؤال في دفتري" aria-label="احفظ السؤال في دفتري">${STARSVG}</button><button type="button" class="mk nt ${mk && mk.n ? 'on' : ''}" id="mkN" title="اكتب ملاحظتك على السؤال" aria-label="ملاحظتي">${NOTESVG}</button><span class="tag ltr">${tag}</span></span></div>`;
-    if (set.kind === 'quant') html += `<img class="qi" src="${it.img}" width="${it.w}" height="${it.h}" alt="Question ${it.n}">` + qenHtml(it) + qtrHtml(it);
-    else html += (it.tag ? `<div class="qtag"><bdi dir="ltr">${esc(EN ? it.tag.split(' – ')[0] : it.tag)}</bdi></div>` : '') + `<p class="txt ltr">${wordsHtml(it.q)}</p>`;
+    if (set.kind === 'quant') html += `<img class="qi" src="${it.img}" width="${it.w}" height="${it.h}" alt="Question ${it.n}">` + qenHtml(it) + qtrHtml(it, perm);
+    else html += (it.tag ? `<div class="qtag"><bdi dir="ltr">${esc(EN ? it.tag.split(' – ')[0] : it.tag)}</bdi></div>` : '') + `<p class="txt ltr">${erQ(it, wordsHtml)}</p>`;
     const two = set.kind === 'quant' || it.opts.every(o => o.length <= 28);
-    html += `<div class="opts ${two ? 'two' : ''}">` + it.opts.map((o, k) => {
-      const lab = set.kind === 'quant' && /^[A-D]\)\s/.test(o) ? o.replace(/^[A-D]\)\s*/, '') : o;
+    if (oHide) html += _T`<button type="button" class="orv" id="orv"><span aria-hidden="true">🙈</span><span><b>حل السؤال بذهنك أول</b><small>لما توصل لإجابتك اضغط هنا وتطلع لك الخيارات</small></span></button>`;
+    html += `<div class="opts ${two ? 'two' : ''}"${oHide ? ' hidden' : ''}>` + perm.map((k, d) => {
+      const o = it.opts[k], lab = set.kind === 'quant' && /^[A-D]\)\s/.test(o) ? o.replace(/^[A-D]\)\s*/, '') : o;
       let cls = ''; if (a) { if (k === it.ans) cls = 'ok'; else if (k === a.s) cls = 'bad'; }
-      return `<button class="opt ${cls}" data-k="${k}" ${a ? 'disabled' : ''}><span class="L">${LETTERS[k]}</span><span>${set.kind === 'quant' ? qOpt(lab) : esc(lab)}</span></button>`;
+      return `<button class="opt ${cls}" data-k="${k}" ${a ? 'disabled' : ''}><span class="L">${LETTERS[d]}</span><span>${set.kind === 'quant' ? qOpt(lab) : esc(lab)}</span></button>`;
     }).join('') + '</div>';
+    html += _T`<div class="otgs"><button type="button" class="otg${oShOn ? ' on' : ''}" id="otS" aria-pressed="${oShOn}" title="ترتيب الخيارات يتغيّر عشان تحفظ الإجابة مو حرفها">🔀 لخبط الخيارات</button><button type="button" class="otg${lsGet(OHIDE_LS, 0) ? ' on' : ''}" id="otH" aria-pressed="${!!lsGet(OHIDE_LS, 0)}" title="تشوف السؤال بس، وتكشف الخيارات بعد ما تحله">🙈 خبّ الخيارات</button></div>`;
     html += _T`<div id="fb">${a ? feedback(it, a) : ''}</div>
       <div class="note ${mk && mk.n ? 'open' : ''}" id="nt"><label for="ntx">${NOTESVG}<b>ملاحظتي</b><small>تنحفظ تلقائياً في دفتري</small></label><textarea id="ntx" dir="auto" maxlength="600" rows="2" placeholder="مثلاً: وش القاعدة؟ وليش غلطت؟">${esc(mk ? mk.n || '' : '')}</textarea></div>
       <div class="acts"><button class="btn ghost sm" id="prev" ${p === 0 ? 'disabled' : ''}>→ السابق</button><span class="sp"></span>
       ${a ? `<button class="btn" id="next">${p + 1 < items.length ? _T('التالي ←') : nextOpen(i) < 0 ? _T('النتيجة 🏁') : _T('التالي ←')}</button>` : _T`${nextOpen(i) >= 0 ? _T('<button class="btn ghost sm" id="skip" title="انتقل لسؤال ما جاوبته وارجع لهذا بعدين">تخطَّ ←</button>') : ''}<button class="btn gold" id="confirm" disabled>✓ تأكيد الإجابة</button>`}</div>
       <div class="kbd" style="margin-top:8px">${a ? _T('Enter للتالي') : _T('اختر إجابة ثم اضغط تأكيد · A–D أو 1–4 للاختيار و Enter للتأكيد')}</div></div>`;
-    $('#pm').innerHTML = html; window.scrollTo({ top: 0, behavior: 'smooth' }); if (window.QGAI) QGAI.fill($('#pm'));
+    $('#pm').innerHTML = html; $('#pm').classList.toggle('ohid', oHide); window.scrollTo({ top: 0, behavior: 'smooth' }); if (window.QGAI) QGAI.fill($('#pm'));
     { const vc = $('#vch'); if (vc) { vc.onclick = () => auPick(vc); auPaint(); } }   // 🗣 v118: اختيار صوت القطعة + تجهيزه
     bindWords();
     const qt = $('#qent'); if (qt) qt.onclick = () => { const on = !lsGet(QEN_LS, 1); lsSet(QEN_LS, on ? 1 : 0); $('#qen').classList.toggle('off', !on); qt.textContent = on ? _T('إخفاء') : _T('إظهار'); qt.setAttribute('aria-expanded', on); };
     const qd = $('#qtr'); if (qd) qd.addEventListener('toggle', () => lsSet(QTR_LS, qd.open ? 1 : 0));
     $('#mkS').onclick = e => { const b = e.currentTarget, c = markOf(mkSrc, mkI), on = !(c && c.s); markSet(mkSrc, mkI, { s: on ? 1 : 0 }); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); toast(on ? _T('⭐ انحفظ السؤال في دفتري') : _T('انشال السؤال من دفتري')); badgeCheckSoon(); };
     $('#mkN').onclick = () => { const n = $('#nt'); n.classList.toggle('open'); if (n.classList.contains('open')) { const t = $('#ntx'); t.focus(); n.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } };
-    let ntT = 0; $('#ntx').oninput = () => { clearTimeout(ntT); ntT = setTimeout(() => { const v = $('#ntx').value.trim(); markSet(mkSrc, mkI, { n: v }); const b = $('#mkN'); if (b) b.classList.toggle('on', !!v); badgeCheckSoon(); }, 500); };
+    let ntT = 0; $('#ntx').oninput = () => { clearTimeout(ntT); ntT = setTimeout(() => { const nx = $('#ntx'); if (!nx) return; const v = nx.value.trim(); markSet(mkSrc, mkI, { n: v }); const b = $('#mkN'); if (b) b.classList.toggle('on', !!v); badgeCheckSoon(); }, 500); };
     const ph = $('#ph'); if (ph) ph.onclick = () => { const p = $('#pass'); p.classList.toggle('closed'); P.passOpen[gi] = !p.classList.contains('closed'); $('#pch').textContent = P.passOpen[gi] ? '▲' : '▼'; };
     document.querySelectorAll('.opt').forEach(b => b.onclick = () => { if (P.prog.a[i]) return; P.sel = +b.dataset.k; document.querySelectorAll('.opt').forEach(x => x.classList.toggle('sel', +x.dataset.k === P.sel)); const c = $('#confirm'); if (c) c.disabled = false; });
     $('#prev').onclick = () => { if (p > 0) showQ(P.ord[p - 1]); };
     const nx = $('#next'); if (nx) nx.onclick = () => { if (p + 1 < items.length) showQ(P.ord[p + 1]); else { const o = nextOpen(i); if (o >= 0) showQ(o); else finish(); } };
     const so = $('#shufOn'); if (so) so.onclick = () => shufApply(1);
+    const orv = $('#orv'); if (orv) orv.onclick = () => { orv.remove(); $('#pm').classList.remove('ohid'); const op = $('#pm .opts'); if (op) op.hidden = false; };
+    $('#otS').onclick = () => { const on = !lsGet(OSHUF_LS, 0); lsSet(OSHUF_LS, on ? 1 : 0); showQ(i); toast(on ? _T('🔀 الخيارات صارت ملخبطة: احفظ الإجابة مو حرفها') : _T('رجعت الخيارات لترتيبها')); };
+    $('#otH').onclick = () => { const on = !lsGet(OHIDE_LS, 0); lsSet(OHIDE_LS, on ? 1 : 0); showQ(i); toast(on ? _T('🙈 الخيارات مخفية: حل بذهنك وبعدين اكشفها') : _T('الخيارات تطلع على طول')); };
     const sf = $('#shufOff'); if (sf) sf.onclick = () => shufApply(0);
     const sk = $('#skip'); if (sk) sk.onclick = () => { const o = nextOpen(i); if (o >= 0) showQ(o); };
     const cf = $('#confirm'); if (cf) cf.onclick = () => { if (P.sel == null) return; answer(i, P.sel); };
@@ -3547,7 +4296,7 @@
     const OKS = [_T('✅ إجابة صحيحة، أحسنت!'), _T('✅ صح! كفو عليك'), _T('✅ ممتاز، إجابة صحيحة'), _T('✅ صح عليك 👏'), _T('✅ برافو، إجابة صحيحة')];
     // الشرح المكتوب انشال: الشرح صار من المساعد الذكي بس (زر «اشرح لي أكثر»)
     return `<div class="fb ${ok ? 'ok' : 'bad'}"><div class="h">${ok ? OKS[(it.n || 0) % OKS.length] : _T('❌ إجابة خاطئة')}</div>
-      ${ok ? '' : _T`<div class="ans">الإجابة الصحيحة: <b>${LETTERS[it.ans]}) ${P && P.set.kind === 'quant' ? qOpt(corr.replace(/^[A-D]\)\s*/, '')) : esc(corr.replace(/^[A-D]\)\s*/, ''))}</b></div>`}
+      ${ok ? '' : _T`<div class="ans">الإجابة الصحيحة: <b>${optL(it.ans)}) ${P && P.set.kind === 'quant' ? qOpt(corr.replace(/^[A-D]\)\s*/, '')) : esc(corr.replace(/^[A-D]\)\s*/, ''))}</b></div>`}
       ${fbMeta(it, a)}
       ${aiSlot(it, a)}
       ${ok ? '' : ytLink(it)}
@@ -3558,7 +4307,7 @@
     if (!window.QGAI || !P || !a) return ''; const src = it.src || P.id, idx = it.sidx != null ? it.sidx : P.cur;
     if (!/^[qv]\d{1,2}$/.test(src)) return '';
     const wrong = a.s !== it.ans;
-    return QGAI.slot({ ref: src + ':' + idx, pick: a.s, wrong, label: _T`سؤال ${P.pos[P.cur] + 1} · الإجابة الصحيحة ${LETTERS[it.ans]}${wrong ? _T` · إجابتك ${LETTERS[a.s]} ✗` : ''}` });
+    return QGAI.slot({ ref: src + ':' + idx, pick: a.s, wrong, label: _T`سؤال ${P.pos[P.cur] + 1} · الإجابة الصحيحة ${optL(it.ans)}${wrong ? _T` · إجابتك ${optL(a.s)} ✗` : ''}` });
   }
   function ytLink(it) {
     const yt = ytFor(P && P.id === 'v15' ? 'v15' : it.src || (P && P.id)); if (!yt || yt.soon) return '';
@@ -3699,9 +4448,9 @@
     if (!it.en) return ''; const on = lsGet(QEN_LS, 1);
     return _T`<div class="qen${on ? '' : ' off'}" id="qen"><div class="qen-h"><span class="qen-k">🔤 نص السؤال بالإنجليزي <small>اضغط أي كلمة تشوف معناها</small></span><button type="button" class="lnk" id="qent" aria-expanded="${on ? 'true' : 'false'}">${on ? _T('إخفاء') : _T('إظهار')}</button></div><p class="qen-t ltr" lang="en">${fxWords(it.en, { q: 1, wd: it.wd })}</p></div>`;
   }
-  function qtrHtml(it) {
+  function qtrHtml(it, perm) {
     const ar = it.ar; if (!ar || !ar.q) return ''; const w = (it.wd || []).filter(x => !QNAMES.has(x[0]));
-    const ot = (ar.o || []).some(Boolean) ? `<ol class="qt-o">${it.opts.map((o, k) => ar.o[k] ? `<li><span class="L">${LETTERS[k]}</span><span class="en ltr">${qOpt(o.replace(/^[A-D]\)\s*/, ''))}</span><span class="arr">${qFx(ar.o[k], arMath)}</span></li>` : '').join('')}</ol>` : '';
+    const ot = (ar.o || []).some(Boolean) ? `<ol class="qt-o">${(perm || it.opts.map((_, k) => k)).map((k, d) => { const o = it.opts[k]; return ar.o[k] ? `<li><span class="L">${LETTERS[d]}</span><span class="en ltr">${qOpt(o.replace(/^[A-D]\)\s*/, ''))}</span><span class="arr">${qFx(ar.o[k], arMath)}</span></li>` : ''; }).join('')}</ol>` : '';
     return _T`<details class="qtr" id="qtr" ${lsGet(QTR_LS, 0) ? 'open' : ''}><summary><span class="qt-f" aria-hidden="true">🇸🇦</span>ترجمة السؤال <small>ومعاني الكلمات</small></summary><div class="qt-b"><p class="qt-ar">${qFx(ar.q, arMath)}</p><div class="says">${it.en ? sayBtn(it.en, 'en', _T('اسمع السؤال بالإنجليزي')) : ''}${hasAr() ? sayBtn(ar.q, 'ar', _T('اسمع الترجمة')) : ''}</div>${ot}${w.length ? `<div class="vcs">${w.map(x => vcChip(x[0], x[1])).join('')}</div>` : ''}</div></details>`;
   }
   // 🇸🇦 ترجمة السؤال والخيارات + كلمات السؤال
@@ -3763,7 +4512,7 @@
       <div class="stats"><div class="ok"><b>${correct}</b><span>صحيحة</span></div><div class="bad"><b>${answered - correct}</b><span>خاطئة</span></div><div><b>${n - answered}</b><span>بدون إجابة</span></div><div><b class="ltr">${fmtDur(secs)}</b><span>الوقت الفعلي</span></div></div>
       ${paceHtml}${isFree() && nm ? _T`<div class="s-sub"><div class="s-sub-t"><b>${pct >= 70 ? _T('مستواك يبشّر بالخير 👏 كمّل على باقي الدورة') : _T('كل ما تحل أكثر ترتفع درجتك 💪 كمّل على باقي الدورة')}</b><span>باقي في الدورة 13 قسم كمي و13 نموذج لفظي و16 اختبار محاكي، وكلها بشرح الفيديو ومرشدك الذكي.</span></div><button type="button" class="btn gold" data-sub>${auth.ended ? _T('↻ جدّد اشتراكك') : _T('💳 اشترك وكمّل')} <small>${subFrom()}</small></button></div>` : ''}
       <div class="acts sacts">${nx ? (isFree() && FREE_SETS.indexOf(nx) < 0 ? _T`<button class="btn gold" data-lock="${SET_NAME(nx)}">التالي: ${SET_NAME(nx)} 🔒</button>` : _T`<a class="btn gold" href="#${nx}">التالي: ${SET_NAME(nx)}</a>`) : ''}${wrong.length ? _T`<button class="btn" id="rev">مراجعة الأخطاء (${wrong.length})</button>` : ''}${!nx && !wrong.length ? _T`<a class="btn gold" href="#">الرئيسية</a>` : ''}</div>
-      <div class="slinks"><button class="lnk2" id="again">↻ إعادة ${nm ? (nm[1] === 'q' ? _T('القسم') : _T('النموذج')) : _T('الاختبار')}</button>${shufOk(P.id) ? _T('<button class="lnk2" id="againS">🔀 أعد الحل بترتيب ملخبط</button>') : ''}${nm && !isFree() ? _T`<a class="lnk2" href="#board-set-${set.id}">🏆 ترتيبك في ${SET_NAME(set.id)}</a>` : ''}${ytFor(set.id) && !ytFor(set.id).soon ? _T`<a class="lnk2" href="${ytFor(set.id).url}"${ytTip()}>${vIcon()} شرح ${ytFor(set.id).label} بالفيديو</a>` : ''}<a class="lnk2" href="#skills">🎯 نقاط قوتك وضعفك</a></div>
+      <div class="slinks"><button class="lnk2" id="again">${set.mix ? _T('🔀 أعد الدمج بترتيب جديد') : _T`↻ إعادة ${nm ? (nm[1] === 'q' ? _T('القسم') : _T('النموذج')) : _T('الاختبار')}`}</button>${shufOk(P.id) ? _T('<button class="lnk2" id="againS">🔀 أعد الحل بترتيب ملخبط</button>') : ''}${nm && !isFree() ? _T`<a class="lnk2" href="#board-set-${set.id}">🏆 ترتيبك في ${SET_NAME(set.id)}</a>` : ''}${ytFor(set.id) && !ytFor(set.id).soon ? _T`<a class="lnk2" href="${ytFor(set.id).url}"${ytTip()}>${vIcon()} شرح ${ytFor(set.id).label} بالفيديو</a>` : ''}<a class="lnk2" href="#skills">🎯 نقاط قوتك وضعفك</a></div>
       ${rulesHtml}
       ${wrong.length ? _T`<div class="wl"><h3>الأسئلة الخاطئة — اضغط على الرقم لمراجعة الشرح:</h3><div class="ng">${wrong.map(i => `<button class="bad" data-i="${i}">${P.pos[i] + 1}</button>`).join('')}</div></div>` : ''}
       <p id="saved" class="kbd" style="margin-top:14px"></p></div>`;
@@ -3843,6 +4592,32 @@
     return '';
   }
   // يلفّ الكلمات التي لها ترجمة بعنصر قابل للضغط
+  // ✏️ v168 الكلمة اللي يسأل عنها سؤال القطعة (underlined / meaning of / refer to) بخط أحمر تحتها، مثل المذكرة الأصلية (../passage_marks)
+  const PMK = {"108rvth":[["whom",1],["initial",1]],"1kxmg7m":[["he",1],["enables",1]],"u6516b":[["scenarios",1],["it",5]],"1lwqvxy":[["one",2],["broader",1]],"1vndric":[["them",1]],"1nmcjxz":[["evolves",1],["that",3],["novelty",1],["bad things happen to good teachers",1],["ones",1]],"l02ql5":[["mindset",1]],"sc8v4r":[["it",1],["composition",1]],"75wddx":[["it",3],["core",1]],"o9bqhn":[["performs",1],["these",1]],"75xy49":[["Others",3],["incentive",1]],"1mxbhl6":[["practice makes perfect",1],["they",1]],"td7x5d":[["unsolicited",1],["their",2],["Frenemy",1]],"1jmkgdh":[["this",1]],"g651du":[["He",1],["enthusiasts",1]],"n7rpuz":[["stimulate",1]],"19wcc0y":[["scuttled",1]],"17qol0y":[["advances",1],["update",1]],"1fo6r4i":[["it",1]],"a6swdk":[["perplexed",1]],"1wvhrp1":[["character",1]],"1kalakr":[["epiphany",1]],"1wwzk9k":[["flow",1]],"1t2q6do":[["impediment",1]],"kf50xz":[["embarked on",1],["them",1]],"iwo306":[["delve into",1]],"gmkz3y":[["take its toll",1],["GP",1]],"1vicqj0":[["clamoring",1],["their",1]],"1tajzqj":[["conjuring trick",1]],"1sd1k8w":[["stagnant",1]],"1esdabh":[["jagged",1]],"angrqt":[["mentors",1],["their",3],["thrived",1]],"qw23wh":[["determinant",1],["They",2]],"3f3nrk":[["extensive",1],["It",1]]};
+  const pmKey = t => { const s = String(t || '').toLowerCase().replace(/[^a-z]/g, '').slice(0, 160); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36); };
+  function pmRanges(t) {
+    try {
+    const L = PMK[pmKey(t)]; if (!L) return null; const R = [];
+    for (const [w, n] of L) { const re = new RegExp('(^|[^A-Za-z])(' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+') + ')(?![A-Za-z])', 'gi'); let m, i = 0; while ((m = re.exec(t))) if (++i === n) { R.push([m.index + m[1].length, m.index + m[0].length]); break; } }
+    return R.length ? R.sort((a, b) => a[0] - b[0]) : null;
+    } catch (e) { return null; }
+  }
+  function pmWrap(t, fn) { t = String(t || ''); const R = pmRanges(t); if (!R) return fn(t); let o = '', i = 0; for (const [s, e] of R) { if (s < i) continue; o += fn(t.slice(i, s)) + '<u class="pmk">' + fn(t.slice(s, e)) + '</u>'; i = e; } return o + fn(t.slice(i)); }
+  // ✏️ v188 الخطأ السياقي: الكلمات الأربع المرشّحة (الخيارات) تحتها خط داخل الجملة، مثل الاختبار والمذكرات (أول تطابق كامل لكل خيار، أي حالة أحرف، الأطول أول) · بدون lookbehind (سفاري القديم)
+  function erRanges(t, opts) {
+    try {
+      const W = {}; (opts || []).forEach(o => { o = String(o == null ? '' : o).replace(/^[A-D]\)\s*/, '').trim(); if (o) W[o.toLowerCase()] = o; });
+      const R = [];
+      Object.keys(W).map(k => W[k]).sort((a, b) => b.length - a.length).forEach(o => {
+        const re = new RegExp('(^|[^A-Za-z0-9])(' + o.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+') + ')(?![A-Za-z0-9])', 'gi'); let m;
+        while ((m = re.exec(t))) { const s = m.index + m[1].length, e = s + m[2].length; if (R.every(r => e <= r[0] || s >= r[1])) { R.push([s, e]); break; } }
+      });
+      return R.length ? R.sort((a, b) => a[0] - b[0]) : null;
+    } catch (e) { return null; }
+  }
+  function erWrap(t, opts, fn) { t = String(t == null ? '' : t); const R = erRanges(t, opts); if (!R) return fn(t); let o = '', i = 0; for (const [s, e] of R) { o += fn(t.slice(i, s)) + '<u class="eru">' + fn(t.slice(s, e)) + '</u>'; i = e; } return o + fn(t.slice(i)); }
+  function isErrQ(it) { return !!it && (it.topic === 'err' || it.type === 'err'); }
+  function erQ(it, fn) { return isErrQ(it) ? erWrap(it.q, it.opts, fn) : fn(it.q); }
   function wordsHtml(text, X) {   // X = {q: سؤال كمي, wd: [[كلمة, معنى]] كلمات السؤال} · كلمات «كلماتي» (المشترك) قبل قاموس الموقع
     if (!VOC && !WD) return esc(text);
     const own = {}; ((X && X.wd) || []).forEach(p => { if (p && p[0]) own[String(p[0]).toLowerCase()] = p[1]; });
@@ -3878,8 +4653,35 @@
       .replace(/∠/g, ' angle ').replace(/∥/g, ' is parallel to ').replace(/°/g, ' degrees').replace(/%/g, ' percent').replace(/\^/g, ' to the power ').replace(/\s+/g, ' ').trim();
   }
   function sayChunks(t) { const out = []; let cur = ''; (t.match(/[^.!?؟\n]+[.!?؟]*\s*/g) || [t]).forEach(s => { if ((cur + s).length > 190 && cur) { out.push(cur); cur = ''; } cur += s; }); if (cur.trim()) out.push(cur); return out; }
-  function sayStop() { auStop(); if (!TTS.ok) return; TTS.q = []; try { speechSynthesis.cancel(); } catch (e) {} if (TTS.btn) TTS.btn.classList.remove('on'); TTS.btn = null; }
-  function say(text, lang, btn) {
+  function sayStop() { auStop(); waStop(); if (!TTS.ok) return; TTS.q = []; try { speechSynthesis.cancel(); } catch (e) {} if (TTS.btn) TTS.btn.classList.remove('on'); TTS.btn = null; }
+  // ---------- 🔊 v180: نطق الكلمات بأصوات بشرية (طلب المالك 8 ديسمبر 2026: «عدل صوت الناطق … بنت ورجل مو الروبوت») ----------
+  //   كلمة أو عبارة قصيرة من الدورة = ملف MP3 جاهز من الخادم: /say/2/<الصوت>/<الكلمة> (Deepgram Aura 2، ينولّد مرة وحدة وينحفظ في R2)
+  //   بنفس الصوت اللي اختاره الطالب للقطع (qg_voice). «صوت الجهاز»، أو خطأ، أو 8 ثواني بدون صوت = النطق القديم من الجهاز
+  const WDA = { el: null, btn: null, tok: 0, bad: new Set() }, V_TRY = 'excellent';
+  function waStop() { WDA.tok++; if (WDA.el) { try { WDA.el.pause(); } catch (e) {} } if (WDA.btn) WDA.btn.classList.remove('on'); WDA.btn = null; }
+  function wdaUrl(text, v) {
+    const k = String(text || '').toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim();
+    if (!k || k.length > 48 || !/^[a-z][a-z' ,.…()\/:-]*$/.test(k) || !window.QG || !QG.API) return '';
+    return QG.API.replace(/\/$/, '') + '/say/2/' + v + '/' + encodeURIComponent(k);
+  }
+  function wordPlay(text, btn, voice) {
+    const v = voice || auVoice(); if (v === 'device' || !VOICES.some(x => x[0] === v)) return false;
+    const url = wdaUrl(text, v); if (!url || WDA.bad.has(url)) return false;
+    sayStop(); const tok = ++WDA.tok;
+    if (!WDA.el) WDA.el = new Audio();
+    const el = WDA.el; WDA.btn = btn || null; if (btn) btn.classList.add('on');
+    const fall = () => { clearTimeout(tmo); if (tok !== WDA.tok) return; WDA.bad.add(url); waStop(); say(text, 'en', btn, 1); };
+    const tmo = setTimeout(fall, 8000);
+    el.onplaying = () => clearTimeout(tmo);
+    el.onended = () => { clearTimeout(tmo); if (tok === WDA.tok) waStop(); };
+    el.onerror = fall;
+    el.src = url; try { el.defaultPlaybackRate = el.playbackRate = auRate(); } catch (e) {}
+    const p = el.play(); if (p && p.catch) p.catch(e => { if (e && e.name === 'AbortError') return; fall(); });
+    return true;
+  }
+  function say(text, lang, btn, dev) {
+    if (btn && WDA.btn === btn) { waStop(); return; }   // ضغطة ثانية = إيقاف
+    if (lang !== 'ar' && !dev && wordPlay(text, btn)) return;   // 🔊 v180: الكلمة بالصوت البشري
     if (!TTS.ok) { toast(_T('متصفحك ما يدعم النطق الصوتي')); return; }
     if (btn && TTS.btn === btn) { sayStop(); return; }   // ضغطة ثانية = إيقاف
     sayStop(); lang = lang === 'ar' ? 'ar' : 'en';
@@ -3897,7 +4699,7 @@
   //   مشفّرة بمفتاح المذكرات الجديدة (auth.wbk)، و p/au/index.json = {m: {hash: 'pN'}} — hash = FNV-1a لأول 160 حرف/رقم من القطعة (أو عنوانها 't:…')
   //   الصوت يتجهّز أول ما تنعرض القطعة (auPrep)، فالضغطة تشغّله على طول (آيفون يبي التشغيل داخل الضغطة نفسها). «صوت الجهاز» = النطق القديم
   const AU_V = 1;
-  const VOICES = [['noura', _T('نورة'), '👩'], ['sara', _T('سارة'), '👩'], ['mohammed', _T('محمد'), '👨'], ['abdullah', _T('عبدالله'), '👨'], ['device', _T('صوت الجهاز'), '📱']];
+  const VOICES = [['noura', _T('نورة'), '👩', _T('بنت · أمريكية')], ['sara', _T('سارة'), '👩', _T('بنت · بريطانية')], ['mohammed', _T('محمد'), '👨', _T('رجل · أمريكي')], ['abdullah', _T('عبدالله'), '👨', _T('رجل · بريطاني')], ['device', _T('صوت الجهاز'), '📱', _T('صوت جوالك أو متصفحك')]];   // 🔊 v180: + بنت/رجل واللهجة
   const AU = { idx: null, idxP: null, el: null, btn: null, ready: null, prep: 0 };
   const auHash = t => { let h = 0x811c9dc5; for (const b of new TextEncoder().encode(t)) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); };
   const auNorm = (t, n) => String(t || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, n || 160);
@@ -3932,20 +4734,36 @@
     const p = AU.el.play(); if (p && p.catch) p.catch(() => { auStop(); }); return true;
   }
   // اختيار الصوت والسرعة (قائمة صغيرة جنب «استمع للقطعة»)
-  function auPick(anchor) {
-    document.querySelectorAll('.vpick').forEach(x => x.remove());
-    const m = document.createElement('div'); m.className = 'vpick'; m.setAttribute('role', 'menu');
-    const v = auVoice(), r = auRate();
-    m.innerHTML = `<b>${_T('اختر الصوت')}</b>${VOICES.map(([id, n, ic]) => `<button type="button" role="menuitemradio" aria-checked="${id === v}" class="${id === v ? 'on' : ''}" data-v="${id}"><span aria-hidden="true">${ic}</span>${n}</button>`).join('')}
-      <b>${_T('السرعة')}</b><div class="vrates">${[0.8, 1, 1.2].map(x => `<button type="button" class="${x === r ? 'on' : ''}" data-r="${x}"><bdi dir="ltr">${x}×</bdi></button>`).join('')}</div>`;
-    anchor.parentNode.appendChild(m);
-    const close = () => { m.remove(); document.removeEventListener('click', out, true); }, out = e => { if (!m.contains(e.target) && e.target !== anchor) close(); };
-    setTimeout(() => document.addEventListener('click', out, true), 0);
-    m.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { lsSet('qg_voice', b.dataset.v); auStop(); close(); auPaint(); });
-    m.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { lsSet('qg_vrate', +b.dataset.r); if (AU.el) AU.el.playbackRate = auRate(); close(); auPaint(); });
+  function auPick(anchor) { return voiceDlg(); }   // 🔊 v180: نافذة وحدة لاختيار الصوت (كانت قائمة صغيرة جنب القطعة)
+  function voLabel() { const x = VOICES.find(y => y[0] === auVoice()); return x[0] === 'device' ? x[1] : x[1] + ' · ' + x[3]; }
+  function voChipIn() { const x = VOICES.find(y => y[0] === auVoice()); return `<span aria-hidden="true">🗣</span> ${x[1]}${auRate() !== 1 ? ` <bdi dir="ltr">${auRate()}×</bdi>` : ''} <span aria-hidden="true">▾</span>`; }
+  function voRow() { return `<div class="vrow"><button type="button" class="vch" data-vch aria-haspopup="dialog" title="${_T('صوت النطق')}">${voChipIn()}</button></div>`; }
+  document.addEventListener('click', e => { const c = e.target.closest('[data-vch]'); if (!c) return; e.preventDefault(); auPick(c); });
+  // اللي اختاره الطالب يلحقه على أجهزته (مع بيانات المزامنة) — الأحدث يكسب
+  function voMerge(r) { if (!r || !r.v || (r.at || 0) <= ((lsGet('qg_vo', null) || {}).at || 0)) return; if (VOICES.some(x => x[0] === r.v)) lsSet('qg_voice', r.v); if (r.r >= 0.7 && r.r <= 1.3) lsSet('qg_vrate', r.r); lsSet('qg_vo', r); auPaint(); }
+  function voiceDlg() {
+    return new Promise(res => {
+      const box = document.createElement('div'); box.className = 'modal'; document.body.appendChild(box);
+      const close = () => { waStop(); box.remove(); document.removeEventListener('keydown', onK); res(); };
+      const onK = e => { if (e.key === 'Escape') close(); }; document.addEventListener('keydown', onK);
+      box.addEventListener('click', e => { if (e.target === box) close(); });
+      const save = () => { lsSet('qg_vo', { v: auVoice(), r: auRate(), at: Date.now() }); if (auth && !isFree()) skillsPushSoon(); auStop(); auPaint(); };
+      const draw = () => {
+        const v = auVoice(), r = auRate();
+        box.innerHTML = `<div class="m exm vdlg" role="dialog" aria-modal="true" aria-labelledby="vdh"><h3 id="vdh">🗣 ${_T('صوت النطق')}</h3><p>${_T('الصوت اللي يقرأ لك نطق الكلمات والقطع. اضغط السماعة جنب أي صوت وتسمعه.')}</p>
+          <div class="vgrid" role="radiogroup" aria-label="${_T('صوت النطق')}">${VOICES.map(([id, n, ic, sub]) => `<div class="vopt${id === v ? ' on' : ''}${id === 'device' ? ' dev' : ''}"><button type="button" class="vsel" role="radio" aria-checked="${id === v}" data-v="${id}"><span class="vi" aria-hidden="true">${ic}</span><span class="vt"><b>${n}</b><small>${sub}</small></span><span class="vck" aria-hidden="true">${id === v ? '✓' : ''}</span></button><button type="button" class="vtry" data-try="${id}" title="${_T('اسمع الصوت')}" aria-label="${_T('اسمع الصوت')}">${SAYSVG}</button></div>`).join('')}</div>
+          <b class="vlab">${_T('السرعة')}</b><div class="vrates">${[0.8, 1, 1.2].map(x => `<button type="button" class="${x === r ? 'on' : ''}" data-r="${x}" aria-pressed="${x === r}"><bdi dir="ltr">${x}×</bdi></button>`).join('')}</div>
+          <div class="acts"><button class="btn" id="vdok">${_T('تمام')}</button></div></div>`;
+        box.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { lsSet('qg_voice', b.dataset.v); save(); draw(); const t = box.querySelector(`[data-try="${b.dataset.v}"]`); if (t) t.click(); });
+        box.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { lsSet('qg_vrate', +b.dataset.r); save(); draw(); });
+        box.querySelectorAll('[data-try]').forEach(b => b.onclick = () => { const id = b.dataset.try; if (b.classList.contains('on')) { waStop(); sayStop(); return; } if (id === 'device' || !wordPlay(V_TRY, b, id)) say(V_TRY, 'en', b, 1); });
+        $('#vdok').onclick = close;
+      };
+      draw();
+    });
   }
   // يرسم اسم الصوت على زر الاختيار ويجهّز القطعة المعروضة
-  function auPaint() { const c = $('#vch'), b = $('#pass .sayb'); if (c) { const x = VOICES.find(y => y[0] === auVoice()); c.innerHTML = `<span aria-hidden="true">🗣</span> ${x[1]}${auRate() !== 1 ? ` <bdi dir="ltr">${auRate()}×</bdi>` : ''} <span aria-hidden="true">▾</span>`; } if (b) auPrep(b); }
+  function auPaint() { document.querySelectorAll('#vch,[data-vch]').forEach(c => { c.innerHTML = voChipIn(); }); const l = $('#vsell'); if (l) l.textContent = voLabel(); const b = $('#pass .sayb'); if (b) auPrep(b); }
   window.addEventListener('hashchange', auStop);
   // زر نطق: data-say = النص، data-lang = en/ar، أو data-say-sel = عنصر نقرأ نصه (مثل القطعة)
   const sayBtn = (text, lang, label, cls) => `<button type="button" class="${label ? 'sayb' : 'say'} ${cls || ''}" data-say="${esc(text)}" data-lang="${lang || 'en'}" title="${lang === 'ar' ? _T('استمع للترجمة') : _T('استمع للنطق')}" aria-label="${label || (lang === 'ar' ? _T('استمع للترجمة') : _T('استمع للنطق'))}">${SAYSVG}${label ? `<span>${label}</span>` : ''}</button>`;
@@ -4113,7 +4931,7 @@
     out.sort((a, b) => b.s - a.s || ix.K[a.i].len - ix.K[b.i].len);
     return out.slice(0, k || 30);
   }
-  const FIND_V = 4, FD_HI = 1.12, FD_MID = 0.85, FDP_HI = 1.0, FDP_MID = 0.75, WA_NUM = '966508003683';   // FDP: حدود بحث الزوار (معايرة على نفس الأسئلة)
+  const FIND_V = 5, FD_HI = 1.12, FD_MID = 0.85, FDP_HI = 1.0, FDP_MID = 0.75, WA_NUM = '966508003683';   // FDP: حدود بحث الزوار (معايرة على نفس الأسئلة)
   let FD = null, fdOcr = null;
   async function fdLoad() {
     if (FD) return FD;
@@ -4382,19 +5200,19 @@
       const agg = histAgg(histGet());
       P.weak = TOPIC_ORDER.map(t => ({ k: t, n: agg[t].w + agg[t].r, p: agg[t].w + agg[t].r ? Math.round(agg[t].r * 100 / (agg[t].w + agg[t].r)) : 0 })).filter(r => r.n >= 8).sort((a, b) => a.p - b.p).slice(0, 2).map(r => ({ k: r.k, t: TOPICS[r.k].t, i: TOPICS[r.k].i, p: r.p }));
       const st = planState(), plan = PLANS.find(p => p.id === st.id);
-      if (plan) { const I = planInfo(plan, st); P.lag = Math.max(0, I.lag || 0); if (I.cur) P.task = [...new Set(I.cur.tasks.map(t => t.set ? SET_NAME(t.set) : t.k === 'rest' ? _T('يوم راحة') : _T('مراجعة أخطائك')))].join(EN ? ' and ' : ' و'); }
+      if (plan) { const I = planInfo(plan, st); P.lag = Math.max(0, I.lag || 0); if (I.cur) P.task = [...new Set(I.cur.tasks.map(t => t.set ? SET_NAME(t.set) : t.k === 'f' ? t.s : t.k === 'rest' ? _T('يوم راحة') : _T('مراجعة أخطائك')))].join(EN ? ' and ' : ' و'); }
       if (manifest) { const r = pickResume(); P.next = SET_NAME(r.s.id); P.nextId = r.s.id; }
     } catch (e) {}
     return P;
   }
   // 🔗 روابط المساعد: {{q3}} {{v5}} {{t2}} {{rules:circles}} {{t-geo}} {{plan}}… → زر ينقل الطالب للصفحة
   const HELP_PAGES = { words: ['📚', _T('كلماتي'), '#words'], 'words-challenge': ['⏱', _T('تحدي الدقيقة'), '#words-challenge'], rules: ['📐', _T('ملخص القوانين'), '#rules'], 'rules-v': ['📖', _T('قواعد اللفظي'), '#rules-v'], skills: ['🎯', _T('مهاراتي'), '#skills'], plan: ['📅', _T('خطة المذاكرة'), '#plan'], level: ['🧭', _T('تحديد المستوى'), '#level'],
-    vocab: ['🃏', _T('بطاقات المفردات'), '#vocab'], 'wb-q': ['📘', _T('مذكرة الكمي'), '#wb-q'], 'wb-v': ['📗', _T('مذكرة اللفظي'), '#wb-v'], 'wb-tq': ['🧱', _T('تأسيس الكمي'), '#wb-tq'], 'wb-tv': ['🧱', _T('تأسيس اللفظي'), '#wb-tv'], sharh: ['🎬', _T('الشرح والمدرسين'), '#sharh'], arena: ['⚔️', _T('الساحة 1v1'), '#arena'], find: ['🔎', _T('ابحث عن سؤال'), '#find'], notes: ['📝', _T('ملاحظاتي'), '#notes'],
+    vocab: ['🃏', _T('بطاقات المفردات'), '#vocab'], 'wb-q': ['📘', _T('مذكرة الكمي'), '#wb-q'], 'wb-v': ['📗', _T('مذكرة اللفظي'), '#wb-v'], 'wb-qs': ['📘', _T('مذكرة الكمي المحلولة'), '#wb-qs'], 'wb-vs': ['📗', _T('مذكرة اللفظي المحلولة'), '#wb-vs'], 'wb-va': ['🌐', _T('مذكرة اللفظي المترجمة'), '#wb-va'], 'wb-vas': ['🌐', _T('مذكرة اللفظي المترجمة المحلولة'), '#wb-vas'], 'wb-tq': ['🧱', _T('تأسيس الكمي'), '#wb-tq'], 'wb-tv': ['🧱', _T('تأسيس اللفظي'), '#wb-tv'], sharh: ['🎬', _T('الشرح والمدرسين'), '#sharh'], arena: ['⚔️', _T('الساحة 1v1'), '#arena'], find: ['🔎', _T('ابحث عن سؤال'), '#find'], notes: ['📝', _T('ملاحظاتي'), '#notes'],
     't-wrong-q': ['🔁', _T('أعد حل أخطائك (كمي)'), '#t-wrong-q'], 't-wrong-v': ['🔁', _T('أعد حل أخطائك (لفظي)'), '#t-wrong-v'],
-    me: ['👤', _T('ملفي واشتراكي'), '#me'], advisor: ['🎓', _T('صفحة مرشدي'), '#advisor'], invite: ['🎁', _T('ادعُ صديقك'), '#invite'], 'sharh-salman': ['👨‍🏫', _T('دروس سلمان الفرج'), '#sharh-salman'], 'sharh-abdullah': ['👨‍🏫', _T('دروس عبدالله الشمراني'), '#sharh-abdullah'], 'sharh-talal': ['👨‍🏫', _T('دروس طلال وايل'), '#sharh-talal'] };
+    me: ['👤', _T('ملفي واشتراكي'), '#me'], advisor: ['🎓', _T('صفحة مرشدي'), '#advisor'], invite: ['🎁', _T('ادعُ صديقك'), '#invite'], 'sharh-salman': ['👨‍🏫', _T('دروس سلمان الفرج'), '#sharh-salman'], 'sharh-abdullah': ['👨‍🏫', _T('دروس طلال وايل'), '#sharh-talal'], 'sharh-talal': ['👨‍🏫', _T('دروس طلال وايل'), '#sharh-talal'] };
   function helpLink(tok) {
     if (!RULES_ON && /^rules/.test(tok)) return '';   // ملخص القوانين/القواعد انشال: الرمز ينشال من الرد
-    if (noFound() && /^(wb-t[qv]|fq-[1-4])$/.test(tok)) return '';   // 📦 باقته «التدريب»: روابط التأسيس ما تنحط له
+    if (noFound() && /^(wb-t[qv]|fq-[1-4])$/.test(tok)) return '';   // 📦 باقته «التدريب والمحاكيات»: روابط التأسيس ما تنحط له
     if (tok === 'invite' && (APP || !(isSub() && auth.ref > 0))) return '';   // 🎁 رابط الدعوة للمشترك بس (والبرنامج شغّال)
     if (tok === 'sharh-salman' && !salOn()) return '';   // 🙈 v137: صفحة سلمان للمشترك والمالك بس
     let m; const a = (ic, t, h) => `<a class="qgai-lk" href="${h}"><span aria-hidden="true">${ic}</span>${t}</a>`;
@@ -4446,7 +5264,7 @@
         let data = null; try { data = await fsImgData(f); } catch (e) {}
         imgData = data || ''; imgLid = 0;
         const r = data ? await call({ img: data }) : null;
-        if (r && r.ok) { imgLid = r.lid || 0; ta.value = ocrTxt = r.text || ''; pv.className = 'fd-img ok'; st.textContent = _T('✓ قرينا السؤال من الصورة — لو فيه خطأ صحّحه فوق واضغط ابحث'); fsShow(R, r, ocrTxt, true, kind); return; }
+        if (r && r.ok) { imgLid = r.lid || 0; ta.value = ocrTxt = r.text || ''; pv.className = 'fd-img ok'; st.textContent = _T('✓ قرينا السؤال من الصورة — لو فيه خطأ صحّحه فوق واضغط ابحث'); if (r.status === 'keywords') { run(true); return; } fsShow(R, r, ocrTxt, true, kind); return; }   // v179: جزء من سؤال (معادلة، كلمات، بخط اليد) = نفس البحث بالكلمات
         if (r && (r.error === 'kicked' || r.error === 'session')) return logout(esc(r.msg || ''));
         if (r && r.error === 'noq') { pv.className = 'fd-img bad'; st.textContent = r.msg; R.innerHTML = ''; return; }
         const why = r && r.error === 'limit' ? r.msg : '';
@@ -4608,7 +5426,7 @@
     const r = remGet(); if (!force && !(r && r.on)) return; if (!IOS && !('caches' in window)) return;
     try {
       const D = daysGet(), keys = Object.keys(D).filter(k => D[k] > 0).sort(), ex = examGet(), st = planState(), plan = PLANS.find(p => p.id === st.id);
-      let task = ''; if (plan) { const I = planInfo(plan, st); if (I.cur) task = [...new Set(I.cur.tasks.map(t => t.set ? SET_NAME(t.set) : t.k === 'rest' ? _T('يوم راحة') : _T('مراجعة أخطائك')))].join(EN ? ' and ' : ' و'); }
+      let task = ''; if (plan) { const I = planInfo(plan, st); if (I.cur) task = [...new Set(I.cur.tasks.map(t => t.set ? SET_NAME(t.set) : t.k === 'f' ? t.s : t.k === 'rest' ? _T('يوم راحة') : _T('مراجعة أخطائك')))].join(EN ? ' and ' : ' و'); }
       let next = ''; try { if (manifest) next = SET_NAME(pickResume().s.id); } catch (e) {}
       const c = { name: firstName(auth && (auth.display || auth.name)), streak: streakOf(D), last: keys[keys.length - 1] || '', exam: ex ? examAt(ex) : 0, task, next, at: Date.now(), lang: EN ? 'en' : 'ar' };
       if (IOS) { if (window.QGN && QGN.rem) QGN.rem.ctx(c); return; }   // 🍎 الغلاف يكتب نصوص الأيام الجاية من نفس البيانات (مثل sw.js)
@@ -4682,7 +5500,7 @@
     const stats = list => { let learned = 0, due = 0, fresh = 0; list.forEach(x => { const e = F.w[x.w]; if (!e) fresh++; else { if (e[0] >= 3) learned++; if (e[1] <= now) due++; } }); return { learned, due, fresh, n: list.length }; };
     const all = []; const seenAll = new Set(); decks.forEach(d => d.forEach(x => { if (!seenAll.has(x.w)) { seenAll.add(x.w); all.push(x); } }));
     const dueAll = all.filter(x => F.w[x.w] && F.w[x.w][1] <= now);
-    app.innerHTML = topbar(`<span class="ttl">🃏 بطاقات الحفظ</span>`, back) + `<main class="wrap fcards">
+    app.innerHTML = topbar(`<span class="ttl">🃏 بطاقات الحفظ</span>`, back) + `<main class="wrap fcards">${voRow()}
       <div class="fc-top"><div><h1>بطاقات الحفظ <span class="beta">تجريبي</span></h1><p>كلمات النماذج اللفظية على شكل بطاقات: تشوف الكلمة، تتذكّر معناها، وتقلب البطاقة. الكلمة اللي ما عرفتها ترجع لك أسرع، واللي عرفتها تتباعد مراجعتها.</p></div>
         <div class="fc-mode" role="group" aria-label="اتجاه البطاقة"><button data-m="en" class="${F.mode !== 'ar' ? 'on' : ''}">إنجليزي ← عربي</button><button data-m="ar" class="${F.mode === 'ar' ? 'on' : ''}">عربي ← إنجليزي</button></div></div>
       <div class="fc-today"><div><b>مراجعة اليوم</b><span>${dueAll.length ? `${dueAll.length} كلمة جا وقت مراجعتها` : 'ما عندك مراجعات اليوم، ابدأ مجموعة جديدة'}</span></div><button class="btn gold" id="fcdue" ${dueAll.length ? '' : 'disabled'}>راجع الحين</button><button class="btn ghost" id="fcmis">كلمات أسئلتي الغلط</button></div>
@@ -4770,8 +5588,8 @@
     const sec = it.k === 'q' ? _T('الكمي') : _T('اللفظي · ') + (TOPICS[it.topic] || {}).t;
     const sel = LV.a[i];
     let body = '';
-    if (it.type === 'read') body += _T`<details class="lv-pass" ${i === 0 || items[i - 1].type !== 'read' ? 'open' : ''}><summary>📄 القطعة: ${esc(it.ptitle || '')}</summary><div class="pb ltr">${esc(it.passage)}</div></details>`;
-    body += it.k === 'q' ? _T`<img class="qi" src="${it.img}" width="${it.w}" height="${it.h}" alt="سؤال ${i + 1}">` : `<p class="txt ltr">${esc(it.q)}</p>`;
+    if (it.type === 'read') body += _T`<details class="lv-pass" ${i === 0 || items[i - 1].type !== 'read' ? 'open' : ''}><summary>📄 القطعة: ${esc(it.ptitle || '')}</summary><div class="pb ltr">${pmWrap(it.passage, esc)}</div></details>`;
+    body += it.k === 'q' ? _T`<img class="qi" src="${it.img}" width="${it.w}" height="${it.h}" alt="سؤال ${i + 1}">` : `<p class="txt ltr">${erQ(it, esc)}</p>`;
     const two = it.k === 'q' || it.opts.every(o => o.length <= 28);
     body += `<div class="opts ${two ? 'two' : ''}">` + it.opts.map((o, k) => `<button class="opt ${sel === k ? 'sel' : ''}" data-k="${k}"><span class="L">${LETTERS[k]}</span><span>${it.k === 'q' ? qOpt(o.replace(/^[A-D]\)\s*/, '')) : esc(o)}</span></button>`).join('') + '</div>';
     const done = Object.keys(LV.a).length;
@@ -4805,7 +5623,7 @@
   function levelResult(set, res, fresh) {
     const L = LEVELS[res.lvl], st = planState(), cur = PLANS.find(p => p.id === st.id);
     const ex = examGet(), exT = ex ? examAt(ex) : 0; let rec = PLANS.find(p => p.id === LVPLAN[res.lvl]);
-    if (exT > Date.now()) { const fits = PLANS.filter(p => dayDiff(addDays(day0(), p.days - 1), exT) >= 1); rec = fits.length ? fits.reduce((x, y) => y.days > x.days ? y : x) : PLANS[0]; }
+    if (exT > Date.now()) { const fits = PLANS.filter(p => !p.f && dayDiff(addDays(day0(), p.days - 1), exT) >= 1); rec = fits.length ? fits.reduce((x, y) => y.days > x.days ? y : x) : PLANS[0]; }
     const tp = TOPIC_ORDER.filter(t => res.topics[t]).map(t => ({ t, ok: res.topics[t][0], n: res.topics[t][1] }));
     const weak = tp.filter(x => x.ok < x.n).sort((x, y) => x.ok / x.n - y.ok / y.n).slice(0, 3);
     app.innerHTML = topbar(_T`<span class="ttl">🧭 نتيجة تحديد المستوى</span>`, _T`<a class="ib" href="#" title="الرئيسية">→</a>`) + _T`<main class="wrap lvl">
@@ -4832,8 +5650,8 @@
     app.innerHTML = topbar(_T`<span class="ttl">🧭 مراجعة إجاباتك</span>`, _T`<a class="ib" href="#" title="الرئيسية">→</a>`) + _T`<main class="wrap lvl lv-rv">
       <p class="mut">الأخضر الإجابة الصحيحة، والأحمر إجابتك لو كانت خطأ. كل سؤال معه شرحه.</p>
       ${set.items.map((it, i) => { const a = res.a[i], ok = a === it.ans; return _T`<div class="q"><div class="hd"><span class="n">سؤال ${i + 1}<small>${it.k === 'q' ? _T('الكمي') : (TOPICS[it.topic] || {}).t}</small></span><span class="tag ${ok ? 'ok' : 'bad'}">${ok ? _T('✓ صح') : a == null ? _T('— ما جاوبت') : _T('✗ خطأ')}</span></div>
-        ${it.type === 'read' ? _T`<details class="lv-pass"><summary>📄 القطعة: ${esc(it.ptitle || '')}</summary><div class="pb ltr">${esc(it.passage)}</div></details>` : ''}
-        ${it.k === 'q' ? `<img class="qi" src="${it.img}" width="${it.w}" height="${it.h}" alt="">` : `<p class="txt ltr">${esc(it.q)}</p>`}
+        ${it.type === 'read' ? _T`<details class="lv-pass"><summary>📄 القطعة: ${esc(it.ptitle || '')}</summary><div class="pb ltr">${pmWrap(it.passage, esc)}</div></details>` : ''}
+        ${it.k === 'q' ? `<img class="qi" src="${it.img}" width="${it.w}" height="${it.h}" alt="">` : `<p class="txt ltr">${erQ(it, esc)}</p>`}
         <div class="opts ${it.k === 'q' || it.opts.every(o => o.length <= 28) ? 'two' : ''}">${it.opts.map((o, k) => `<div class="opt ${k === it.ans ? 'ok' : k === a ? 'bad' : ''}"><span class="L">${LETTERS[k]}</span><span>${it.k === 'q' ? qOpt(o.replace(/^[A-D]\)\s*/, '')) : esc(o)}</span></div>`).join('')}</div>
         ${it.exp ? _T`<div class="fb ${ok ? 'ok' : 'bad'}"><div class="exl">الشرح</div><div class="ex">${fmtExp(it.exp, it.k === 'q')}</div></div>` : ''}</div>`; }).join('')}
       <div class="acts lv-acts"><a class="btn" href="#">الرئيسية</a><button class="btn ghost" id="lvback">↩ النتيجة</button></div></main>`;
@@ -4929,7 +5747,7 @@
       ${rows.length ? _T`<div class="tabs nb-tabs" role="tablist"><button data-t="all" class="${tab === 'all' ? 'on' : ''}">الكل <small>${rows.length}</small></button><button data-t="q" class="${tab === 'q' ? 'on' : ''}">الكمي <small>${nq}</small></button><button data-t="v" class="${tab === 'v' ? 'on' : ''}">اللفظي <small>${nv}</small></button></div>` : ''}
       <div class="nbs">${show.length ? show.map(r => _T`<article class="nb ${r.kind}">
         <div class="nb-h"><b>${SET_NAME(r.src)}</b><span class="mut">سؤال ${r.sidx + 1}</span>${stat(r)}<span class="sp"></span><button type="button" class="mk st ${r.e.s ? 'on' : ''}" data-star="${r.src}:${r.sidx}" title="${r.e.s ? _T('شيله من الدفتر') : _T('احفظه في الدفتر')}" aria-label="نجمة">${STARSVG}</button></div>
-        <div class="nb-q">${r.kind === 'quant' ? _T`<img src="${r.it.img}" alt="سؤال ${r.sidx + 1}" loading="lazy">` : `${r.g && r.g.kind === 'passage' ? `<div class="mut nb-pt">📄 ${esc(r.g.title)}</div>` : ''}<p class="ltr">${esc(r.it.q)}</p>`}</div>
+        <div class="nb-q">${r.kind === 'quant' ? _T`<img src="${r.it.img}" alt="سؤال ${r.sidx + 1}" loading="lazy">` : `${r.g && r.g.kind === 'passage' ? `<div class="mut nb-pt">📄 ${esc(r.g.title)}</div>` : ''}<p class="ltr">${erQ(r.it, esc)}</p>`}</div>
         <textarea class="nb-n" dir="auto" data-src="${r.src}" data-i="${r.sidx}" maxlength="600" rows="2" placeholder="أضف ملاحظة على السؤال…">${esc(r.e.n || '')}</textarea>
         <a class="nb-open" href="#${r.src}@${r.sidx}">افتح السؤال مع الشرح ←</a></article>`).join('') : _T`<div class="sum nb-empty"><div style="font-size:42px">📒</div><h2>دفترك فاضي</h2><p class="mut">وأنت تحل، اضغط ⭐ على أي سؤال تبي ترجع له، أو اكتب ملاحظتك عليه من زر 📝. كل شي ينحفظ هنا تلقائياً.</p><a class="btn gold" href="#">ابدأ الحل</a></div>`}</div></main>`;
     bindCtl();
@@ -5005,6 +5823,7 @@
       vl.innerHTML = list.slice(0, 1500).map(r => { let hd = ''; if (model && r[2] !== lastWhere) { lastWhere = r[2]; hd = `<div class="vh">${esc(r[2])}</div>`; } return hd + `<div class="vr"><b class="ltr">${esc(r[0])}</b><span>${esc(r[1])}</span>${sayBtn(r[0], 'en', '', 'sm')}</div>`; }).join('') + (list.length > 1500 ? _T`<div class="mut" style="padding:10px">… ابحث لعرض المزيد (${list.length - 1500} كلمة أخرى)</div>` : ''); };
     vq.oninput = paint; paint();
     $('#prn').onclick = () => window.print();
+    { const hv = $('.vocab .hero'); if (hv) hv.insertAdjacentHTML('afterend', voRow()); }   // 🔊 v180
   }
 
   // i18n:off — صفحات المشرفين تبقى عربي (ما تنلف بـ _T)
@@ -5015,6 +5834,8 @@
   async function stData() {   // 📚 v133: سكربتات «✍️ شرح» المكتوبة تجي من الـ API لو موجودة (تغلب اللي داخل studio.bin): تعديل السكربت يطلع بدون مفتاح البيانات
     const d = await loadSet('studio');
     if (!d.__so) { d.__so = 1; try { const M = JSON.parse((await admCall({ op: 'adm_xa', f: 'st-say' })).t || '{}'); [['q', d.quant], ['v', d.verbal]].forEach(([k, a]) => (a || []).forEach(it => { if (M[k + it.n]) it.say = M[k + it.n]; })); } catch (e) {} }
+    // 🖼 v162 (المالك 29 نوفمبر: «فيه اخطاء في الرسم»): رسمة بطاقة انرسمت من جديد بنفس الأرقام والمعنى (xa-stimg في الـ API الخاص: {q85: {img, w, h}}) تغلب صورة studio.bin
+    if (!d.__si) { d.__si = 1; try { const F = JSON.parse((await admCall({ op: 'adm_xa', f: 'xa-stimg' })).t || '{}'); (d.quant || []).forEach(it => { const o = F['q' + it.n]; if (o && o.img) Object.assign(it, { img: o.img, w: o.w || it.w, h: o.h || it.h }); }); } catch (e) {} }
     return d;
   }
   // 🎬 حالة كل سؤال (طلب المالك 15 نوفمبر 2026): تم التصوير ← جاهز للنشر ← تم النشر — في قاعدة البيانات (جدول studio في الـ API، مع وقت كل مرحلة) ومشتركة بين المشرفين
@@ -5297,6 +6118,9 @@
         <div class="stsay-r ic"><button type="button" class="sb" id="stsayre" title="من البداية: يمسح اللي كتبه القلم ويرجعك لأول سطر" aria-label="من البداية">${SAY_IC.re}</button><button type="button" class="sb" id="stsayview" title="شاشة التسجيل: البطاقة لحالها في نافذة ثانية · V" aria-label="شاشة التسجيل">${SAY_IC.view}</button><button type="button" class="sb" id="stsayhide" title="إخفاء الشريط · S" aria-label="إخفاء الشريط">${SAY_IC.x}</button></div>
       </div><i class="stsay-z" id="stsayz" title="اسحب لتكبير الشريط أو تصغيره"></i>`;
     o.stage.appendChild(bar);
+    // 📜 v162 (المالك 29 نوفمبر: «شلت السكربت ومعد اقدر ارجعه»): لما الشريط مخفي يطلع زر صغير على المسرح يرجّعه بضغطة (أو حرف S)
+    const back = document.createElement('button'); back.type = 'button'; back.className = 'stsay-back'; back.id = 'stsayback'; back.title = 'رجّع شريط السكربت · S'; back.innerHTML = '📜 رجّع شريط السكربت'; back.hidden = true;
+    back.addEventListener('pointerdown', e => e.preventDefault()); o.stage.appendChild(back);
     const Q = s => bar.querySelector(s), R = o.rec;
     const tws = () => [...o.tk.querySelectorAll('.tw')];
     let api = null;
@@ -5335,7 +6159,7 @@
     };
     const sync = () => R.style.setProperty('--sayh', (P.on && !P.free ? bar.offsetHeight + 12 : 0) + 'px');
     const place = () => {
-      bar.hidden = !P.on; bar.classList.toggle('free', !!P.free); R.classList.toggle('sayd', !!P.on && !P.free);
+      bar.hidden = !P.on; back.hidden = !!P.on; bar.classList.toggle('free', !!P.free); R.classList.toggle('sayd', !!P.on && !P.free);
       if (P.free) {
         const w = Math.min(Math.max(320, P.w || 760), innerWidth - 16), h = Math.min(Math.max(96, P.h || 150), innerHeight * .6);
         P.x = Math.min(Math.max(8, P.x), innerWidth - w - 8); P.y = Math.min(Math.max(8, P.y), innerHeight - h - 8);
@@ -5368,7 +6192,7 @@
     const render = () => {
       const ln = lines[S.i], x = Q('#stsayx');
       Q('#stsayk').textContent = S.i < 0 ? 'جاهز؟' : `السطر ${S.i + 1} من ${N}`;
-      x.innerHTML = ln ? QGHand.sayHtml(ln, esc) : `<span class="mute">اضغط مسافة وابدأ: السطر يطلع هنا والكلمة اللي تقولها تنوّر، والقلم يكتب ويرسم على البطاقة مع كلامك.</span>`;
+      x.dir = 'auto'; x.innerHTML = ln ? QGHand.sayHtml(ln, esc) : `<span class="mute">اضغط مسافة وابدأ: السطر يطلع هنا والكلمة اللي تقولها تنوّر، والقلم يكتب ويرسم على البطاقة مع كلامك.</span>`;
       Q('#stsayprev').disabled = S.i < 0; Q('#stsaynext').disabled = S.i >= N - 1; Q('#stsaynl').textContent = S.i < 0 ? 'ابدأ' : 'التالي';
       S.els = [...x.querySelectorAll('.kw')]; S.lit = -2; fit(); cancelAnimationFrame(S.raf); S.raf = 0; kLoop();
     };
@@ -5401,7 +6225,7 @@
     bar.querySelectorAll('.sb').forEach(b => b.addEventListener('pointerdown', e => e.preventDefault()));
     Q('#stsaynext').onclick = next; Q('#stsayprev').onclick = prev; Q('#stsayauto').onclick = () => setAuto(!S.auto);
     Q('#stsayslow').onclick = () => setSpeed(-.1); Q('#stsayfast').onclick = () => setSpeed(.1);
-    Q('#stsayre').onclick = () => { setAuto(false); go(-1, 'jump'); }; Q('#stsayview').onclick = openView; Q('#stsayhide').onclick = () => setBar(false);
+    Q('#stsayre').onclick = () => { setAuto(false); go(-1, 'jump'); }; Q('#stsayview').onclick = openView; Q('#stsayhide').onclick = () => setBar(false); back.onclick = () => setBar(true);
     Q('#stsayspd').textContent = S.sp.toFixed(1) + '×';
     const key1 = e => {
       const c = e.code, k = e.key;
@@ -5423,7 +6247,7 @@
       state: () => { kPaint(); return { key, i: S.i, n: N, auto: S.auto, sp: S.sp, seq: S.seq, lit: S.lit, mine, free: !!P.free, on: !!P.on, hand: !!P.hand }; },
       destroy() {
         S.gone = true; clearTimeout(S.tm); clearTimeout(S.ct); cancelAnimationFrame(S.raf); bro.disconnect(); removeEventListener('resize', place);
-        hand.destroy(); bar.remove(); o.tk.classList.remove('cta'); R.classList.remove('sayd'); R.style.removeProperty('--sayh');
+        hand.destroy(); bar.remove(); back.remove(); o.tk.classList.remove('cta'); R.classList.remove('sayd'); R.style.removeProperty('--sayh');
         if (STV.cur === api) { STV.cur = null; setTimeout(() => { if (!STV.cur) stvIdle(); }, 600); }
       }
     };
@@ -5477,12 +6301,12 @@
     '▫️ 17 اختبار محاكي بنفس شكل اختبار قياس المحوسب، بالوقت، وتراجع إجاباتك مع الشرح',
     '▫️ مرشد أكاديمي ذكي يجاوب أسئلتك ويرتّب خطة مذاكرتك على موعد اختبارك',
     '▫️ تدريب مركّز على نقاط ضعفك، ومذكرات داخل الموقع تكتب عليها بالقلم',
-    '▫️ باقة التأسيس والتدريب: تأسيس اللفظي بالفيديو من الصفر مع اختبار بعد كل درس، ومذكرة تأسيس للكمي وللفظي',
+    '▫️ باقة التأسيس الكمي واللفظي + التدريب: تأسيس اللفظي بالفيديو من الصفر مع اختبار بعد كل درس، ومذكرة تأسيس للكمي وللفظي',
     '▫️ الساحة: تتحدّى طلاب ثانيين مباشرة، وتصوّر أي سؤال ونقولك إذا هو في الدورة ووين',
     '▫️ تقدّمك يتبعك على كل أجهزتك', '',
     '🛡 ضمان الدرجة: حل كل أسئلة الأقسام والنماذج، وإذا جبت أقل من 90 نرجّع لك اشتراكك (الشروط في الموقع)',
-    '🛡 وفي باقة التأسيس والتدريب: خلّص التأسيس كامل مع التدريب، وإذا جبت أقل من 95 نرجّع لك اشتراكك', '',
-    '🏆 نتائج طلابنا في نوفمبر: 99 و97 و94 و92', '',
+    '🛡 وفي باقة التأسيس الكمي واللفظي + التدريب: خلّص التأسيس كامل مع التدريب، وإذا جبت أقل من 95 نرجّع لك اشتراكك', '',
+    '🏆 نتائج طلابنا في نوفمبر: 97 و94 و92', '',
     '🎁 جرّب مجاناً قبل ما تشترك: القسم 1 كمي، والنموذج 1 لفظي، والاختبار المحاكي 1، وتحديد المستوى'];
   const chDesc = (kind, it, n) => [chHook(kind, it, n), '', ...CH_ABOUT, '🌐 q-guide.online', '📲 للاشتراك تواصل واتساب: ' + ST_WA.replace(/\s/g, ''), '', CH_TAGS].join('\n');
   const chDm = () => 'هلا، هذا ملف أسئلة التناظر اللي تتكرر في الاختبار مع معنى كل كلمة:\n' + CH_GIFT;
@@ -5872,17 +6696,22 @@
     const tk = $('#tk'), B = stBubbles(tk), cast = () => { if (SAYC) SAYC.cast(); };
     if (CHM) { chFit(tk); if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (tk.isConnected) chFit(tk); }); } else stFitQ(tk);
     tk.addEventListener('click', e => { if (ST.pen.isOn()) return; const w = B.at(e.clientX, e.clientY); if (w) { B.toggle(w); cast(); } });   // الكتابة مقفلة: الضغط يوصل للكلمة مباشرة
-    ST.pen = window.__stPen = QGPen.attach(tk, { bar: false, storageKey: null, text: true, zMin: true, onTap: (x, y) => { const w = B.at(x, y); if (!w) return false; B.toggle(w); cast(); return true; }, onDraw: c => { if (SAYC) SAYC.draw(c); } });
-    ST.pen.toggle(true); ST.pen.setColor(ST_COLS[0]); ST.pen.setWidth(2.6);
+    let stPenMark = () => {};
+    ST.pen = window.__stPen = QGPen.attach(tk, { rich: true, barHost: tk.closest('.rec') || document.body, storageKey: null, text: true, zMin: true,   // 🧰 v163: لوحة الأقلام الجديدة (جاف، ريشة، فرشاة، رصاص، ماركر) على جنب الاستوديو
+      onPick: p => { stPenMark(p); }, onChange: () => setTimeout(cast, 0), onToggle: on => { const a = $('#rpen'), b = $('#mpen'); if (a) a.checked = on; if (b) b.classList.toggle('on', on); },
+      onTap: (x, y) => { const w = B.at(x, y); if (!w) return false; B.toggle(w); cast(); return true; }, onDraw: c => { if (SAYC) SAYC.draw(c); } });
+    ST.pen.toggle(true); ST.pen.setColor(ST_COLS[0]); ST.pen.setWidth(2.6); ST.pen.sync();
+    if (innerWidth < 700) { const pb = tk.closest('.rec') && tk.closest('.rec').querySelector('.qgpen-bar.rich'); if (pb) { pb.classList.add('folded'); dispatchEvent(new Event('resize')); } }   // 📱 الجوال: اللوحة تبدأ زر صغير عشان ما تغطّي البطاقة (أدوات الاستوديو تحت)
     ['pointerup', 'keyup', 'focusout'].forEach(t => tk.addEventListener(t, () => setTimeout(cast, 0)));   // كتابتك توصل لشاشة التسجيل
     const rec = $('.rec');
     if ($('#rprv')) stRevPaint(kind + n, it);   // 📝 مراجعة سكربت الشرح (المالك)
     // نفس الأداة/اللون/السماكة تتعلّم في اللوحة والعمودين مع بعض
     const mark = (a, v) => rec.querySelectorAll(`[data-${a}]`).forEach(x => { const on = x.dataset[a] === v; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+    stPenMark = p => { mark('tool', p.tool); mark('col', p.color); mark('w', String(p.width)); const m = $('#mtxt'); if (m) m.classList.toggle('on', p.tool === 'text'); };   // 🧰 v163
     const penOn = on => { ST.pen.toggle(on); $('#rpen').checked = on; $('#mpen').classList.toggle('on', on); };
-    const setTool = t => { if (!ST.pen.isOn()) penOn(true); ST.pen.setTool(t); mark('tool', t); $('#mtxt').classList.toggle('on', t === 'text'); };
-    const setCol = c => { ST.pen.setColor(c); mark('col', c); if (ST.pen.tool() !== 'text') setTool('pen'); };
-    const setW = w => { ST.pen.setWidth(+w); mark('w', w); };
+    const setTool = t => { if (!ST.pen.isOn()) penOn(true); ST.pen.setTool(t); ST.pen.sync(); mark('tool', t); $('#mtxt').classList.toggle('on', t === 'text'); };
+    const setCol = c => { ST.pen.setColor(c); ST.pen.sync(); mark('col', c); if (ST.pen.tool() !== 'text') setTool('pen'); };
+    const setW = w => { ST.pen.setWidth(+w); ST.pen.sync(); mark('w', w); };
     const setUI = on => { ST.ui = on; rec.classList.toggle('noui', !on); if (!on) rec.classList.remove('sheet'); };
     const setBare = on => { ST.bare = on; rec.classList.toggle('bare', on); };
     const recMode = () => { setUI(false); setBare(false); };
@@ -6114,11 +6943,11 @@
     else if (S.state === 'ended') { chip = _T('⛔ اشتراك منتهي'); subHtml = _T`<p class="msubtx">انتهى اشتراكك في الدورة. جدّده وترجع لك كل الأقسام والنماذج مع تقدّمك.</p><div class="msubact"><button type="button" class="btn gold" data-sub>↻ جدّد اشتراكك</button></div>`; }
     else {
       const L = SUB_LBL[S.t] || SUB_LBL.yt; chip = L[0] + ' ' + L[1];
-      // 📦 باقته: «التدريب» (مع زر الترقية لو الباقة الثانية تنباع) · «التأسيس والتدريب» · القديم (بدون باقة) = كل المحتوى
-      const pkRow = S.plan === 'train' ? _T`<div class="mepk"><span class="mepk-i" aria-hidden="true">📦</span><div class="mepk-t"><b>باقتك: التدريب</b><span>كل الأقسام والنماذج والاختبارات المحاكية، بدون التأسيس.</span></div>${(pkTwo() && !APP) || IAPOK() ? _T('<button type="button" class="btn sm" data-up="">⬆️ رقّ للتأسيس والتدريب</button>') : ''}</div>`
-        : S.pkg === 'train' && S.fu ? _T`<div class="mepk"><span class="mepk-i" aria-hidden="true">📦</span><div class="mepk-t"><b>باقتك: التدريب</b><span>التأسيس مفتوح لك لين ${meDay(S.fu)}، وبعدها بدون التأسيس.</span></div></div>`
-        : S.pkg === 'full' ? _T`<div class="mepk"><span class="mepk-i" aria-hidden="true">📦</span><div class="mepk-t"><b>باقتك: التأسيس والتدريب</b><span>كل المحتوى مفتوح لك: التأسيس والتدريب والاختبارات المحاكية.</span></div></div>`
-        : S.plan ? _T`<div class="mepk"><span class="mepk-i" aria-hidden="true">📦</span><div class="mepk-t"><b>كل المحتوى مفتوح لك</b><span>التأسيس والتدريب والاختبارات المحاكية.</span></div></div>` : '';
+      // 📦 باقته: «التدريب والمحاكيات» (مع زر الترقية لو الباقة الثانية تنباع) · «التأسيس الكمي واللفظي + التدريب» · القديم (بدون باقة) = كل المحتوى
+      const pkRow = S.plan === 'train' ? _T`<div class="mepk"><span class="mepk-i" aria-hidden="true">📦</span><div class="mepk-t"><b>باقتك: التدريب والمحاكيات</b><span>كل الأقسام والنماذج والاختبارات المحاكية، بدون التأسيس.</span></div>${(pkTwo() && !APP) || IAPOK() ? _T('<button type="button" class="btn sm" data-up="">⬆️ رقّ للتأسيس والتدريب</button>') : ''}</div>`
+        : S.pkg === 'train' && S.fu ? _T`<div class="mepk"><span class="mepk-i" aria-hidden="true">📦</span><div class="mepk-t"><b>باقتك: التدريب والمحاكيات</b><span>التأسيس مفتوح لك لين ${meDay(S.fu)}، وبعدها بدون التأسيس.</span></div></div>`
+        : S.pkg === 'full' ? _T`<div class="mepk"><span class="mepk-i" aria-hidden="true">📦</span><div class="mepk-t"><b>باقتك: التأسيس الكمي واللفظي + التدريب</b><span>كل المحتوى مفتوح لك: التأسيس الكمي واللفظي + التدريب والاختبارات المحاكية.</span></div></div>`
+        : S.plan ? _T`<div class="mepk"><span class="mepk-i" aria-hidden="true">📦</span><div class="mepk-t"><b>كل المحتوى مفتوح لك</b><span>التأسيس الكمي واللفظي + التدريب والاختبارات المحاكية.</span></div></div>` : '';
       if (S.until) {
         const left = rDay(S.until) - rDay(now), span = Math.max(1, S.until - (S.start || S.until - 30 * 864e5)), pct = Math.min(100, Math.max(0, Math.round((now - (S.start || S.until - span)) * 100 / span)));
         const tone = left < 0 ? 'bad' : left <= 3 ? 'warn' : left <= 7 ? 'mid' : 'ok';
@@ -6137,6 +6966,7 @@
     // 🎁 «ادعُ صديقك»: للمشترك اشتراكه شغّال والبرنامج شغّال
     const invCard = !APP && !['staff', 'free', 'ended'].includes(S.state) && auth.ref > 0 ? _T`<section class="mecard meinv"><a class="meinv-a" href="#invite"><span class="meinv-i" aria-hidden="true">🎁</span><span class="meinv-t"><b>ادعُ صديقك</b><span>${_T`إذا اشترك صديقك من رابطك، تاخذون الاثنين ${refDays(auth.ref)} مجاناً.`}</span></span><span class="meinv-go">رابطك ‹</span></a></section>` : '';
     // 🤝 v148: حسابه مربوط بكوبون مسوّق (profile.mkt) ← بطاقة «لوحة المسوّق» (تنخفي في تطبيق Google Play مع «ادعُ صديقك»)
+    const xsCard = S.state !== 'staff' ? _T`<section class="mecard meinv xscard"><a class="meinv-a" href="#xs"><span class="meinv-i" aria-hidden="true">📝</span><span class="meinv-t"><b>شاركنا سؤال من اختبارك</b><span>اكتب سؤال تتذكره من اختبار القدرات أو صوّر ورقتك.</span></span><span class="meinv-go">شارك ‹</span></a></section>` : '';   // 📝 v178
     const mkCard = P.mkt > 0 && !APP ? _T`<section class="mecard meinv mkcard"><a class="meinv-a" href="#mkt"><span class="meinv-i" aria-hidden="true">🤝</span><span class="meinv-t"><b>لوحة المسوّق</b><span>كم طالب استخدم كوبونك، وصافي الربح، ونصيبك.</span></span><span class="meinv-go">افتحها ‹</span></a></section>` : '';
     // 🖼 الصورة: ارفع صورة · صورة قناتك في يوتيوب · أشكال جاهزة · بدون صورة — تتغيّر على طول
     const cur = P.avatar || '', opt = (u, inner, t, cls) => `<button type="button" class="meopt${cls ? ' ' + cls : ''}${u === cur ? ' on' : ''}" data-u="${esc(u)}" title="${t}" aria-label="${t}" aria-pressed="${u === cur}">${inner}</button>`;
@@ -6151,7 +6981,7 @@
         <div class="mehx"><h1>${esc(name)}</h1><span class="memail" dir="ltr">${esc(P.email || auth.email || '')}</span>
           <div class="mechips"><span class="mechip s-${S.state || 'active'}">${chip}</span>${P.school ? `<span class="mechip">🏫 ${esc(P.school)}</span>` : ''}</div></div>
       </section>
-      <section class="mecard" aria-labelledby="me-h1"><h2 id="me-h1">📅 اشتراكك</h2>${subHtml}</section>${invCard}${mkCard}
+      <section class="mecard" aria-labelledby="me-h1"><h2 id="me-h1">📅 اشتراكك</h2>${subHtml}</section>${invCard}${xsCard}${mkCard}
       <section class="mecard" aria-labelledby="me-h2"><h2 id="me-h2">✏️ بياناتك</h2>
         <div class="mefields"><label class="mef"><span>اسمك في لوحة الصدارة</span><input id="me-name" maxlength="30" autocomplete="nickname" value="${esc(name)}"></label>
           <label class="mef"><span>مدرستك</span><input id="me-school" maxlength="60" placeholder="مثال: ثانوية الملك فهد" value="${esc(P.school || '')}"></label></div>
@@ -6291,18 +7121,18 @@
     paintAdmin();
   }
   function paintAdmin() {
-    const W = $('#adm'); if (!W) return; const all = ADM.list; const day = Date.now() - 86400000;
-    const OW = isOwner(), stats = { n: all.filter(s => !s.banned && !s.ended).length, banned: all.filter(s => s.banned).length, today: all.filter(s => s.lastLogin > day).length, never: all.filter(s => !s.logins && !s.banned).length, over: all.filter(subOver).length };
+    const W = $('#adm'); if (!W) return; const all = ADM.list || []; const day = Date.now() - 86400000;
+    const OW = isOwner(), stats = { n: all.filter(s => !s.banned && !s.ended).length, banned: all.filter(s => s.banned).length, today: all.filter(s => seenT(s) > day).length, never: all.filter(s => !s.logins && !s.banned).length, over: all.filter(subOver).length };
     if (ADM.f === 'over' && !OW) ADM.f = 'all';
     const q = ADM.q.trim().toLowerCase();
     let list = all.filter(s => !q || [s.name, s.display, s.email, s.typed, s.phone, s.user].some(x => String(x || '').toLowerCase().includes(q)));
-    if (ADM.f === 'banned') list = list.filter(s => s.banned); else if (ADM.f === 'today') list = list.filter(s => s.lastLogin > day); else if (ADM.f === 'never') list = list.filter(s => !s.logins && !s.banned); else if (ADM.f === 'over') list = list.filter(subOver);
-    if (ADM.f === 'over') list.sort((a, b) => a.until - b.until); else list.sort((a, b) => (b.lastLogin || 0) - (a.lastLogin || 0));   // ⏰ اللي خلص شهره من زمان أول
+    if (ADM.f === 'banned') list = list.filter(s => s.banned); else if (ADM.f === 'today') list = list.filter(s => seenT(s) > day); else if (ADM.f === 'never') list = list.filter(s => !s.logins && !s.banned); else if (ADM.f === 'over') list = list.filter(subOver);
+    if (ADM.f === 'over') list.sort((a, b) => a.until - b.until); else list.sort((a, b) => seenT(b) - seenT(a));   // ⏰ اللي خلص شهره من زمان أول
     W.innerHTML = `<div class="astats${OW ? ' n6' : ''}">${OW && ADM.ever != null ? `<div class="ever" title="كل اللي اشتركوا في الدورة من بدايتها: الحاليين واللي انتهى اشتراكهم أو انحذفوا (ما يحسب المشرفين وحسابات التجربة)"><b>${ADM.ever}</b><span>🎓 كل اللي اشتركوا</span></div>` : ''}<div><b>${stats.n}</b><span>طالب مشترك الحين</span></div><div><b>${stats.today}</b><span>دخل آخر 24 ساعة</span></div><div><b>${stats.never}</b><span>لم يدخل الموقع</span></div>${OW ? `<button type="button" class="over${ADM.f === 'over' ? ' on' : ''}" data-f="${ADM.f === 'over' ? 'all' : 'over'}" title="اللي خلصت مدة اشتراكهم وما جدّدوا"><b>${stats.over}</b><span>⏰ خلصت مدتهم</span></button>` : ''}<div class="bad"><b>${stats.banned}</b><span>محظور</span></div></div>
       <div class="abar"><input id="aq" type="search" placeholder="ابحث بالاسم أو الإيميل أو الجوال أو اليوزر…" value="${esc(ADM.q)}"><div class="tabs sm">${[['all', 'الكل'], ['today', 'نشط اليوم'], ['never', 'لم يدخل']].concat(OW ? [['over', '⏰ خلصت مدتهم']] : [], [['banned', 'محظور']]).map(([k, t]) => `<button data-f="${k}" class="${ADM.f === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>
       ${ADM.f === 'over' ? `<div class="rgsync warn overnote">⏰ هذول مر على اشتراكهم شهر كامل (من وقت تسجيلهم). لو جدّد الطالب اضغط «＋ شهر» تحت تاريخه، ولو ما جدّد اضغط «⛔ إنهاء».</div>` : ''}
-      <div class="atable${OW ? ' dt' : ''}"><div class="arow head"><span class="c-st">الطالب</span><span class="c-ph">الجوال</span><span class="c-n">الأقسام</span><span class="c-n">المحاكي</span><span class="c-dt">آخر دخول</span>${OW ? '<span class="c-sub">ينتهي الاشتراك</span>' : ''}<span class="c-act">إجراءات</span></div>
-      ${list.map(s => `<div class="arow ${s.banned ? 'banned' : ''}${OW && subOver(s) ? ' hasx' : ''}" data-e="${esc(s.email)}"><span class="c-st">${avatarHtml(s.avatar, s.display || s.name, 36)}<span class="who"><b>${esc(s.display || s.name || '—')}${s.display && s.display !== s.name ? ` <small class="mut">(${esc(s.name)})</small>` : ''}</b><small>${esc(s.typed || s.email)}${s.user ? ' · @' + esc(s.user) : ''}${s.manual ? (s.added_by === 'salla' ? ' · <span class="bdg pay">🛍 دفع عن طريق سلة</span>' : s.added_by === 'tap' ? ' · <span class="bdg pay">💳 دفع من الموقع</span>' : ' · <span class="bdg man">➕ من اللوحة</span>') : ''}${s.banned ? ' · <span class="bdg">⛔ محظور</span>' : s.ended ? ' · <span class="bdg">⛔ اشتراكه منتهي</span>' : s.session ? ' · <span class="bdg on">متصل</span>' : ''}</small>${OW && !s.banned && !s.ended && s.until ? (() => { const L = subLeft(s.until); return `<small class="sdm ${L.c}">⏰ ينتهي ${admDay(s.until)} · ${L.t}</small>`; })() : ''}</span></span><span class="c-ph ltr">${esc(s.phone || '—')}</span><span class="c-n">${s.results}</span><span class="c-n">${s.exams}</span><span class="c-dt">${fmtD(s.lastLogin)}</span>${OW ? `<span class="c-sub">${subCell(s)}${subOverBtns(s)}</span>` : ''}<span class="c-act"><button class="btn sm ghost" data-view="${esc(s.email)}">عرض</button>${OW ? `<a class="btn sm ghost rpb" href="#admin-report/${encodeURIComponent(s.email)}" title="التقرير الشامل" aria-label="التقرير الشامل لـ${esc(s.display || s.name || s.email)}">📊</a>` : ''}${ADM.role === 'viewer' ? '' : s.banned ? `<button class="btn sm" data-unban="${esc(s.email)}">فك الحظر</button>` : OW && s.ended ? `<button class="btn sm gone" data-gone="${esc(s.email)}" title="اشتراكه منتهي: احذفه من القائمة">🗑 حذف</button>` : `<button class="btn sm danger" data-ban="${esc(s.email)}">حظر</button>`}</span>${OW && subOver(s) ? `<div class="sdxrow"><small class="sdt over"><b>⏰ ${admDay(s.until)}</b> · ${subLeft(s.until).t}</small>${subOverBtns(s)}</div>` : ''}</div>`).join('') || '<div class="center mut" style="padding:30px">لا نتائج</div>'}</div>
+      <div class="atable${OW ? ' dt' : ''}"><div class="arow head"><span class="c-st">الطالب</span><span class="c-ph">الجوال</span><span class="c-n">الأقسام</span><span class="c-n">المحاكي</span><span class="c-dt">آخر نشاط</span>${OW ? '<span class="c-sub">ينتهي الاشتراك</span>' : ''}<span class="c-act">إجراءات</span></div>
+      ${list.map(s => `<div class="arow ${s.banned ? 'banned' : ''}${OW && subOver(s) ? ' hasx' : ''}" data-e="${esc(s.email)}"><span class="c-st">${avatarHtml(s.avatar, s.display || s.name, 36)}<span class="who"><b>${esc(s.display || s.name || '—')}${s.display && s.display !== s.name ? ` <small class="mut">(${esc(s.name)})</small>` : ''}</b><small>${esc(s.typed || s.email)}${s.user ? ' · @' + esc(s.user) : ''}${s.manual ? (s.added_by === 'salla' ? ' · <span class="bdg pay">🛍 دفع عن طريق سلة</span>' : s.added_by === 'tap' ? ' · <span class="bdg pay">💳 دفع من الموقع</span>' : ' · <span class="bdg man">➕ من اللوحة</span>') : ''}${s.banned ? ' · <span class="bdg">⛔ محظور</span>' : s.ended ? ' · <span class="bdg">⛔ اشتراكه منتهي</span>' : s.session ? ' · <span class="bdg on">متصل</span>' : ''}</small>${OW && !s.banned && !s.ended && s.until ? (() => { const L = subLeft(s.until); return `<small class="sdm ${L.c}">⏰ ينتهي ${admDay(s.until)} · ${L.t}</small>`; })() : ''}</span></span><span class="c-ph ltr">${esc(s.phone || '—')}</span><span class="c-n">${s.results}</span><span class="c-n">${s.exams}</span><span class="c-dt">${fmtD(seenT(s))}</span>${OW ? `<span class="c-sub">${subCell(s)}${subOverBtns(s)}</span>` : ''}<span class="c-act"><button class="btn sm ghost" data-view="${esc(s.email)}">عرض</button>${OW ? `<a class="btn sm ghost rpb" href="#admin-report/${encodeURIComponent(s.email)}" title="التقرير الشامل" aria-label="التقرير الشامل لـ${esc(s.display || s.name || s.email)}">📊</a>` : ''}${ADM.role === 'viewer' ? '' : s.banned ? `<button class="btn sm" data-unban="${esc(s.email)}">فك الحظر</button>` : OW && s.ended ? `<button class="btn sm gone" data-gone="${esc(s.email)}" title="اشتراكه منتهي: احذفه من القائمة">🗑 حذف</button>` : `<button class="btn sm danger" data-ban="${esc(s.email)}">حظر</button>`}</span>${OW && subOver(s) ? `<div class="sdxrow"><small class="sdt over"><b>⏰ ${admDay(s.until)}</b> · ${subLeft(s.until).t}</small>${subOverBtns(s)}</div>` : ''}</div>`).join('') || '<div class="center mut" style="padding:30px">لا نتائج</div>'}</div>
       <p class="mut" style="font-size:12.5px;margin-top:10px">${list.length} من ${all.length} · الحظر دائم: يمنع دخول الموقع فوراً، ويطرد الجلسة، وخلال دقيقة يتحوّل في الشيت إلى "محظور" مع سحب الوصول لاختبارات الفورمز وملفات المذكرة. ${isOwner() ? 'لإضافة طالب بدون دفع استخدم «➕ إضافة يدوية». بيانات طلاب الشيت القديم تتعدّل من الشيت.' : 'لإضافة طالب أو تعديل بياناته استخدم الشيت.'}</p>`;
     $('#aq').oninput = e => { ADM.q = e.target.value; const pos = e.target.selectionStart; paintAdmin(); const i = $('#aq'); i.focus(); i.setSelectionRange(pos, pos); };
     W.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { ADM.f = b.dataset.f; paintAdmin(); });
@@ -6341,11 +7171,11 @@
       ${d.ban ? `<div class="sum bad" style="padding:10px 14px;margin-bottom:10px">⛔ محظور منذ ${fmtD(d.ban.at)} بواسطة ${esc(d.ban.by_email)}${d.ban.reason ? ' — ' + esc(d.ban.reason) : ''}</div>` : ''}
       ${d.ended && !d.ban ? `<div class="sum bad" style="padding:10px 14px;margin-bottom:10px">⛔ اشتراكه منتهي منذ ${fmtD(d.ended.at)}: يدخل بالحساب المجاني بس.${isOwner() ? ' <button class="lnk" id="a_srest">↩️ إرجاع الاشتراك</button> <button class="lnk dng" id="a_gone">🗑 حذف من القائمة</button>' : ''}</div>` : ''}
       ${mb ? `<div class="sum mbox">${mb.added_by === 'salla' ? '🛍 اشترك بالدفع عن طريق سلة' : mb.added_by === 'tap' ? '💳 اشترك بالدفع من الموقع' : '➕ مشترك أُضيف من اللوحة بواسطة ' + esc((mb.added_by || '').split('@')[0])} · ${fmtD(mb.added_at)}${isOwner() ? ' <button class="lnk" id="a_mrm">حذف الاشتراك</button>' : ''}</div>` : ''}
-      <div class="kv"><div><span>${mb ? 'الاسم' : 'الاسم في الشيت'}</span><b>${esc((mb ? mb.name : st.name) || '—')}</b></div><div><span>الجوال</span><b class="ltr">${esc(st.phone || '—')}</b></div><div><span>الجنس</span><b>${esc(st.gender || '—')}</b></div><div><span>يوزر يوتيوب</span><b>${esc(st.user || '—')}</b></div><div><span>الاسم المعروض</span><b>${esc(pf.name || '—')}</b></div><div><span>المدرسة</span><b>${esc(pf.school || '—')}</b></div><div><span>آخر دخول</span><b>${d.logins[0] ? fmtD(d.logins[0].ts) : 'لم يدخل'}</b></div></div>
+      <div class="kv"><div><span>${mb ? 'الاسم' : 'الاسم في الشيت'}</span><b>${esc((mb ? mb.name : st.name) || '—')}</b></div><div><span>الجوال</span><b class="ltr">${esc(st.phone || '—')}</b></div><div><span>الجنس</span><b>${esc(st.gender || '—')}</b></div><div><span>يوزر يوتيوب</span><b>${esc(st.user || '—')}</b></div><div><span>الاسم المعروض</span><b>${esc(pf.name || '—')}</b></div><div><span>المدرسة</span><b>${esc(pf.school || '—')}</b></div><div><span>آخر نشاط</span><b>${(d.act || d.logins[0]) ? fmtD(Math.max(d.act || 0, d.logins[0] ? d.logins[0].ts : 0)) : 'لم يدخل'}</b></div><div><span>آخر دخول</span><b>${d.logins[0] ? fmtD(d.logins[0].ts) : 'لم يدخل'}</b></div></div>
       ${isOwner() && (d.student || d.member) && !d.ban ? (() => { const D = d.dates || {}, L = subLeft(D.until);
         return `<div class="sdbox ${d.ended ? 'na' : L.c}"><div class="sdl"><span>📅 بداية الاشتراك <b>${D.start ? admDay(D.start, 1) : '—'}</b></span><span>⏰ ينتهي <b>${D.until ? admDay(D.until, 1) : '—'}</b>${d.ended ? '' : ` <em>${L.t}</em>`}</span></div>
           <div class="sdb"><button class="btn sm" id="a_sm">＋ شهر</button><button class="btn sm ghost" id="a_sd">تعديل التاريخ</button></div></div>
-          ${d.pk ? `<div class="sdpk">📦 الباقة: <b>${d.pk.plan === 'train' ? 'التدريب' : 'التأسيس والتدريب'}</b><small>${d.pk.plan === 'train' ? 'بدون التأسيس' : d.pk.fu ? `اشترى «التدريب»، والتأسيس مفتوح له لين ${admDay(d.pk.fu)}` : d.pk.pkg ? 'كل المحتوى' : 'مشترك من قبل الباقات: كل المحتوى'}</small><a class="lnk" href="#admin-subs" id="a_pk">تغيير الباقة</a></div>` : ''}`; })() : ''}
+          ${d.pk ? `<div class="sdpk">📦 الباقة: <b>${d.pk.plan === 'train' ? 'التدريب والمحاكيات' : 'التأسيس الكمي واللفظي + التدريب'}</b><small>${d.pk.plan === 'train' ? 'بدون التأسيس' : d.pk.fu ? `اشترى «التدريب والمحاكيات»، والتأسيس مفتوح له لين ${admDay(d.pk.fu)}` : d.pk.pkg ? 'كل المحتوى' : 'مشترك من قبل الباقات: كل المحتوى'}</small><a class="lnk" href="#admin-subs" id="a_pk">تغيير الباقة</a></div>` : ''}`; })() : ''}
       <div class="acts">${isOwner() ? `<a class="btn sm gold" href="#admin-report/${encodeURIComponent(email)}" id="a_rep">📊 التقرير الشامل</a>` : ''}<button class="btn sm ghost" id="a_name">✏️ تعديل الاسم المعروض</button><button class="btn sm ghost" id="a_av">🖼 مسح الصورة</button><button class="btn sm ghost" id="a_kick">⎋ طرد الجلسة</button>${isOwner() && !d.ban && !d.ended && (d.student || d.member) ? '<button class="btn sm ghost dang" id="a_send">⛔ إنهاء الاشتراك</button>' : ''}${d.ban ? `<button class="btn sm" id="a_unban">فك الحظر</button>` : `<button class="btn sm danger" id="a_ban">⛔ حظر نهائي</button>`}</div>
       ${skillsBarsHtml(d.skills && d.skills.data ? histAgg(JSON.parse(d.skills.data)) : null, true)}
       <h4>📚 نتائج الأقسام (${d.results.length})${d.results.length ? ' <button class="lnk" id="a_rr">حذف الكل</button>' : ''}</h4>
@@ -6377,7 +7207,7 @@
   // ---------- 📊 التقرير الشامل للطالب (المالك): كل اللي يبين هل ذاكر فعلاً ----------
   const RP_TYPE = { yt: '▶️ مشترك يوتيوب', free: '🎁 اشتراك مجاني', bank: '🏦 تحويل بنكي', pay: '💳 دفع من الموقع' };
   const rpSet = id => id === 'qall' ? 'الشامل كمي' : id === 'vall' ? 'الشامل لفظي' : id === 'v15' ? 'الأسئلة الجديدة' : /^q\d+$/.test(id) ? 'القسم ' + id.slice(1) : /^v\d+$/.test(id) ? 'النموذج ' + id.slice(1) : id;
-  const rpVid = k => { const m = /^([a-z]+):(.+)$/.exec(k || ''); if (!m) return k; if (m[1] === 'sf') return 'تأسيس الكمي: ' + (QR_L[+m[2] - 1] || [k])[0]; if (m[1] === 'ss') return 'تأسيس الكمي: ' + (QR_S[+m[2] - 1] || [k])[0]; if (m[1] === 'ts' || m[1] === 'tf') return 'طلال · تأسيس الكمي: ' + ((m[1] === 'ts' ? QR_S : QR_L)[+m[2] - 1] || [k])[0]; if (m[1] === 'tb') return 'طلال · تأسيس اللفظي: ' + (PART_AR[+m[2]] || k); if (m[1] === 'tq') return 'طلال · تدريب الكمي: القسم ' + m[2]; if (m[1] === 'tm') return 'طلال · تدريب اللفظي: ' + vLabel('v', +m[2]); if (m[1] === 'af') return 'تأسيس اللفظي: ' + (PART_AR[+m[2]] || k); if (m[1] === 'at') { const x = abdOf(m[2]); return x ? 'تدريب عبدالله: النموذج ' + x.m + ' · ' + abdPart(x.s, 1) : 'تدريب عبدالله: ' + m[2]; }
+  const rpVid = k => { const m = /^([a-z]+):(.+)$/.exec(k || ''); if (!m) return k; if (m[1] === 'sf') return 'تأسيس الكمي: ' + (QR_L[+m[2] - 1] || [k])[0]; if (m[1] === 'ss') return 'تأسيس الكمي: ' + (QR_S[+m[2] - 1] || [k])[0]; if (m[1] === 'ts' || m[1] === 'tf') return 'طلال · تأسيس الكمي: ' + ((m[1] === 'ts' ? QR_S : QR_L)[+m[2] - 1] || [k])[0]; if (m[1] === 'tb') return 'طلال · تأسيس اللفظي: ' + (PART_AR[+m[2]] || k); if (m[1] === 'tq') return 'طلال · تدريب الكمي: القسم ' + m[2]; if (m[1] === 'tm') return 'طلال · تدريب اللفظي: ' + vLabel('v', +m[2]); if (m[1] === 'af') return 'تأسيس اللفظي: ' + (PART_AR[+m[2]] || k); if (m[1] === 'at') { const x = abdOf(m[2]); return x ? 'تدريب مخفي: النموذج ' + x.m + ' · ' + abdPart(x.s, 1) : 'تدريب مخفي: ' + m[2]; }
     return m[2] === 'rules' ? (m[1] === 'q' ? 'قواعد الكمي' : 'قواعد اللفظي') : k === 'v:15' ? 'الأسئلة الجديدة' : (m[1] === 'q' ? 'القسم ' : 'النموذج ') + m[2]; };
   const rpDur = x => { x = Math.max(0, Math.round(x || 0)); const h = Math.floor(x / 3600), m = Math.round(x % 3600 / 60); return h ? h + ' س' + (m ? ' ' + m + ' د' : '') : m ? m + ' د' : x ? 'أقل من دقيقة' : '—'; };
   const rpN = (n, one, two, few, many) => n === 1 ? one : n === 2 ? two : n >= 3 && n <= 10 ? n + ' ' + few : n + ' ' + many;
@@ -6435,7 +7265,7 @@
       card('🔔', 'التذكير اليومي', d.push ? `<p><b>مفعّل</b>${d.push.mins != null ? ` <span class="mut">الساعة <bdi dir="ltr">${String(Math.floor(d.push.mins / 60)).padStart(2, '0')}:${String(d.push.mins % 60).padStart(2, '0')}</bdi></span>` : ''}</p>` : '<p class="mut">مو مفعّل.</p>')].join('');
     W().innerHTML = `<section class="rphead">
         <div class="rpwho">${avatarHtml(w.avatar, nm, 64)}<div class="rpwt"><h1>${esc(nm)}${w.display && w.name && w.display !== w.name ? ` <small>(${esc(w.name)})</small>` : ''}</h1><p class="ltr rpem">${esc(email)}</p><p class="rpch">${status}${chips}</p></div></div>
-        <div class="rpsub ${S.ended || S.ban ? 'na' : L.c}"><div><span>نوع الاشتراك</span><b>${RP_TYPE[S.t] || '—'}</b></div><div><span>📦 الباقة</span><b>${S.plan === 'train' ? 'التدريب' : 'التأسيس والتدريب'}</b>${S.plan === 'train' ? '<em>بدون التأسيس</em>' : S.fu ? `<em>التأسيس لين ${admDay(S.fu)}</em>` : ''}</div><div><span>📅 بداية الاشتراك</span><b>${admDay(S.start, 1)}</b></div><div><span>⏰ ينتهي</span><b>${admDay(S.until, 1)}</b>${S.ended || S.ban || !S.until ? '' : `<em>${L.t}</em>`}</div>
+        <div class="rpsub ${S.ended || S.ban ? 'na' : L.c}"><div><span>نوع الاشتراك</span><b>${RP_TYPE[S.t] || '—'}</b></div><div><span>📦 الباقة</span><b>${S.plan === 'train' ? 'التدريب والمحاكيات' : 'التأسيس الكمي واللفظي + التدريب'}</b>${S.plan === 'train' ? '<em>بدون التأسيس</em>' : S.fu ? `<em>التأسيس لين ${admDay(S.fu)}</em>` : ''}</div><div><span>📅 بداية الاشتراك</span><b>${admDay(S.start, 1)}</b></div><div><span>⏰ ينتهي</span><b>${admDay(S.until, 1)}</b>${S.ended || S.ban || !S.until ? '' : `<em>${L.t}</em>`}</div>
           ${S.ban ? '' : '<div class="rpsb"><button class="btn sm" id="rp_sm">＋ شهر</button><button class="btn sm ghost" id="rp_sd">تعديل التاريخ</button></div>'}</div></section>
       <section class="rptiles">
         <div><span class="i" aria-hidden="true">✍️</span><b>${T.answered || 0}</b><span>سؤال حلّه</span></div>
@@ -6475,7 +7305,7 @@
     const W = $('#adm'); if (!W) return; const S = ADM.staff; const owner = ADM.role === 'owner';
     const row = (x) => `<div class="srow ${x.role}"><span class="c-st">${avatarHtml(x.avatar, x.display || x.name || x.email, 40)}<span class="who"><b>${esc(x.name || x.display || x.email.split('@')[0])}${x.email === S.me ? ' <span class="bdg on">أنت</span>' : ''}</b><small class="ltr">${esc(x.email)}</small>${x.note ? `<small class="note">📝 ${esc(x.note)}</small>` : ''}</span></span>
       <span class="rl"><span class="rbdg ${x.role}">${ROLE_T[x.role]}</span></span>
-      <span class="meta"><small>آخر دخول: <b>${x.lastLogin ? fmtD(x.lastLogin) : 'لم يدخل بعد'}</b></small>${x.added_by ? `<small>أضافه ${esc(x.added_by.split('@')[0])} · ${fmtD(x.added_at)}</small>` : ''}</span>
+      <span class="meta"><small>آخر نشاط: <b>${seenT(x) ? fmtD(seenT(x)) : 'لم يدخل بعد'}</b></small>${x.added_by ? `<small>أضافه ${esc(x.added_by.split('@')[0])} · ${fmtD(x.added_at)}</small>` : ''}</span>
       <span class="c-act">${owner && x.role !== 'owner' ? `<select data-role="${esc(x.email)}" title="تغيير الصلاحية"><option value="admin" ${x.role === 'admin' ? 'selected' : ''}>🛡 مشرف كامل</option><option value="viewer" ${x.role === 'viewer' ? 'selected' : ''}>👁 متابعة فقط</option></select><button class="btn sm danger" data-rm="${esc(x.email)}">حذف</button>` : x.role === 'owner' ? '<small class="mut">لا يُحذف</small>' : ''}</span></div>`;
     W.innerHTML = `<div class="stf">
       <div class="sintro"><div><b>👑 مالك</b><span>كل الصلاحيات + إضافة المشرفين وحذفهم. (إيميلات الشيت الأساسية)</span></div><div><b>🛡 مشرف كامل</b><span>يشوف كل الطلاب ونتائجهم ومهاراتهم، ويحظر ويطرد ويصفّر النتائج ويعدّل الأسماء والصور.</span></div><div><b>👁 متابعة فقط</b><span>يشوف الطلاب ونتائجهم ومهاراتهم بدون أي تعديل — مناسب للمرشد الأكاديمي.</span></div></div>
@@ -6928,7 +7758,7 @@
     const L = ADM.payAll ? PY.rows : PY.rows.slice(0, 6);
     return `<section class="paybox" aria-labelledby="pbh"><div class="pbtop"><h3 id="pbh">💳 الدفع من الموقع</h3>${mode}</div>
       ${openBar}
-      <p class="pbsum">${PY.paid ? `${PY.paid === 1 ? 'عملية ناجحة وحدة' : PY.paid === 2 ? 'عمليتين ناجحة' : PY.paid + ' عمليات ناجحة'} · المجموع <b>${PY.total} ريال</b>` : 'ما فيه دفع حقيقي للحين'} · «التدريب» <b>${PY.price} ريال</b>${PY.price2 ? ` · «التأسيس والتدريب» <b>${PY.price2} ريال</b>` : ''}${PY.test_price ? ` · حساب التجربة يدفع <b>${PY.test_price} ريال</b>` : ''}</p>
+      <p class="pbsum">${PY.paid ? `${PY.paid === 1 ? 'عملية ناجحة وحدة' : PY.paid === 2 ? 'عمليتين ناجحة' : PY.paid + ' عمليات ناجحة'} · المجموع <b>${PY.total} ريال</b>` : 'ما فيه دفع حقيقي للحين'} · «التدريب والمحاكيات» <b>${PY.price} ريال</b>${PY.price2 ? ` · «التأسيس الكمي واللفظي + التدريب» <b>${PY.price2} ريال</b>` : ''}${PY.test_price ? ` · حساب التجربة يدفع <b>${PY.test_price} ريال</b>` : ''}</p>
       ${PY.rows.length ? `<div class="pblist">${L.map(p => { const S = PB_ST[p.status] || ['na', esc(p.status)], m = PB_M[String(p.method || '').toUpperCase()] || p.method || '';
         return `<div class="pbrow" data-e="${esc(p.email)}" role="button" tabindex="0" title="${p.err ? esc('السبب: ' + p.err) : 'بطاقة الطالب'}"><span class="pbwho"><b>${esc(p.display || p.name || p.email.split('@')[0])}</b><small class="ltr">${esc(p.email)}</small></span><span class="pbamt">${p.amount} ريال${m ? `<small>${esc(m)}</small>` : ''}${p.pkg === 'full' ? '<small class="pbpk">📦 تأسيس وتدريب · ' + (p.months > 2 ? p.months + ' شهور' : 'شهرين') + '</small>' : ''}</span><span class="pbst ${S[0]}">${S[1]}${p.live ? '' : '<small>🧪 تجربة</small>'}</span><span class="pbdt">${fmtD(p.paid_at || p.created_at)}</span></div>`; }).join('')}</div>
         ${PY.rows.length > 6 ? `<button type="button" class="lnk" id="pball">${ADM.payAll ? 'عرض أقل' : `عرض كل العمليات (${PY.rows.length})`}</button>` : ''}` : '<p class="mut pbempty">أول ما يدفع أحد من الموقع يطلع هنا.</p>'}
@@ -6972,10 +7802,10 @@
       <form class="slset pk2" id="slform">
         <div class="slpk"><b class="slpk-n">📦 التدريب <small>${mArA((SL.months || PKM).train)}</small></b><label class="slu"><span>رابط المنتج في سلة</span><input id="slurl" type="url" dir="ltr" inputmode="url" placeholder="https://….salla.sa/…" value="${esc(SL.url || '')}" autocomplete="off"></label>
           <label class="slpr"><span>${SL.offer ? 'السعر الأصلي' : 'السعر على الزر'}</span><span class="slpi"><input id="slprice" type="number" min="1" max="5000" step="1" value="${esc(String(SL.price || PRICE))}"><small>ريال</small></span></label></div>
-        <div class="slpk"><b class="slpk-n">📦 التأسيس والتدريب <small>${mArA((SL.months || PKM).full)}</small></b><label class="slu"><span>رابط منتج «تأسيس وتدريب» في سلة</span><input id="slurl2" type="url" dir="ltr" inputmode="url" placeholder="https://….salla.sa/…" value="${esc(SL.url2 || '')}" autocomplete="off"></label>
+        <div class="slpk"><b class="slpk-n">📦 التأسيس الكمي واللفظي + التدريب <small>${mArA((SL.months || PKM).full)}</small></b><label class="slu"><span>رابط منتج «تأسيس وتدريب» في سلة</span><input id="slurl2" type="url" dir="ltr" inputmode="url" placeholder="https://….salla.sa/…" value="${esc(SL.url2 || '')}" autocomplete="off"></label>
           <label class="slpr"><span>${SL.offer ? 'السعر الأصلي' : 'السعر على الزر'}</span><span class="slpi"><input id="slprice2" type="number" min="1" max="5000" step="1" value="${esc(String(SL.price2 || PRICE2))}"><small>ريال</small></span></label></div>
-        ${SL.offer ? `<p class="slpk-h slof">🏷 عرض شغّال لين ${new Date(SL.offer.until).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'long', timeZone: 'Asia/Riyadh' })} الساعة 11:59 الليل: «التدريب» ${SL.offer.p1} بدل ${SL.offer.was1} · «التأسيس والتدريب» ${SL.offer.p2} بدل ${SL.offer.was2}${SL.offer.x > 1 ? ' · 🎁 ومعها شهور مجانية: «التدريب» ' + mArA((SL.months || PKM).train) + ' + ' + mArA(SL.offer.free1 || 1) + '، «التأسيس والتدريب» ' + mArA((SL.months || PKM).full) + ' + ' + mArA(SL.offer.free2 || 2) + ' (الموقع يفتح المدة كاملة لحاله)' : ''}. الطلاب يشوفون السعر الأصلي مشطوب و«عرض لفترة محدودة»، وبعد التاريخ يرجع السعر الأصلي والمدة العادية لحالهم هنا وفي سلة.</p>` : ''}
-        <p class="slpk-h">${SL.url2 ? 'الطالب يختار بين الباقتين في نافذة الاشتراك. السعر هنا لازم يطابق سعر المنتج في سلة، لأن الموقع يعرف الباقة من مبلغ الطلب.' : 'بدون رابط منتج «تأسيس وتدريب»: الطالب يشوف الباقتين، و«التأسيس والتدريب» يطلبها منك على واتساب وتضيفه أنت من «➕ إضافة يدوية».'}</p>
+        ${SL.offer ? `<p class="slpk-h slof">🏷 عرض شغّال لين ${new Date(SL.offer.until).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'long', timeZone: 'Asia/Riyadh' })} الساعة 11:59 الليل: «التدريب والمحاكيات» ${SL.offer.p1} بدل ${SL.offer.was1} · «التأسيس الكمي واللفظي + التدريب» ${SL.offer.p2} بدل ${SL.offer.was2}${SL.offer.x > 1 ? ' · 🎁 ومعها شهور مجانية: «التدريب والمحاكيات» ' + mArA((SL.months || PKM).train) + ' + ' + mArA(SL.offer.free1 || 1) + '، «التأسيس الكمي واللفظي + التدريب» ' + mArA((SL.months || PKM).full) + ' + ' + mArA(SL.offer.free2 || 2) + ' (الموقع يفتح المدة كاملة لحاله)' : ''}. الطلاب يشوفون السعر الأصلي مشطوب و«عرض لفترة محدودة»، وبعد التاريخ يرجع السعر الأصلي والمدة العادية لحالهم هنا وفي سلة.</p>` : ''}
+        <p class="slpk-h">${SL.url2 ? 'الطالب يختار بين الباقتين في نافذة الاشتراك. السعر هنا لازم يطابق سعر المنتج في سلة، لأن الموقع يعرف الباقة من مبلغ الطلب.' : 'بدون رابط منتج «تأسيس وتدريب»: الطالب يشوف الباقتين، و«التأسيس الكمي واللفظي + التدريب» يطلبها منك على واتساب وتضيفه أنت من «➕ إضافة يدوية».'}</p>
         <button type="submit" class="btn sm" id="slsave" disabled>حفظ</button></form>
       ${openBar}
       ${linkBar}
@@ -7051,7 +7881,7 @@
       ${x.t === 'pay' ? `<span class="sbseg pay" aria-label="نوع اشتراك ${esc(nm(x))}: دفع إلكتروني"><span class="sbpay">💳 دفع إلكتروني</span></span>` : `<span class="sbseg" role="radiogroup" aria-label="نوع اشتراك ${esc(nm(x))}"${x.end ? ' aria-disabled="true"' : ''}>${['yt', 'free', 'bank'].map(t => `<button type="button" role="radio" data-t="${t}" class="${x.t === t ? 'on ' + t : ''}" aria-checked="${x.t === t}"${x.end ? ' disabled' : ''}>${SUB_N[t][0]} ${SUB_N[t][1]}</button>`).join('')}</span>`}
       <span class="sbsh">${x.end ? `<small class="sbendst">⛔ انتهى اشتراكه ${fmtD(x.end)}${x.eb === 'auto' ? ' (تلقائي)' : ''}</small>` : ''}${x.end ? '' : (() => { const L = subLeft(x.until);
         return `<span class="sbdt ${L.c}"><span>📅 ينتهي <b>${x.until ? admDay(x.until) : '—'}</b> · ${L.t}</span><span class="sbdtb"><button type="button" class="lnk" data-add title="يمدّد الاشتراك شهر من موعد نهايته (أو من اليوم لو خلص)">＋ شهر</button><button type="button" class="lnk" data-dates>تعديل</button></span></span>
-          <span class="sbpk" role="radiogroup" aria-label="باقة ${esc(nm(x))}"><span class="sbpk-l" aria-hidden="true">📦</span>${[['train', 'التدريب'], ['full', 'التأسيس والتدريب']].map(([k, t]) => `<button type="button" role="radio" data-pk="${k}" class="${(x.plan === 'train' ? 'train' : 'full') === k ? 'on' : ''}" aria-checked="${(x.plan === 'train' ? 'train' : 'full') === k}" title="${k === 'train' ? 'بدون دروس التأسيس واختباراتها ومذكرتي التأسيس' : 'كل المحتوى'}">${t}</button>`).join('')}${x.fu ? `<small>اشترى «التدريب»، والتأسيس مفتوح له لين ${admDay(x.fu)}</small>` : !x.pkg ? '<small>مشترك من قبل الباقات: كل المحتوى</small>' : ''}</span>`; })()}</span>
+          <span class="sbpk" role="radiogroup" aria-label="باقة ${esc(nm(x))}"><span class="sbpk-l" aria-hidden="true">📦</span>${[['train', 'التدريب والمحاكيات'], ['full', 'التأسيس الكمي واللفظي + التدريب']].map(([k, t]) => `<button type="button" role="radio" data-pk="${k}" class="${(x.plan === 'train' ? 'train' : 'full') === k ? 'on' : ''}" aria-checked="${(x.plan === 'train' ? 'train' : 'full') === k}" title="${k === 'train' ? 'بدون دروس التأسيس واختباراتها ومذكرتي التأسيس' : 'كل المحتوى'}">${t}</button>`).join('')}${x.fu ? `<small>اشترى «التدريب والمحاكيات»، والتأسيس مفتوح له لين ${admDay(x.fu)}</small>` : !x.pkg ? '<small>مشترك من قبل الباقات: كل المحتوى</small>' : ''}</span>`; })()}</span>
       <span class="sbend">${x.end ? '<button type="button" class="btn sm ghost" data-restore>↩️ إرجاع الاشتراك</button><button type="button" class="btn sm gone" data-gone title="احذفه من القوائم">🗑 حذف</button>' : '<button type="button" class="btn sm ghost dang" data-end>⛔ إنهاء الاشتراك</button>'}</span></div>`;
     const lifeLine = !LF ? '' : `<div class="rgsync${LF.on ? '' : ' warn'} sblife"><span>${LF.on ? `⏰ الإنهاء التلقائي شغّال: اللي تخلص مدته وما يجدّد ينتهي اشتراكه بعد ${LF.grace ? arDays(LF.grace) : 'نهاية المدة على طول'} (${LF.types.map(t => SUB_N[t] ? SUB_N[t][1] : t).join('، ')}).` : '⏰ الإنهاء التلقائي مطفي: اللي تخلص مدته يبقى مشترك لين تنهيه أنت.'}${LF.remind ? ` الطالب يتذكّر بالتجديد قبل النهاية بـ${arDays(LF.remind)}.` : ''}</span><a class="lnk" href="#admin-settings">⚙️ غيّر الإعداد</a></div>`;
     W.innerHTML = `<div class="stf subs">
@@ -7060,7 +7890,7 @@
       ${B && B.n ? `<div class="rgsync warn sbundo"><span>⛔ أنهيت كل الاشتراكات ${fmtD(B.at)}، واللي باقي اشتراكهم منتهي منها ${nStu(B.n)}.</span><button type="button" class="lnk" id="sbundo">↩️ تراجع وأرجعهم</button></div>` : ''}
       <div class="abar"><input id="sbq" type="search" placeholder="ابحث بالاسم أو الإيميل أو اليوزر…" value="${esc(ADM.sq)}">${f !== 'all' ? `<button type="button" class="btn sm ghost" id="sball">عرض الكل (${all.length})</button>` : ''}</div>
       <div class="slist">${list.length ? list.map(row).join('') : `<div class="sempty">${q ? 'لا نتائج' : 'ما فيه طلاب هنا'}</div>`}</div>
-      <p class="mut sbnote">اللي يدفع من الموقع يطلع «دفع إلكتروني» لحاله وبالباقة اللي دفعها. واللي تضيفه من «➕ إضافة يدوية» يطلع بالنوع والباقة اللي تختارهم هناك. كل المشتركين يشوفون مقاطع الشرح داخل الموقع. 📦 باقة «التدريب» بدون التأسيس (دروس التأسيس واختباراتها ومذكرتي التأسيس)، و«التأسيس والتدريب» تفتح كل شي.</p>
+      <p class="mut sbnote">اللي يدفع من الموقع يطلع «دفع إلكتروني» لحاله وبالباقة اللي دفعها. واللي تضيفه من «➕ إضافة يدوية» يطلع بالنوع والباقة اللي تختارهم هناك. كل المشتركين يشوفون مقاطع الشرح داخل الموقع. 📦 باقة «التدريب والمحاكيات» بدون التأسيس (دروس التأسيس واختباراتها ومذكرتي التأسيس)، و«التأسيس الكمي واللفظي + التدريب» تفتح كل شي.</p>
       <section class="sbdz" aria-labelledby="sbdzh"><div class="sbdzt"><h3 id="sbdzh">⛔ إنهاء كل الاشتراكات</h3><p>ينهي اشتراك كل الطلاب دفعة وحدة: يطلعون من الموقع فوراً، ولو دخلوا مرة ثانية يدخلون بالحساب المجاني. أنت والمشرفين ما تتأثرون، وتقدر تتراجع بعدها.</p></div>
         <button type="button" class="btn sm danger" id="sbendall"${all.some(on) ? '' : ' disabled'}>⛔ إنهاء كل الاشتراكات</button></section></div>`;
     W.querySelectorAll('[data-sf]').forEach(b => b.onclick = () => { ADM.sf = ADM.sf === b.dataset.sf ? 'all' : b.dataset.sf; paintSubs(); });
@@ -7071,9 +7901,9 @@
     W.querySelectorAll('.sbrow').forEach(r => { const x = all.find(y => y.email === r.dataset.e); if (!x) return;
       r.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { const t = b.dataset.t; if (t === x.t || x.end) return; save(x, { t }, { t: x.t }, `${nm(x)}: ${SUB_N[t][0]} ${SUB_N[t][1]} ✓`); });
       r.querySelectorAll('[data-pk]').forEach(b => b.onclick = async () => { const k = b.dataset.pk, cur = x.plan === 'train' ? 'train' : 'full'; if (k === cur && x.pkg && !x.fu) return;   // 📦 باقة الطالب بيد المالك
-        if (k === 'train' && !await QGDlg.confirm(`تحوّل ${nm(x)} لباقة «التدريب»؟\nتنقفل عنه دروس التأسيس واختباراتها ومذكرتا التأسيس من الحين، والباقي يبقى مفتوح.`, { ok: 'حوّله للتدريب' })) return;
+        if (k === 'train' && !await QGDlg.confirm(`تحوّل ${nm(x)} لباقة «التدريب والمحاكيات»؟\nتنقفل عنه دروس التأسيس واختباراتها ومذكرتا التأسيس من الحين، والباقي يبقى مفتوح.`, { ok: 'حوّله للتدريب' })) return;
         const old = { pkg: x.pkg, plan: x.plan, fu: x.fu }; Object.assign(x, { pkg: k, plan: k, fu: 0 }); paintSubs();
-        try { await admCall({ op: 'adm_sub_pkg', email: x.email, pkg: k }); toast(`${nm(x)}: باقة «${k === 'train' ? 'التدريب' : 'التأسيس والتدريب'}» ✓`); ADM.home = null; } catch (e) { Object.assign(x, old); paintSubs(); toast('ما انحفظ: ' + e.message); } });
+        try { await admCall({ op: 'adm_sub_pkg', email: x.email, pkg: k }); toast(`${nm(x)}: باقة «${k === 'train' ? 'التدريب والمحاكيات' : 'التأسيس الكمي واللفظي + التدريب'}» ✓`); ADM.home = null; } catch (e) { Object.assign(x, old); paintSubs(); toast('ما انحفظ: ' + e.message); } });
       const e1 = r.querySelector('[data-end]'); if (e1) e1.onclick = async () => { const at = await subEndOne(x.email, nm(x)); if (at) { x.end = at; x.eb = ''; paintSubs(); } };
       const g1 = r.querySelector('[data-gone]'); if (g1) g1.onclick = async () => { g1.disabled = true; if (await subGoneOne(x.email, nm(x))) { ADM.subs = all.filter(y => y.email !== x.email); ADM.list = null; paintSubs(); } else g1.disabled = false; };
       const r1 = r.querySelector('[data-restore]'); if (r1) r1.onclick = async () => { if (await subRestoreOne(x.email, nm(x))) { x.end = 0; x.eb = ''; if (B) B.n = all.filter(y => y.end && y.eb === B.batch).length; ADM.subs = null; renderSubs(); } };
@@ -7112,6 +7942,7 @@
   // «الإعدادات والسجل» (#admin-settings): انتهاء الاشتراكات تلقائياً والتذكير · تنبيهات المالك على جهازه · النسخ الاحتياطي · سجل الإدارة · أخطاء الموقع
   const ADM_PG = {
     home: ['🏠', 'الرئيسية', 'وش يحتاج قرارك اليوم، وأرقام الموقع في نظرة وحدة.'],
+    xs: ['📝', 'أسئلة اختباراتهم', 'أسئلة كتبها الطلاب أو صوّروها من اختبار القدرات اللي دخلوه: النص أو الصورة، مين أرسلها، وتاريخ اختباره. علّم «✓ راجعته» بعد ما تقراها.'],
     eng: ['🔤', 'مستويات الإنجليزي', 'مستوى كل طالب في إنجليزي الاختبار: بدأ وين ووصل وين، تغطيته لكلام الأسئلة، وكم يتدرّب في «كلماتي».'],
     students: ['👥', 'الطلاب', 'كل المشتركين: دخولهم ونتائجهم وموعد اشتراكهم. اضغط على أي طالب تفتح بطاقته.'],
     ann: ['📣', 'الإعلانات والهدايا', 'رسالة موحّدة لكل المشتركين، أو شهر مجاناً للكل: تطلع لهم نافذة في الموقع مرة وحدة، ويوصل تنبيه للي مفعّلين التنبيهات.'],
@@ -7130,15 +7961,16 @@
     staff: ['🛡', 'الفريق', 'المشرفين وصلاحياتهم.'],
     settings: ['⚙️', 'الإعدادات والسجل', 'انتهاء الاشتراكات، تنبيهاتك، النسخ الاحتياطي، وسجل كل اللي صار في اللوحة.'],
   };
-  const ADM_NAV = [['نظرة عامة', ['home']], ['الطلاب', ['students', 'ann', 'eng', 'ai', 'find', 'free']], ['الاشتراكات', ['subs', 'pay', 'unpaid', 'mkt', 'members', 'regs']], ['المحتوى', ['vids', 'studio', 'explain']], ['النظام', ['staff', 'settings']]];
-  const ADM_HREF = { home: '#admin-home', students: '#admin', ann: '#admin-ann', eng: '#admin-eng', ai: '#admin-ai', find: '#admin-find', free: '#admin-free', subs: '#admin-subs', pay: '#admin-pay', unpaid: '#admin-unpaid', mkt: '#admin-mkt', members: '#admin-members', regs: '#admin-regs', vids: '#admin-vids', studio: '#studio', explain: '#admin-explain', staff: '#admin-staff', settings: '#admin-settings' };
+  const ADM_NAV = [['نظرة عامة', ['home']], ['الطلاب', ['students', 'ann', 'eng', 'ai', 'find', 'xs', 'free']], ['الاشتراكات', ['subs', 'pay', 'unpaid', 'mkt', 'members', 'regs']], ['المحتوى', ['vids', 'studio', 'explain']], ['النظام', ['staff', 'settings']]];
+  const ADM_HREF = { home: '#admin-home', students: '#admin', ann: '#admin-ann', eng: '#admin-eng', xs: '#admin-xs', ai: '#admin-ai', find: '#admin-find', free: '#admin-free', subs: '#admin-subs', pay: '#admin-pay', unpaid: '#admin-unpaid', mkt: '#admin-mkt', members: '#admin-members', regs: '#admin-regs', vids: '#admin-vids', studio: '#studio', explain: '#admin-explain', staff: '#admin-staff', settings: '#admin-settings' };
   const ADM_ALL = { students: 1, staff: 1, studio: 1, explain: 1 };   // يشوفها كل مشرف (الشروحات: قراءة بس، v134) · الباقي للمالك بس
   function admTop(tab) {
     const OW = isOwner(), pg = ADM_PG[tab] || ADM_PG.students, H = ADM.home;
     const wait = H ? H.need.filter(x => x.k === 'salla_wait' || x.k === 'bank').reduce((a, x) => a + x.n, 0) : 0, unp = H ? H.need.filter(x => x.k === 'unpaid').reduce((a, x) => a + x.n, 0) : 0;
+    const xsw = ADM.xs ? ADM.xs.wait : H ? H.need.filter(x => x.k === 'xs').reduce((a, x) => a + x.n, 0) : 0;   // 📝 v178
     const cmn = CMR.o === 1 && CMR.d[1] ? CMR.d[1].wait : H ? H.need.filter(x => x.k === 'cm').reduce((a, x) => a + x.n, 0) : 0;   // 💬 تعليقات تنتظر رد
     const badge = k => k === 'students' && ADM.list ? `<small>${ADM.list.length}</small>` : k === 'members' && ADM.members ? `<small>${ADM.members.length}</small>` : k === 'free' && ADM.free ? `<small>${ADM.free.total}</small>`
-      : k === 'ai' && ADM.ai && ADM.ai.flagged ? `<small class="red">${ADM.ai.flagged}</small>` : k === 'staff' && ADM.staff ? `<small>${ADM.staff.owners.length + ADM.staff.staff.length}</small>` : k === 'pay' && wait ? `<small class="red" title="طلبات تنتظرك">${wait}</small>` : k === 'unpaid' && unp ? `<small class="red" title="ما تواصلت معهم">${unp}</small>` : k === 'vids' && cmn ? `<small class="red" title="تعليقات طلاب تنتظر رد">${cmn}</small>` : '';
+      : k === 'ai' && ADM.ai && ADM.ai.flagged ? `<small class="red">${ADM.ai.flagged}</small>` : k === 'staff' && ADM.staff ? `<small>${ADM.staff.owners.length + ADM.staff.staff.length}</small>` : k === 'pay' && wait ? `<small class="red" title="طلبات تنتظرك">${wait}</small>` : k === 'unpaid' && unp ? `<small class="red" title="ما تواصلت معهم">${unp}</small>` : k === 'vids' && cmn ? `<small class="red" title="تعليقات طلاب تنتظر رد">${cmn}</small>` : k === 'xs' && xsw ? `<small class="red" title="ما راجعتها">${xsw}</small>` : '';
     const item = k => k === 'regs' ? `<a href="#admin-regs" class="${tab === 'regs' ? 'on' : ''}"${tab === 'regs' ? ' aria-current="page"' : ''}>${regTabLabel()}</a>`
       : `<a href="${ADM_HREF[k]}" class="${tab === k ? 'on' : ''}"${tab === k ? ' aria-current="page"' : ''}><span class="i" aria-hidden="true">${ADM_PG[k][0]}</span> <span class="l">${ADM_PG[k][1]}</span>${badge(k) ? ' ' + badge(k) : ''}</a>`;
     const nav = ADM_NAV.map(([g, ks]) => { const L = ks.filter(k => OW || ADM_ALL[k]); return L.length ? `<div class="an-g"><span class="an-h">${g}</span>${L.map(item).join('')}</div>` : ''; }).join('');
@@ -7167,6 +7999,7 @@
     flag: x => ['🤖', `${x.n === 1 ? 'شرح واحد' : x.n === 2 ? 'شرحين' : x.n + ' شروحات'} من المرشد بلّغ عنها الطلاب`, 'راجع الشرح وشوف وين الغلط.', '#admin-ai', 'راجعها', 'mid'],
     regs: x => ['📝', `${x.n === 1 ? 'طلب تسجيل ينتظر' : x.n === 2 ? 'طلبين تسجيل ينتظرون' : x.n + ' طلبات تسجيل تنتظر'} قرارك`, 'من فورم التسجيل القديم (الشيت).', '#admin-regs', 'افتح التسجيلات', 'mid'],
     err: x => ['🐞', `${x.n === 1 ? 'خطأ واحد' : x.n === 2 ? 'خطأين' : x.n + ' أخطاء'} في الموقع آخر 24 ساعة`, 'أخطاء صارت عند الطلاب وانسجلت لحالها.', '#admin-settings', 'شوف السجل', 'low'],
+    xs: x => ['📝', x.n === 1 ? 'سؤال واحد من اختبار طالب ما راجعته' : x.n === 2 ? 'سؤالين من اختبارات الطلاب ما راجعتها' : x.n + ' أسئلة من اختبارات الطلاب ما راجعتها', 'طلاب كتبوا أو صوّروا أسئلة يتذكرونها من اختبار القدرات.', '#admin-xs', 'افتح الأسئلة', 'mid'],
     cm: x => ['💬', x.n === 1 ? 'تعليق واحد من طالب ينتظر رد' : x.n === 2 ? 'تعليقين من الطلاب ينتظرون رد' : x.n <= 10 ? x.n + ' تعليقات من الطلاب تنتظر رد' : x.n + ' تعليق من الطلاب ينتظر رد', 'أسئلة كتبها الطلاب تحت المقاطع وما رد عليها المدرس ولا الفريق للحين' + (x.old ? ` (أقدمها ${fmtD(x.old)})` : '') + '.', '#admin-vids', 'شوفها', 'mid'],
     follow: x => ['👋', `${nStu(x.n)} ما ذاكروا من 4 أيام وأكثر`, 'القائمة تحت: كلّمهم على واتساب، أو افتح تقرير الطالب.', '#oh-follow', 'شوفهم', 'low'],
     vids: x => ['🎬', x.qv ? `${x.qv === 1 ? 'مقطع واحد' : x.qv === 2 ? 'مقطعين' : x.qv + ' مقاطع'} من شرح الأقسام والنماذج ما انرفعت` : `${x.n === 1 ? 'مقطع واحد' : x.n === 2 ? 'مقطعين' : x.n + ' مقطع'} من التأسيس والتدريب ما انرفع`, x.qv ? 'تطلع للطلاب «⏳ قريباً» لين ترتفع: ' + (x.list || []).map(vidKeyName).join('، ') + '.' : 'تطلع للطلاب «⏳ قريباً» لين يرفعها المدرس.', '#admin-vids', x.qv ? 'ارفعها' : 'افتح المقاطع', x.qv ? 'mid' : 'low'],
@@ -7606,6 +8439,38 @@
       box.onclick = e => { const a = e.target.closest('a[data-q]'); if (a) { XA.qf = { u: '', n: '', y: '', st: '', t: a.dataset.q, lim: 150 }; if (location.hash === '#admin-explain/q') renderExplain('q'); } };
     });
   }
+  // 📝 v178 أسئلة من اختباراتهم (المالك بس): API cf-129 adm_xs {f} · adm_xs_seen {id, on} · adm_xs_img {id}
+  const XSF = { f: 'wait' }, XSI = {};
+  async function renderXsAdm() {
+    document.title = 'أسئلة من اختباراتهم | Q-Guide';
+    const top = () => { app.innerHTML = admTop('xs'); bindCtl(); $('#admref').onclick = () => { ADM.xs = null; renderXsAdm(); }; };
+    top();
+    try { await admLoadStaff(); if (!isOwner()) { location.hash = '#admin'; return; } if (!ADM.xs) ADM.xs = await admCall({ op: 'adm_xs' }); }
+    catch (e) { const a = $('#adm'); if (a) a.innerHTML = `<div class="sum">تعذّر التحميل: ${esc(e.message)}</div>`; return; }
+    if (location.hash !== '#admin-xs') return;
+    top(); paintXs();
+  }
+  function paintXs() {
+    const W = $('#adm'), X = ADM.xs; if (!W || !X) return;
+    const F = XSF.f, rows = X.rows.filter(r => F === 'all' ? true : F === 'wait' ? !r.seen : r.sec === F);
+    const tab = (k, t, n) => `<button type="button" class="chip xsfl${F === k ? ' on' : ''}" data-f="${k}" aria-pressed="${F === k}">${t} <b>${n}</b></button>`;
+    const day = t => new Date(t).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Riyadh' });
+    const ed = s => { const [y, m, d] = String(s || '').split('-').map(Number); return y ? new Date(Date.UTC(y, m - 1, d, 9)).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '—'; };
+    const card = r => `<article class="xsa${r.seen ? ' seen' : ''}" data-id="${r.id}">
+        <header class="xsa-h"><a class="xsa-n" href="#admin-report/${encodeURIComponent(r.e)}">${esc(r.nm)}</a><span class="chip xsa-s">${r.sec === 'v' ? '📖 لفظي' : '📐 كمي'}</span>
+          <span class="xsa-d">اختباره: <b>${ed(r.ed)}</b></span><span class="xsa-at mut">أرسله ${day(r.at)}</span></header>
+        ${r.t ? `<div class="xsa-t" dir="auto">${esc(r.t)}</div>` : ''}
+        ${r.im ? `<div class="xsa-im">${XSI[r.id] ? `<a href="${XSI[r.id]}" target="_blank" rel="noopener"><img src="${XSI[r.id]}" alt="صورة ورقة الطالب"></a>` : `<button type="button" class="btn sm ghost xsa-ib" data-id="${r.id}">📷 اعرض الصورة${r.sz ? ` <small>(${Math.max(1, Math.round(r.sz / 1024))} KB)</small>` : ''}</button>`}</div>` : ''}
+        <footer class="xsa-f"><button type="button" class="btn sm ${r.seen ? 'ghost' : 'gold'} xsa-ok" data-id="${r.id}" aria-pressed="${!!r.seen}">${r.seen ? '✓ راجعته · ارجعها' : '✓ راجعته'}</button></footer></article>`;
+    W.innerHTML = `<div class="xsa-tabs" role="group" aria-label="تصفية">${tab('wait', 'ما راجعتها', X.wait)}${tab('all', 'الكل', X.n)}${tab('v', 'لفظي', X.v)}${tab('q', 'كمي', X.q)}</div>
+      ${rows.length ? `<div class="xsa-l">${rows.map(card).join('')}</div>` : `<div class="sum">${F === 'wait' ? 'راجعت كل الأسئلة ✓' : 'ما فيه أسئلة هنا للحين.'}</div>`}`;
+    W.querySelectorAll('.xsfl').forEach(b => b.onclick = () => { XSF.f = b.dataset.f; paintXs(); });
+    W.querySelectorAll('.xsa-ib').forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = '⏳'; try { const r = await admCall({ op: 'adm_xs_img', id: +b.dataset.id }); if (r && r.img) XSI[b.dataset.id] = r.img; else toast('الصورة ما انلقت'); } catch (e) { toast('تعذّر تحميل الصورة'); } paintXs(); });
+    W.querySelectorAll('.xsa-ok').forEach(b => b.onclick = async () => { const id = +b.dataset.id, r0 = X.rows.find(x => x.id === id); if (!r0) return; b.disabled = true;
+      try { const r = await admCall({ op: 'adm_xs_seen', id, on: r0.seen ? 0 : 1 }); r0.seen = r.seen; X.wait = r.wait; if (ADM.home) ADM.home.need = ADM.home.need.filter(x => x.k !== 'xs').concat(r.wait ? [{ k: 'xs', n: r.wait }] : []); } catch (e) { toast('ما انحفظ: ' + e.message); }
+      const nav = document.querySelector('.adm-nav a[href="#admin-xs"] small'); if (nav) { if (X.wait) nav.textContent = X.wait; else nav.remove(); } else if (X.wait) { const a = document.querySelector('.adm-nav a[href="#admin-xs"]'); if (a) a.insertAdjacentHTML('beforeend', ` <small class="red" title="ما راجعتها">${X.wait}</small>`); }
+      paintXs(); });
+  }
   async function renderEngAdmin() {
     document.title = 'مستويات الإنجليزي | Q-Guide';
     const top = () => { app.innerHTML = admTop('eng'); bindCtl(); $('#admref').onclick = () => { ADM.eng = null; renderEngAdmin(); }; };
@@ -7652,7 +8517,7 @@
     $('#engs').onchange = e => { ENGF.s = e.target.value; paintEng(); };
   }
   // 🛡 v126: الضمان في التقرير الشامل — 90: حل كل أسئلة الأقسام الـ14 والنماذج الـ14 (عنده نتيجة لكل واحد = خلّص محاولة كاملة)
-  //   · 95 (باقة «التأسيس والتدريب»): ونفسها + شاهد كل دروس التأسيس (كل درس عند أي مدرس: ss/ts المهارات 5، sf/tf الدروس 24، af/tb اللفظي 4) من vw المتزامن
+  //   · 95 (باقة «التأسيس الكمي واللفظي + التدريب»): ونفسها + شاهد كل دروس التأسيس (كل درس عند أي مدرس: ss/ts المهارات 5، sf/tf الدروس 24، af/tb اللفظي 4) من vw المتزامن
   function grtRpt(d) {
     const done = new Set((d.results || []).map(r => r.set_id)), q = [], v = [];
     for (let i = 1; i <= 14; i++) { if (!done.has('q' + i)) q.push(i); if (!done.has('v' + i)) v.push(i); }
@@ -7668,7 +8533,7 @@
     return `<section class="rpcard"><div class="rph"><h2>🛡 الضمان</h2><span class="mut">من نتائجه المحفوظة والدروس اللي شاهدها كاملة (من نسخة 126 تنزامن مع حسابه)</span></div><div class="rptbl eng-rpt">
       ${li('حل كل الأقسام والنماذج (ضمان 90)', `${st(t90)} الكمي ${14 - q.length} من 14 · اللفظي ${14 - v.length} من 14${q.length ? ` <small>(باقي الأقسام ${q.join('، ')})</small>` : ''}${v.length ? ` <small>(باقي النماذج ${v.join('، ')})</small>` : ''}`)}
       ${li('خلّص التأسيس كامل (ضمان 95)', `${st(f95)} شاهد ${33 - miss.length} من 33 درس${miss.length && miss.length <= 12 ? ` <small>(باقي: ${miss.join('، ')})</small>` : ''}`)}
-      ${li('باقته', pk === 'full' ? '«التأسيس والتدريب»: ضمان 95 يشمله' : pk === 'train' ? '«التدريب»: ضمان 90 بس' : 'قبل الباقات (كل المحتوى مفتوح)')}
+      ${li('باقته', pk === 'full' ? '«التأسيس الكمي واللفظي + التدريب»: ضمان 95 يشمله' : pk === 'train' ? '«التدريب والمحاكيات»: ضمان 90 بس' : 'قبل الباقات (كل المحتوى مفتوح)')}
       </div></section>`;
   }
   // 🔤 قسم الإنجليزي في التقرير الشامل (من نفس البيانات)
@@ -7785,7 +8650,7 @@
     const T = m.T, live = !m.end || now < m.end, n = (v, t, cls) => `<div${cls ? ` class="${cls}"` : ''}><b>${v}</b><span>${t}</span></div>`;
     const orow = r => { const bad = r.st === 'refund'; return `<div class="mk-o${bad ? ' bad' : ''}">
         <span class="mk-od"><b>${mkDay(r.at)}</b><small>#<bdi>${esc(r.ref)}</bdi></small></span>
-        <span class="mk-ok"><b>${MK_KIND[r.kind] || esc(r.kind)}</b><small>${r.pkg === 'full' ? 'التأسيس والتدريب' : 'التدريب'}${r.months ? ' · ' + mArA(r.months) : ''} · ${esc(MK_PMA[r.pm] || r.pm || '—')}${r.email ? ` · <bdi class="ltr">${esc(r.email)}</bdi>` : r.on ? '' : ' · ما تفعّل'}</small></span>
+        <span class="mk-ok"><b>${MK_KIND[r.kind] || esc(r.kind)}</b><small>${r.pkg === 'full' ? 'التأسيس الكمي واللفظي + التدريب' : 'التدريب والمحاكيات'}${r.months ? ' · ' + mArA(r.months) : ''} · ${esc(MK_PMA[r.pm] || r.pm || '—')}${r.email ? ` · <bdi class="ltr">${esc(r.email)}</bdi>` : r.on ? '' : ' · ما تفعّل'}</small></span>
         <span class="mk-ov"><b>${mkM(r.amt)}</b><small>${r.disc ? 'قبل الخصم ' + mkM(r.total) : 'دفع'}</small></span>
         <span class="mk-ov"><b>${bad ? '—' : mkM(r.fee + r.fv)}</b><small>${bad ? 'الرسوم' : mkM(r.fee) + ' + ضريبة ' + mkM(r.fv)}</small></span>
         <span class="mk-ov"><b>${bad ? '—' : mkM(r.net)}</b><small>الصافي</small></span>
@@ -7826,7 +8691,7 @@
   }
   function mkFeesForm(D) {
     const F = D.fees || {}, val = (k, i) => esc(String((F[k] || [0, 0])[i]));
-    return `<form class="mk-f mk-ff" id="mkfeesf"><p class="mut w2">من حسابك في سلة (طرق الدفع ← مدفوعات سلة، 27 نوفمبر 2026): نسبة من المبلغ + مبلغ ثابت، وسلة تخصم فوقها ضريبة على الرسوم نفسها. آبل باي «نفس رسوم البطاقة المستخدمة»، وسلة ما تقول أي بطاقة، فينحسب مثل البطاقة الائتمانية. التحويل البنكي بدون رسوم. لو تغيّرت الرسوم عدّلها هنا، والحساب يتعدّل لكل الطلبات.</p>
+    return `<form class="mk-f mk-ff" id="mkfeesf"><p class="mut w2">من حسابك في سلة (طرق الدفع ← مدفوعات سلة، 27 نوفمبر 2026): نسبة من المبلغ + مبلغ ثابت. ما فيه ضريبة على الرسوم في منتجك (29 نوفمبر 2026)، فخانة «ضريبة على الرسوم» = 0، ولو تغيّر هذا عدّلها. آبل باي «نفس رسوم البطاقة المستخدمة»، وسلة ما تقول أي بطاقة، فينحسب مثل البطاقة الائتمانية. التحويل البنكي بدون رسوم. لو تغيّرت الرسوم عدّلها هنا، والحساب يتعدّل لكل الطلبات.</p>
       ${MK_FEE.map(([k, t]) => `<div class="mk-fr w2"><b>${t}</b><label><span>النسبة %</span><input name="${k}_p" type="number" min="0" max="15" step="0.01" value="${val(k, 0)}"></label><label><span>ثابت (ريال)</span><input name="${k}_f" type="number" min="0" max="10" step="0.01" value="${val(k, 1)}"></label></div>`).join('')}
       <label><span>ضريبة على الرسوم %</span><input name="vat" type="number" min="0" max="30" step="0.5" value="${esc(String(F.vat))}"></label>
       <div class="mk-fa w2"><button type="submit" class="btn sm">حفظ الرسوم</button></div></form>`;
@@ -7873,7 +8738,7 @@
   // 🎁 شهر مجاناً للكل: الحساب قبل (adm_ann_dry، ما يكتب شي) + تأكيد بكتابة العدد · 🧪 تجربة = حسابه هو بس (الهدية فيها ما تغيّر أي تاريخ)
   // معاينة حيّة (جوال / كمبيوتر + شكل التنبيه + وش يصير في تطبيق Google Play) · السجل: كم وصلهم، كم فتحوه، كم ضغطوا الزر، التنبيهات · المسودة في sessionStorage.qg_anf
   const AN_TPL = {
-    medad: ['🎁 مداد بلس', { emo: '🎁', title: 'شهر «مداد بلس» مجاناً لك', body: 'اشتراكك في Q-Guide معه شهر مجاني في «مداد بلس»: دفتر تكتب فيه بالقلم وتحل على ملفات PDF.\nادخل مداد بنفس إيميلك في Q-Guide ويتفعّل لك الشهر.', btn: 'افتح مداد', to: 'x', url: 'https://medad.website', pay: 1 }],
+    lwb: ['📘 المذكرة تحت الشرح', { emo: '📘', title: 'حل المذكرة تحت الشرح مباشرة', body: 'تحت كل مقطع شرح صارت صفحات المذكرة اللي تخص نفس الدرس.\nشاهد الشرح، وحل تحته بالقلم، وعلّم كل صفحة تخلّصها.', btn: 'افتح الشرح', to: '#sharh', url: '', pay: 0 }],
     feat: ['🆕 ميزة جديدة', { emo: '🆕', title: 'جديد في Q-Guide', body: '', btn: '', to: '#', url: '', pay: 0 }],
     rem: ['⏰ تذكير', { emo: '⏰', title: 'لا تنسى خطتك اليوم', body: 'كم سؤال اليوم يقرّبك من درجتك. افتح خطتك وكمّل من وين وقفت.', btn: 'افتح خطتي', to: '#plan', url: '', pay: 0 }],
     blank: ['✍️ فاضي', { emo: '📣', title: '', body: '', btn: '', to: '#', url: '', pay: 0 }],
@@ -7881,11 +8746,11 @@
   const AN_EMO = ['📣', '🎁', '🆕', '⏰', '🎉', '📚'];
   const AN_TO = [['#', 'الرئيسية'], ['#me', 'ملفي'], ['#plan', 'خطتي'], ['#advisor', 'مرشدي'], ['#sharh', 'الشرح والمدرسين'], ['#words', 'كلماتي'], ['#skills', 'مهاراتي'], ['#wb-q', 'مذكرة الكمي'], ['#wb-v', 'مذكرة اللفظي'], ['#arena', 'الساحة'], ['#board', 'لوحة الصدارة'], ['x', '🔗 رابط برّا الموقع']];
   const AN_DAYS = [[3, '3 أيام'], [7, 'أسبوع'], [14, 'أسبوعين'], [30, 'شهر']];
-  const AN_AUD = { test: ['🧪 تجربة', ''], all: ['👥 كل المشتركين', ''], train: ['📦 باقة التدريب', ''], full: ['📦 التأسيس والتدريب', 'ومعهم القدامى'] };
-  const AN_AUD_T = { test: 'حسابك أنت بس', all: 'كل المشتركين', train: 'باقة التدريب', full: 'التأسيس والتدريب' };
+  const AN_AUD = { test: ['🧪 تجربة', ''], all: ['👥 كل المشتركين', ''], train: ['📦 باقة التدريب والمحاكيات', ''], full: ['📦 التأسيس الكمي واللفظي + التدريب', 'ومعهم القدامى'] };
+  const AN_AUD_T = { test: 'حسابك أنت بس', all: 'كل المشتركين', train: 'باقة التدريب والمحاكيات', full: 'التأسيس الكمي واللفظي + التدريب' };
   const AN_PRICE = /ريال|﷼|ر\.\s?س|\bSAR\b|\briyals?\b|[0-9٠-٩]\s*[%٪]|[%٪]\s*[0-9٠-٩]|خصم|تخفيض|سعر/i;   // نفس الخادم (ann.js PRICE_RE): سعر أو خصم = ما يطلع في التطبيق
   const anKey = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
-  const AN0 = () => Object.assign({ tab: 'a', tpl: 'medad', aud: 'test', over: 0, push: 1, days: 14, pv: 'm', months: 1, line: '', gaud: 'test', gover: 0, gpush: 1, k: anKey(), gk: anKey() }, AN_TPL.medad[1]);
+  const AN0 = () => Object.assign({ tab: 'a', tpl: 'lwb', aud: 'test', over: 0, push: 1, days: 14, pv: 'm', months: 1, line: '', gaud: 'test', gover: 0, gpush: 1, k: anKey(), gk: anKey() }, AN_TPL.lwb[1]);
   let ANF = (() => { try { const v = JSON.parse(sessionStorage.getItem('qg_anf') || 'null'); if (v && v.k && v.gk) return Object.assign(AN0(), v); } catch (e) {} return AN0(); })();
   let ANDRY = null, ANDT = 0, ANBUSY = false;
   const anSave = () => { try { sessionStorage.setItem('qg_anf', JSON.stringify(ANF)); } catch (e) {} };
@@ -7947,7 +8812,7 @@
       <div class="bc-blk"><span class="bc-lb">الأيقونة</span><div class="bc-emo" role="radiogroup" aria-label="الأيقونة">${AN_EMO.map(e => `<button type="button" role="radio" aria-checked="${F.emo === e}" data-anemo="${e}" class="${F.emo === e ? 'on' : ''}">${e}</button>`).join('')}</div></div>
       <label class="bc-in"><span>العنوان <small dir="ltr" id="anc-title">${anLen(F.title)} / 60</small></span><input name="title" maxlength="80" value="${esc(F.title)}" placeholder="مثلاً: جديد في Q-Guide" dir="auto"></label>
       <label class="bc-in"><span>النص <small dir="ltr" id="anc-body">${anLen(F.body)} / 400</small></span><textarea name="body" rows="4" maxlength="500" placeholder="اكتب اللي تبي توصله للطلاب" dir="auto">${esc(F.body)}</textarea></label>
-      <div class="bc-row2"><label class="bc-in"><span>زر (اختياري)</span><input name="btn" maxlength="30" value="${esc(F.btn)}" placeholder="مثلاً: افتح مداد" dir="auto"></label>
+      <div class="bc-row2"><label class="bc-in"><span>زر (اختياري)</span><input name="btn" maxlength="30" value="${esc(F.btn)}" placeholder="مثلاً: افتح الشرح" dir="auto"></label>
         <label class="bc-in"><span>يفتح</span><select name="to">${AN_TO.map(([v, t]) => `<option value="${v}"${F.to === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>
       ${ext ? `<label class="bc-in"><span>الرابط</span><input name="url" dir="ltr" inputmode="url" maxlength="300" value="${esc(F.url)}" placeholder="https://"></label>` : ''}
       <label class="bc-chk"><input type="checkbox" name="pay"${F.pay ? ' checked' : ''}><span>🛒 فيه شراء أو اشتراك مدفوع<small>قوقل بلاي يمنع الشراء داخل التطبيق: في تطبيق Google Play يطلع الإعلان بدون الزر.</small></span></label>
@@ -8132,7 +8997,7 @@
     const W = $('#adm'), V = ADM.vids; if (!W) return;
     if (!V || !V.map) { W.innerHTML = '<div class="rgsync warn">⚠️ تعذّر قراءة حالة المقاطع. حدّث الصفحة.</div>'; return; }
     const keys = Object.keys(V.map), have = new Set(V.files || []), grp = (re) => { const k = keys.filter(x => re.test(x)); return [k.filter(x => have.has(x)).length, k.length]; };
-    const G = [['📐📖', 'شرح سلمان (الأقسام والنماذج)', grp(/^[qv]:/)], ['🧱', 'تأسيس الكمي · سلمان', grp(/^s[fs]:/)], ['🧱', 'تأسيس اللفظي · عبدالله', grp(/^af:/)], ['🏋️', 'تدريب اللفظي · عبدالله', grp(/^at:/)], ['👨‍🏫', 'مقاطع طلال وايل', grp(/^t[sfbqm]:/)]];
+    const G = [['📐📖', 'شرح سلمان (الأقسام والنماذج)', grp(/^[qv]:/)], ['🧱', 'تأسيس الكمي · سلمان', grp(/^s[fs]:/)], ['👨‍🏫', 'مقاطع طلال وايل', grp(/^t[sfbqm]:/)]];
     const views = V.views ? V.views.reduce((a, r) => a + r.n, 0) : 0, miss = keys.filter(k => /^[qv]:/.test(k) && !have.has(k));
     VUP.open = 1;
     W.innerHTML = `<div class="stf subs vidpg">
@@ -8156,33 +9021,46 @@
   const SET = { cfg: null, audit: null, errs: null, ak: '', aq: '', ep: '', life: null, ref: null, rf: null, tg: null };   // ref = «ادعُ صديقك» من الخادم · rf = التعديل قبل الحفظ
   // ---------- 🎁 «ادعُ صديقك» (المالك، صفحة الإعدادات): تشغيل/إيقاف + أيام الهدية + الأرقام + آخر الدعوات ----------
   const refDaysAr = n => n === 7 ? 'أسبوع' : n === 14 ? 'أسبوعين' : arDays(n);
+  // ---------- 🍎 v175 جائزة تطبيق الآيفون (المالك 3 ديسمبر 2026: «انتظر شوي مو الحين خلني انا اسوي لها اعلان») ----------
+  // مفتاح بيد المالك: config.ios_gift على الخادم (cf-124) · 0 = موقّفة (بدون إعداد = موقّفة) · 1–3 = كم شهر. تبقى موقّفة لين يعلن عنها.
+  const igMAr = n => n === 1 ? 'شهر' : n === 2 ? 'شهرين' : n + ' أشهر';
+  function igBox() {
+    const G = SET.cfg && SET.cfg.ig; if (!G) return '';
+    const F = SET.ig || (SET.ig = { m: G.m, last: G.m || 2 }), same = F.m === G.m, cur = F.m || F.last;
+    const got = G.got ? 'استلمها لين الحين: ' + (G.got === 1 ? 'مشترك واحد' : G.got === 2 ? 'مشتركين' : G.got + ' مشتركين') + '.' : 'ما استلمها أحد للحين.';
+    return `<section class="setc" aria-labelledby="set9"><h2 id="set9">🍎 جائزة تطبيق الآيفون</h2>
+        <p class="mut setd">لما تكون شغّالة: المشترك اللي يفتح الموقع من آيفون تطلع له بطاقة «استلم جائزتك»، ولما يدخل تطبيق الآيفون بنفس إيميله تنضاف لاشتراكه أشهر مجانية، مرة وحدة لكل مشترك. خلّها موقّفة لين تعلن عنها.</p>
+        <div class="setrow"><div class="setl"><b>الجائزة شغّالة</b><small>${got}</small></div>
+          <button type="button" class="sw${F.m ? ' on' : ''}" id="ig-on" role="switch" aria-checked="${!!F.m}" aria-label="جائزة تطبيق الآيفون"><span></span></button></div>
+        <div class="setsub${F.m ? '' : ' off'}"><div class="setrow"><div class="setl"><b>الجائزة</b><small>تنضاف فوق اشتراكه.</small></div>
+          <label class="setv"><select id="ig-m" aria-label="أشهر الجائزة"${F.m ? '' : ' disabled'}>${[1, 2, 3].concat([1, 2, 3].includes(cur) ? [] : [cur]).map(v => `<option value="${v}"${v === cur ? ' selected' : ''}>${igMAr(v)} مجاناً</option>`).join('')}</select></label></div></div>
+        <div class="setact"><button type="button" class="btn sm" id="ig-save"${same ? ' disabled' : ''}>حفظ</button><span class="mut" id="ig-st">${same ? (G.m ? 'شغّالة: ' + igMAr(G.m) + ' مجاناً لكل مشترك يدخل التطبيق.' : 'موقّفة: ما تطلع للطلاب.') : 'عندك تغيير ما انحفظ.'}</span></div>
+      </section>`;
+  }
+  function igBind(repaint, auditReload) {
+    const F = SET.ig; if (!F) return;
+    const on = $('#ig-on'); if (on) on.onclick = () => { if (F.m) { F.last = F.m; F.m = 0; } else F.m = F.last || 2; repaint(); };
+    const mm = $('#ig-m'); if (mm) mm.onchange = e => { F.m = F.last = +e.target.value; repaint(); };
+    const sv = $('#ig-save'); if (sv) sv.onclick = async () => {
+      if (F.m && !SET.cfg.ig.m && !await QGDlg.confirm('تشغّل جائزة تطبيق الآيفون؟\nتطلع للمشتركين في الموقع على الآيفون من الحين، وكل مشترك يدخل التطبيق ياخذ ' + igMAr(F.m) + ' مجاناً.', { ok: 'شغّلها' })) return;
+      sv.disabled = true;
+      try { SET.cfg = await admCall({ op: 'adm_cfg_set', set: { ios_gift: F.m } }); SET.ig = null; await auditReload(); toast(F.m ? '✓ الجائزة شغّالة' : '✓ الجائزة موقّفة'); repaint(); }
+      catch (e) { sv.disabled = false; toast('ما انحفظ: ' + e.message); } };
+  }
   function refBox() {
     const R = SET.ref, F = SET.rf; if (!R || !F) return '<section class="setc"><h2>🎁 ادعُ صديقك</h2><p class="mut setd">تعذّر تحميل أرقام الدعوات. حدّث الصفحة.</p></section>';
-    const same = F.on === R.on && F.days === R.days && F.fd === R.fd && F.disc === R.disc && F.u1 === R.u1 && F.u2 === R.u2, K = R.kpi || {}, opt = v => `<option value="${v}"${v === F.days ? ' selected' : ''}>${refDaysAr(v)}</option>`;
-    const optF = v => `<option value="${v}"${v === F.fd ? ' selected' : ''}>${v ? refDaysAr(v) : 'بدون أيام'}</option>`, optX = v => `<option value="${v}"${v === F.disc ? ' selected' : ''}>${v ? v + '%' : 'بدون خصم'}</option>`;
-    const cw = R.cpw || {};   // طلبات بسعر المنتج المخفي من حساب ما جا من رابط صديق (تسرّب رابط المنتج)
-    const px = R.px && R.disc === F.disc ? R.px : null, okU = F.disc ? !!(F.u1 && F.u2) : true;   // السعر اللي لازم يكون على المنتجين المخفيين الحين
-    const st = r => r.why === 'renew' ? ['', '— كان مشترك قبل (ما ينحسب)'] : r.why === 'off' ? ['', '— اشترك والبرنامج موقّف'] : r.paid ? ['ok', `✓ اشترك ${fmtD(r.paid)}${r.disc ? ` · خصم ${r.disc}% للصديق` : ''} · ${refDaysAr(r.days)} لصاحب الكود${r.rok ? '' : ' (ينتظر تجديده)'}`] : ['', `⏳ دخل ${fmtD(r.at)} وما اشترك`];
+    const same = F.on === R.on && F.days === R.days, K = R.kpi || {}, opt = v => `<option value="${v}"${v === F.days ? ' selected' : ''}>${refDaysAr(v)}</option>`;
+    const st = r => r.why === 'renew' ? ['', '— كان مشترك قبل (ما ينحسب)'] : r.why === 'off' ? ['', '— اشترك والبرنامج موقّف'] : r.paid ? ['ok', `✓ اشترك ${fmtD(r.paid)} · ${refDaysAr(r.days)} لكل واحد${r.rok ? '' : ' · صاحب الرابط ينتظر تجديده'}`] : ['', `⏳ دخل ${fmtD(r.at)} وما اشترك`];
     const row = r => { const [c, t] = st(r); return `<li><span class="rfp"><b>${esc(r.fname || r.friend.split('@')[0])}</b><small class="ltr">${esc(r.friend)}</small></span><span class="rfby">بدعوة من <b>${esc(r.rname || r.ref.split('@')[0])}</b></span><span class="rfs ${c}">${t}</span></li>`; };
     const rows = (R.rows || []).slice(0, 40);
     return `<section class="setc" aria-labelledby="set6"><h2 id="set6">🎁 ادعُ صديقك</h2>
-        <p class="mut setd">كل مشترك له رابط في صفحة «ادعُ صديقك». صديقه يفتح الرابط ويسجّل دخوله، والموقع يحط في سلته الخاصة في سلة نسخة مخفية من الباقة بسعرها بعد الخصم، بدون ما يكتب شي. أول ما يدفع أول اشتراك له، تنضاف أيام صاحب الرابط لحالها.</p>
+        <p class="mut setd">كل مشترك له رابط في صفحة «ادعُ صديقك». لو فتح صديقه الموقع من رابطه واشترك أول مرة، تنضاف الأيام للاثنين لحالها بعد الدفع.</p>
         <div class="setrow"><div class="setl"><b>البرنامج شغّال</b><small>لو وقّفته يختفي رابط الدعوة من الموقع، واللي ما اشتركوا للحين ما ياخذون شي.</small></div>
           <button type="button" class="sw${F.on ? ' on' : ''}" id="rf-on" role="switch" aria-checked="${!!F.on}" aria-label="«ادعُ صديقك»"><span></span></button></div>
-        <div class="setrow"><div class="setl"><b>خصم الصديق</b><small>ينطبق في سلة على أول اشتراك له، فوق سعر العرض الحالي.</small></div>
-          <label class="setv"><select id="rf-disc" aria-label="خصم الصديق">${[0, 5, 10, 15, 20].concat([0, 5, 10, 15, 20].includes(F.disc) ? [] : [F.disc]).map(optX).join('')}</select></label></div>
-        <div class="setrow"><div class="setl"><b>منتج «التدريب» المخفي</b><small>رابط نسخة مخفية من منتج التدريب في سلة${px ? `، سعرها ${px[0]} ريال` : ''}.</small></div>
-          <label class="setv"><input id="rf-u1" type="url" dir="ltr" maxlength="400" value="${esc(F.u1 || '')}" placeholder="https://" aria-label="رابط منتج التدريب المخفي"></label></div>
-        <div class="setrow"><div class="setl"><b>منتج «التأسيس والتدريب» المخفي</b><small>رابط نسخة مخفية من منتج التأسيس والتدريب${px ? `، سعرها ${px[1]} ريال` : ''}.</small>${F.disc && !okU ? '<small class="tgerr">⚠️ بدون رابطي المنتجين المخفيين ما ينطبق الخصم، والصديق ياخذ الأيام بداله.</small>' : ''}</div>
-          <label class="setv"><input id="rf-u2" type="url" dir="ltr" maxlength="400" value="${esc(F.u2 || '')}" placeholder="https://" aria-label="رابط منتج التأسيس والتدريب المخفي"></label></div>
-        ${F.disc ? `<p class="mut setd">لما ينتهي العرض أو يتغيّر سعر باقة، غيّر سعر المنتج المخفي في سلة يصير سعر الباقة ناقص ${F.disc}%، وإلا ما تتفعّل طلباته.</p>` : ''}
-        <div class="setrow"><div class="setl"><b>أيام صاحب الرابط</b><small>تنضاف فوق اشتراكه أول ما يدفع صديقه.</small></div>
-          <label class="setv"><select id="rf-days" aria-label="أيام صاحب الرابط">${[3, 5, 7, 10, 14].concat([3, 5, 7, 10, 14].includes(F.days) ? [] : [F.days]).map(opt).join('')}</select></label></div>
-        <div class="setrow"><div class="setl"><b>أيام للصديق فوق الخصم</b><small>اختياري. بدون خصم ياخذ الصديق نفس أيام صاحب الرابط مثل قبل.</small></div>
-          <label class="setv"><select id="rf-fd" aria-label="أيام الصديق">${[0, 3, 5, 7, 10].concat([0, 3, 5, 7, 10].includes(F.fd) ? [] : [F.fd]).map(optF).join('')}</select></label></div>
-        ${cw.n ? `<p class="rftop tgerr">⚠️ ${cw.n} طلب مدفوع بسعر المنتج المخفي من حساب ما جا من رابط صديق (آخرها ${fmtD(cw.last)}). لو صار كثير احذف المنتج المخفي وسوّ واحد جديد وحط رابطه هنا.</p>` : ''}
-        <div class="setact"><button type="button" class="btn sm" id="rf-save"${same ? ' disabled' : ''}>حفظ</button><span class="mut" id="rf-st">${same ? (R.on ? (R.disc && R.u1 && R.u2 ? `شغّال: خصم ${R.disc}% للصديق${R.fd ? ` و${refDaysAr(R.fd)}` : ''}، و${refDaysAr(R.days)} لصاحب الكود.` : `شغّال: ${refDaysAr(R.days)} مجاناً لكل واحد.`) : 'موقّف.') : 'عندك تغيير ما انحفظ.'}</span></div>
-        <div class="rfk"><div><b>${K.codes || 0}</b><span>رابط انعمل</span></div><div><b>${K.inv || 0}</b><span>دخلوا من رابط</span></div><div><b>${K.paid || 0}</b><span>اشتركوا</span></div><div><b>${Math.round(K.amt || 0)}</b><span>ريال دخلت منهم</span></div><div><b>${K.given || 0}</b><span>يوم انعطى هدية</span></div><div><b>${Math.round(K.disc || 0)}</b><span>ريال خصم للأصدقاء</span></div></div>
+        <div class="setrow"><div class="setl"><b>الهدية لكل واحد</b><small>للصديق ولصاحب الرابط، فوق اشتراكهم.</small></div>
+          <label class="setv"><select id="rf-days" aria-label="أيام الهدية">${[3, 5, 7, 10, 14].concat([3, 5, 7, 10, 14].includes(F.days) ? [] : [F.days]).map(opt).join('')}</select></label></div>
+        <div class="setact"><button type="button" class="btn sm" id="rf-save"${same ? ' disabled' : ''}>حفظ</button><span class="mut" id="rf-st">${same ? (R.on ? `شغّال: ${refDaysAr(R.days)} مجاناً لكل واحد.` : 'موقّف.') : 'عندك تغيير ما انحفظ.'}</span></div>
+        <div class="rfk"><div><b>${K.codes || 0}</b><span>رابط انعمل</span></div><div><b>${K.inv || 0}</b><span>دخلوا من رابط</span></div><div><b>${K.paid || 0}</b><span>اشتركوا</span></div><div><b>${Math.round(K.amt || 0)}</b><span>ريال دخلت منهم</span></div><div><b>${K.given || 0}</b><span>يوم انعطى هدية</span></div></div>
         ${(R.top || []).length ? `<p class="rftop"><b>🏅 أكثر اللي جابوا مشتركين:</b> ${R.top.map(t => `${esc(t.name || t.email.split('@')[0])} (${t.n})`).join('، ')}</p>` : ''}
         ${rows.length ? `<ul class="rfl">${rows.map(row).join('')}</ul>` : '<p class="mut ohempty">ما دخل أحد من رابط دعوة للحين.</p>'}
       </section>`;
@@ -8191,13 +9069,10 @@
     const F = SET.rf; if (!F) return;
     const on = $('#rf-on'); if (on) on.onclick = () => { F.on = F.on ? 0 : 1; repaint(); };
     const dy = $('#rf-days'); if (dy) dy.onchange = e => { F.days = +e.target.value; repaint(); };
-    const fdS = $('#rf-fd'); if (fdS) fdS.onchange = e => { F.fd = +e.target.value; repaint(); };
-    const dx = $('#rf-disc'); if (dx) dx.onchange = e => { F.disc = +e.target.value; repaint(); };
-    ['u1', 'u2'].forEach(k => { const x = $('#rf-' + k); if (x) x.onchange = e => { F[k] = e.target.value.trim(); repaint(); }; });
     const sv = $('#rf-save'); if (sv) sv.onclick = async () => {
       if (!F.on && SET.ref.on && !await QGDlg.confirm('توقّف «ادعُ صديقك»؟\nرابط الدعوة يختفي من الموقع، واللي دخلوا من رابط وما اشتركوا للحين ما ياخذون شي.', { ok: 'إيقاف', danger: true })) return;
       sv.disabled = true;
-      try { SET.ref = await admCall({ op: 'adm_ref_set', on: F.on, days: F.days, fd: F.fd, disc: F.disc, u1: F.u1, u2: F.u2 }); SET.rf = { on: SET.ref.on, days: SET.ref.days, fd: SET.ref.fd || 0, disc: SET.ref.disc || 0, u1: SET.ref.u1 || '', u2: SET.ref.u2 || '' }; await auditReload(); toast('تم الحفظ ✓'); repaint(); }
+      try { SET.ref = await admCall({ op: 'adm_ref_set', on: F.on, days: F.days }); SET.rf = { on: SET.ref.on, days: SET.ref.days }; await auditReload(); toast('تم الحفظ ✓'); repaint(); }
       catch (e) { sv.disabled = false; toast('ما انحفظ: ' + e.message); } };
   }
 
@@ -8308,7 +9183,7 @@ ${n} صف في ${Object.keys(R).length} جدول (حسابه، تقدّمه، ن
     top();
     try { await admLoadStaff(); if (!isOwner()) { location.hash = '#admin'; return; }
       const [c, a, e, ep, rf, tg, wa, dl] = await Promise.all([admCall({ op: 'adm_cfg' }), admCall({ op: 'adm_audit', kind: SET.ak }), admCall({ op: 'adm_errs' }), ownPushEp(), admCall({ op: 'adm_ref' }).catch(() => null), admCall({ op: 'adm_tg' }).catch(() => null), admCall({ op: 'adm_wa' }).catch(() => null), admCall({ op: 'adm_del_list' }).catch(() => null)]);
-      SET.cfg = c; SET.audit = a.rows || []; SET.errs = e.rows || []; SET.ep = ep; SET.life = Object.assign({}, c.life, { types: (c.life.types || []).slice() }); SET.ref = rf; SET.rf = rf ? { on: rf.on, days: rf.days, fd: rf.fd || 0, disc: rf.disc || 0, u1: rf.u1 || '', u2: rf.u2 || '' } : null; SET.tg = tg; SET.wa = wa; SET.del = dl; }
+      SET.cfg = c; SET.audit = a.rows || []; SET.errs = e.rows || []; SET.ep = ep; SET.life = Object.assign({}, c.life, { types: (c.life.types || []).slice() }); SET.ref = rf; SET.rf = rf ? { on: rf.on, days: rf.days } : null; SET.ig = null; SET.tg = tg; SET.wa = wa; SET.del = dl; }
     catch (e) { const a = $('#adm'); if (a) a.innerHTML = `<div class="sum">تعذّر التحميل: ${esc(e.message)}</div>`; return; }
     if (location.hash !== '#admin-settings') return;
     top(); paintSettings();
@@ -8337,6 +9212,7 @@ ${n} صف في ${Object.keys(R).length} جدول (حسابه، تقدّمه، ن
         <div class="setact"><button type="button" class="btn sm" id="lf-save"${same ? ' disabled' : ''}>حفظ</button><span class="mut" id="lf-st">${same ? (sv.on ? `شغّال: ينتهي الاشتراك بعد ${sv.grace ? arDays(sv.grace) + ' من' : ''} نهاية المدة.` : 'الإنهاء التلقائي مطفي: أنت تقرر من «الاشتراكات».') : 'فيه تغييرات ما انحفظت'}</span></div></section>
 
 ${delBox()}
+${igBox()}
 ${refBox()}
 ${tgBox()}
 ${waBox()}
@@ -8380,7 +9256,7 @@ ${waBox()}
       try { for (let i = 0; i < 12; i++) { b.textContent = '⏳ ينسخ…' + (r && r.run && r.run.files ? ' ' + r.run.files + ' ملف' : ''); r = await admCall({ op: 'adm_backup_now' }); if (!r.backup || !r.backup.run) break; }
         SET.cfg = r; ADM.home = null; await auditReload(); toast(r.backup && r.backup.done ? '💾 خلص النسخ الاحتياطي' : 'النسخ بدأ وبيكمل لحاله'); repaint(); }
       catch (e) { toast('تعذّر النسخ: ' + e.message); b.disabled = false; b.textContent = 'انسخ الحين'; } };
-    delBind(repaint, auditReload); refBind(repaint, auditReload); tgBind(repaint, auditReload); waBind(repaint);
+    delBind(repaint, auditReload); igBind(repaint, auditReload); refBind(repaint, auditReload); tgBind(repaint, auditReload); waBind(repaint);
     W.querySelectorAll('[data-ak]').forEach(b => b.onclick = async () => { SET.ak = b.dataset.ak; try { SET.audit = (await admCall({ op: 'adm_audit', kind: SET.ak })).rows || []; } catch (e) {} repaint(); });
     $('#au-q').oninput = e => { SET.aq = e.target.value; const pos = e.target.selectionStart; repaint(); const i = $('#au-q'); i.focus(); i.setSelectionRange(pos, pos); };
     const ec = $('#er-clear'); if (ec) ec.onclick = async () => { if (!await QGDlg.confirm('تمسح سجل الأخطاء؟', { ok: 'مسح', danger: true })) return; try { await admCall({ op: 'adm_err_clear' }); SET.errs = []; ADM.home = null; await auditReload(); toast('انمسح السجل'); repaint(); } catch (e) { toast(e.message); } };
@@ -8388,8 +9264,8 @@ ${waBox()}
 
   // ---------- ⬆️ رفع المقاطع للموقع: المالك (كل المقاطع، في «💳 الاشتراكات») والمدرس (مقاطعه هو، «🎬 مقاطعي») — ملف MP4 لكل مقطع، بالأجزاء مع نسبة التقدّم ----------
   const VUP = { busy: 0, st: {}, miss: [], open: 0 };   // st[ملف] = {p: 0..1, err} · miss = ملفات ما عرفنا مقطعها من اسمها · open = صندوق المالك مفتوح
-  // المجموعات بالترتيب: سلمان الفرج — تأسيس الكمي (مهارات الوحدة 0 ss + الدروس sf) · تدريب الكمي q · تدريب اللفظي v | عبدالله الشمراني — تأسيس اللفظي af · التدريب على النماذج at
-  const VUP_G = { ss: '🧱 سلمان الفرج · التأسيس: الوحدة 0 (مهارات قبل التأسيس)', sf: '🧱 سلمان الفرج · التأسيس (قواعد الكمي)', q: '📐 سلمان الفرج · تدريب الكمي', v: '📖 سلمان الفرج · تدريب اللفظي', af: '🧱 عبدالله الشمراني · التأسيس', at: '🏋️ عبدالله الشمراني · التدريب (النماذج)',
+  // المجموعات بالترتيب: سلمان الفرج — تأسيس الكمي (مهارات الوحدة 0 ss + الدروس sf) · تدريب الكمي q · تدريب اللفظي v
+  const VUP_G = { ss: '🧱 سلمان الفرج · التأسيس: الوحدة 0 (مهارات قبل التأسيس)', sf: '🧱 سلمان الفرج · التأسيس (قواعد الكمي)', q: '📐 سلمان الفرج · تدريب الكمي', v: '📖 سلمان الفرج · تدريب اللفظي', af: '🗄 مخفي · تأسيس اللفظي', at: '🗄 مخفي · تدريب النماذج',
     ts: '🧱 طلال وايل · تأسيس الكمي: الوحدة 0 (مهارات قبل التأسيس)', tf: '🧱 طلال وايل · تأسيس الكمي (قواعد الكمي)', tb: '🧱 طلال وايل · تأسيس اللفظي', tq: '📐 طلال وايل · تدريب الكمي', tm: '📖 طلال وايل · تدريب اللفظي' };
   const VUP_GT = { ss: '🧱 التأسيس · مهارات قبل التأسيس', sf: '🧱 التأسيس · دروس قواعد الكمي', q: '📐 التدريب · أقسام الكمي', v: '📖 التدريب · نماذج اللفظي', af: '🧱 التأسيس · دروس اللفظي', at: '🏋️ التدريب',
     ts: '🧱 التأسيس · مهارات قبل التأسيس', tf: '🧱 التأسيس · دروس قواعد الكمي', tb: '🧱 التأسيس · دروس اللفظي', tq: '📐 التدريب · أقسام الكمي', tm: '📖 التدريب · نماذج اللفظي' };   // «🎬 مقاطعي» (بدون اسم المدرس)
@@ -8398,12 +9274,12 @@ ${waBox()}
   function vupSlots(V) { const M = (V && V.map) || {}, objs = (V && V.objects) || [];
     return Object.keys(M).map(k => { const f = M[k], o = objs.find(x => x.key === f), m = /^([a-z]+):(\d+)$/.exec(k);
       if (!m || VUP_O[m[1]] == null) return null;
-      const at = m[1] === 'at' ? abdOf(m[2]) : null;   // 🏋️ v136: تدريب عبدالله جزء جزء، وعنوان لكل نموذج
+      const at = m[1] === 'at' ? abdOf(m[2]) : null;   // 🏋️ v136: تدريب النماذج جزء جزء، وعنوان لكل نموذج
       return { k, f, g: m[1], sg: at ? 'at' + at.m : m[1], label: vupLabel(m[1], +m[2]), size: o ? o.size : 0, ord: VUP_O[m[1]] + (at ? +m[2] / 1000 : +m[2]) }; }).filter(Boolean).sort((a, b) => a.ord - b.ord); }
-  // نعرف المقطع من اسم الملف: Lesson 7 (تأسيس الكمي) / Section 3 / Model 7 / Extra Questions… — teach = المدرس في «🎬 مقاطعي»؛ عند المالك «عبدالله/الشمراني» في الاسم = مقاطع عبدالله
+  // نعرف المقطع من اسم الملف: Lesson 7 (تأسيس الكمي) / Section 3 / Model 7 / Extra Questions… — teach = المدرس في «🎬 مقاطعي»
   const VUP_AF = [[/analog|تناظر/, 1], [/sentence|completion|إكمال|اكمال|الجمل/, 2], [/contextual|context|سياق|الخطأ|الخطا/, 3], [/reading|comprehension|استيعاب|المقروء|مقروء/, 4]];
   function vupGuess(name, teach) { const n = name.toLowerCase().replace(/[_\-–|｜⧸/]+/g, ' ');
-    const abd = teach ? teach === 'abdullah' : /shamrani|shmrani|shamrany|الشمراني|عبدالله|abdullah|abdallah/.test(n); let m;
+    let m;
     if (teach ? teach === 'talal' : /talal|طلال|anzi|العنزي/.test(n)) {   // 👨‍🏫 طلال: اسمه في الملف (أو صفحته «مقاطعي») → مقاطعه هو
       m = /(?:skill|مهارة|المهارة)\s*0?(\d)\b/.exec(n); if (m && +m[1] >= 1 && +m[1] <= QR_S.length) return 'talal/s' + m[1].padStart(2, '0') + '.mp4';
       m = /(?:lesson|درس)\s*0?(\d{1,2})\b/.exec(n); if (m && +m[1] >= 1 && +m[1] <= QR_L.length) return 'talal/f' + m[1].padStart(2, '0') + '.mp4';
@@ -8412,40 +9288,401 @@ ${waBox()}
       m = /(?:model|نموذج)\s*0?(\d{1,2})\b/.exec(n); if (m && +m[1] >= 1 && +m[1] <= 14) return 'talal/m' + m[1].padStart(2, '0') + '.mp4';
       for (const [re, i] of VUP_AF) if (re.test(n)) return 'talal/b' + i + '.mp4';
       return ''; }
-    if (abd) {   // 👨‍🏫 عبدالله: «Model 3 Part 2» / «Model 3 - 2» / «النموذج 3 الجزء 2» = تدريبه (v136: جزء جزء) · Analogy… = دروس التأسيس
-      m = /(?:model|نموذج)\s*0?(\d{1,2})\b/.exec(n);
-      if (m && +m[1] >= 1 && +m[1] <= 14) { const pp = /(?:part|جزء|الجزء|p)\s*0?(\d)\b/.exec(n.slice(m.index + m[0].length)) || /^\s+0?(\d)\b/.exec(n.slice(m.index + m[0].length));
-        return pp && abdOf(+m[1] * 10 + +pp[1]) ? 'shamrani/m' + m[1].padStart(2, '0') + '-' + pp[1] + '.mp4' : ''; }
-      for (const [re, i] of VUP_AF) if (re.test(n)) return 'shamrani/f' + i + '.mp4';
-      return ''; }
     if (/(extra|new)\s*(questions?|15)\b|الأسئلة الجديدة|الاسئلة الجديدة|أسئلة جديدة|اسئلة جديدة|(?:model|نموذج)\s*15\b/.test(n)) return 'v/m15.mp4';
     m = /(?:skill|مهارة|المهارة)\s*0?(\d)\b/.exec(n); if (m && +m[1] >= 1 && +m[1] <= QR_S.length) return 'salman/s' + m[1].padStart(2, '0') + '.mp4';   // 🧱 الوحدة 0: Skill 3
     m = /(?:lesson|درس)\s*0?(\d{1,2})\b/.exec(n); if (m && +m[1] >= 1 && +m[1] <= QR_L.length) return 'salman/f' + m[1].padStart(2, '0') + '.mp4';   // 🧱 تأسيس الكمي: Lesson 7
     m = /(?:section|sec|قسم)\s*0?(\d{1,2})\b/.exec(n); if (m && +m[1] >= 1 && +m[1] <= 14) return 'q/s' + m[1].padStart(2, '0') + '.mp4';
     m = /(?:model|نموذج)\s*0?(\d{1,2})\b/.exec(n); if (m && +m[1] >= 1 && +m[1] <= 14) return 'v/m' + m[1].padStart(2, '0') + '.mp4';
-    if (!teach) for (const [re, i] of VUP_AF) if (re.test(n)) return 'shamrani/f' + i + '.mp4';   // المالك: دروس تأسيس اللفظي باسمها (مثل قبل)
+    if (!teach) for (const [re, i] of VUP_AF) if (re.test(n)) return 'talal/b' + i + '.mp4';   // المالك: دروس تأسيس اللفظي باسمها = دروس طلال (v181)
     return ''; }
   const vupMB = b => '<bdi dir="ltr">' + (b >= 1e9 ? (b / 1e9).toFixed(2) + ' GB' : b >= 1e7 ? Math.round(b / 1e6) + ' MB' : (b / 1e6).toFixed(1) + ' MB') + '</bdi>';
   // 👑 مين يرفع مقاطع كل مدرس (حساب واحد لكل مدرس من المشرفين) — يطلع له «🎬 مقاطعي»
   function vupTeachSet(V) {
     const L = V.staff || [], sel = t => `<select data-teach="${t}" aria-label="حساب ${TEACHERS.find(x => x.id === t).name}"><option value="">— محد</option>${L.map(x => `<option value="${esc(x.email)}"${x.teach === t ? ' selected' : ''}>${esc(x.name || x.email.split('@')[0])} · ${esc(x.email)}</option>`).join('')}</select>`;
     return `<div class="vteach"><div><b>👨‍🏫 المدرسين يرفعون مقاطعهم بأنفسهم</b><span class="mut">اختر حساب كل مدرس من المشرفين: يطلع له «🎬 مقاطعي» ويرفع مقاطعه هو بس (التأسيس والتدريب).</span></div>
-      <label><span>سلمان الفرج</span>${sel('salman')}</label><label><span>عبدالله الشمراني</span>${sel('abdullah')}</label><label><span>طلال وايل</span>${sel('talal')}</label></div>`;
+      <label><span>سلمان الفرج</span>${sel('salman')}</label><label><span>طلال وايل</span>${sel('talal')}</label></div>`;
+  }
+  // ---------- 🎬 v175 مونتاج المقاطع (المالك 3 ديسمبر 2026) ----------
+  // طلبه: «مونتاج داخل المقاطع … لو بضيف لقطات لو بحذف لقطة لو بعدل … يكون سهل جداً»، وعن شاشة القص (v173): «صعب جداً اسوي اي مونتاج … وصعب اضيف لقطات».
+  // شاشة كاملة: المشغّل فوق، وتحته المقطع لقطات بالصور على شريط (مثل برامج المونتاج). اضغط لقطة تختارها · ✂️ قسّم عند الخط الأحمر · 🗑 احذف ·
+  // اسحب اللقطة لمكان ثاني (الجوال: ضغطة طويلة) · اسحب طرفيها الصفر تقصّرها · ➕ أضف لقطة من مقطع ثاني في الموقع أو من جهازك · تراجع/إعادة ·
+  // 💾 حفظ = الطلاب يشوفونه على طول. الملفات نفسها ما تتغيّر (الخادم cf-124: adm_vid_cut {v, cut: {seq}} · adm_clip_new / adm_clips / adm_vid_src).
+  const VME = { open: 0, clips: null };
+  const vmR2 = x => Math.round(x * 100) / 100;
+  const vmNiceF = s => { let r = .25; for (const n of [.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600]) if (n <= s) r = n; return r; };
+  const vmNice = s => { for (const n of [.25, .5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600]) if (n >= s) return n; return 7200; };
+  const vmClips = async () => { if (!VME.clips) VME.clips = (await admCall({ op: 'adm_clips' })).clips || []; return VME.clips; };
+  const vmSlotName = key => { const x = vupSlots(ADM.vids).find(y => y.k === key); if (!x) return key; const t = (VUP_G[x.g] || '').split(' · ')[0].replace(/^\S+\s/, ''); return (t ? t + ' · ' : '') + x.label; };
+  // مشغّل مخفي يطلّع صور صغيرة من الملف (الطلب الأحدث أول = اللي على الشاشة الحين)
+  function vmThumber(url, onImg, onMeta) {
+    const v = document.createElement('video'); v.muted = true; v.preload = 'metadata'; v.playsInline = true;
+    let q = [], busy = 0, dead = 0, ready = 0;
+    v.addEventListener('loadedmetadata', () => { ready = 1; if (onMeta) onMeta(v.duration); next(); }, { once: true });
+    v.addEventListener('error', () => { dead = 1; });
+    const next = () => { if (busy || dead || !ready || !q.length) return; const t = q.pop(); busy = 1; let fin = 0;
+      const done = () => { if (fin) return; fin = 1; clearTimeout(to); v.removeEventListener('seeked', done);
+        try { const c = document.createElement('canvas'); c.width = 128; c.height = 72; c.getContext('2d').drawImage(v, 0, 0, 128, 72); onImg(t, c); } catch (e) {}
+        busy = 0; next(); };
+      const to = setTimeout(done, 6000); v.addEventListener('seeked', done);
+      try { v.currentTime = Math.max(0, Math.min(t, (v.duration || t + 1) - .08)); } catch (e) { done(); } };
+    v.src = url;
+    return { want: t => { const i = q.indexOf(t); if (i >= 0) q.splice(i, 1); q.push(t); if (q.length > 48) q.shift(); next(); },
+      kill: () => { dead = 1; q = []; try { v.removeAttribute('src'); v.load(); } catch (e) {} } };
+  }
+  async function vmEdit(k) {
+    if (VME.open) return; const slot = vupSlots(ADM.vids).find(x => x.k === k); if (!slot) return;
+    VME.open = 1; document.body.classList.add('vme-on');
+    const md = document.createElement('div'); md.className = 'vme'; md.setAttribute('role', 'dialog'); md.setAttribute('aria-modal', 'true'); md.setAttribute('aria-labelledby', 'vmeh');
+    const phone = matchMedia('(max-width: 700px)').matches;
+    md.innerHTML = `<header class="vme-top"><h2 id="vmeh"><span aria-hidden="true">🎬</span> مونتاج: <bdi>${esc(slot.label)}</bdi></h2>
+        <span class="vme-st" id="vmest" role="status"></span>
+        <div class="vme-ta"><button type="button" class="vme-ib" id="vmeun" title="تراجع (Ctrl+Z)" aria-label="تراجع"><b aria-hidden="true">↶</b><span>تراجع</span></button>
+          <button type="button" class="vme-ib" id="vmere" title="إعادة (Ctrl+Y)" aria-label="إعادة"><b aria-hidden="true">↷</b><span>إعادة</span></button>
+          <button type="button" class="btn sm gold vme-sv" id="vmesv" disabled>💾 حفظ</button><button type="button" class="vme-x" id="vmex" title="إغلاق" aria-label="إغلاق">✕</button></div></header>
+      <div class="vme-pv"><div class="vme-vb"><video id="vmev" playsinline preload="auto" disablepictureinpicture></video>
+        <button type="button" class="vme-big" id="vmebig" aria-label="تشغيل">▶</button><div class="vme-wait" id="vmewait"><div class="spin"></div></div></div></div>
+      <div class="vme-ctl"><div class="vme-pl"><button type="button" class="vme-pb" id="vmebk" title="رجوع ثانيتين" aria-label="رجوع ثانيتين">⏪</button>
+          <button type="button" class="vme-pb vme-pp" id="vmepl" title="تشغيل وإيقاف (مسطرة المسافة)" aria-label="تشغيل">▶</button>
+          <button type="button" class="vme-pb" id="vmefw" title="تقديم ثانيتين" aria-label="تقديم ثانيتين">⏩</button>
+          <span class="vme-tm" dir="ltr"><b id="vmenow">0:00</b> / <span id="vmedur">0:00</span></span></div>
+        <div class="vme-tools" role="toolbar" aria-label="أدوات المونتاج">
+          <button type="button" class="vme-tb" id="vmesp" title="قسّم اللقطة عند الخط الأحمر (S)"><i aria-hidden="true">✂️</i><span>قسّم هنا</span></button>
+          <button type="button" class="vme-tb" id="vmedl" title="احذف اللقطة المختارة (Delete)"><i aria-hidden="true">🗑</i><span>احذف اللقطة</span></button>
+          <button type="button" class="vme-tb add" id="vmead" title="أضف لقطة عند الخط الأحمر"><i aria-hidden="true">➕</i><span>أضف لقطة</span></button>
+          <button type="button" class="vme-tb" id="vmema" title="أخّر اللقطة المختارة مكان وحد"><i aria-hidden="true">▶</i><span>أخّرها</span></button>
+          <button type="button" class="vme-tb end" id="vmemb" title="قدّم اللقطة المختارة مكان وحد"><i aria-hidden="true">◀</i><span>قدّمها</span></button>
+          <button type="button" class="vme-tb" id="vmeor" title="رجّع المقطع مثل ما انرفع"><i aria-hidden="true">↺</i><span>الأصل</span></button></div>
+        <div class="vme-zm"><button type="button" class="vme-zb" id="vmezo" title="صغّر الشريط" aria-label="صغّر الشريط">−</button><input type="range" id="vmezr" min="0" max="100" value="0" aria-label="تكبير الشريط"><button type="button" class="vme-zb" id="vmezi" title="كبّر الشريط" aria-label="كبّر الشريط">+</button><button type="button" class="vme-zf" id="vmezf" title="المقطع كامل على الشريط">كامل</button></div></div>
+      <p class="vme-info" id="vmeinfo"></p>
+      <div class="vme-tl" id="vmetl" dir="ltr"><canvas class="vme-cv" id="vmecv" aria-hidden="true"></canvas>
+        <div class="vme-sc" id="vmesc"><div class="vme-in" id="vmein"><div class="vme-rz" title="اضغط أو اسحب هنا تروح لأي مكان"></div><div class="vme-trk" id="vmetrk"></div>
+          <div class="vme-ins" id="vmeins" hidden></div><div class="vme-ph" id="vmeph"><span class="vme-pk" title="اسحبه"></span></div></div></div></div>
+      <p class="vme-hint">${phone ? 'اضغط على لقطة تختارها · اضغط عليها مطوّل واسحبها لمكان ثاني · اسحب طرفيها الصفر تقصّرها' : 'اضغط على لقطة تختارها · اسحبها لمكان ثاني · اسحب طرفيها الصفر تقصّرها · <kbd>مسطرة</kbd> تشغيل · <kbd>S</kbd> قسّم · <kbd>Delete</kbd> احذف · <kbd>Ctrl+Z</kbd> تراجع'}</p>`;
+    document.body.appendChild(md);
+    const $m = s => md.querySelector(s), pv = $m('#vmev'), sc = $m('#vmesc'), inn = $m('#vmein'), trk = $m('#vmetrk'), ph = $m('#vmeph'), cv = $m('#vmecv'), tl = $m('#vmetl'),
+      insm = $m('#vmeins'), zr = $m('#vmezr'), nowE = $m('#vmenow'), durE = $m('#vmedur'), stE = $m('#vmest'), infoE = $m('#vmeinfo'), svB = $m('#vmesv');
+    const E = { d: 0, seq: [['', 0, 1]], sel: -1, x: 0, pps: 1, fit: 1, atFit: 1, off: [0], px: [], pw: [], urls: { '': '' }, durs: {}, names: { '': slot.label }, U: [], R: [], saved: '', busy: 0, closed: 0, blobs: [], tr: null, noclk: 0 };
+    const PAD = 16, RH = 24, MINL = .3, MAXPPS = 80;
+    let TH = 60, TW = 107, TOP = RH + 6, DR = null, raf = 0;
+    const total = () => vsLen(E.seq);
+    const css = n => getComputedStyle(md).getPropertyValue(n).trim();
+    const nameOf = s => E.names[s] || (s.startsWith('k:') ? (E.names[s] = vmSlotName(s.slice(2))) : 'لقطة');
+    // ---- الصور الصغيرة: TC['src|t'] = صورة · TT[src] = أوقاتها مرتبة · TB[src] = مشغّلين مخفيين لكل ملف
+    const TC = new Map(), TT = {}, TB = {};
+    const tIns = (A, t) => { let lo = 0, hi = A.length; while (lo < hi) { const m = (lo + hi) >> 1; if (A[m] < t) lo = m + 1; else hi = m; } return lo; };
+    const near = (s, t, w) => { const A = TT[s]; if (!A || !A.length) return null; const i = tIns(A, t); let b = null, bd = 1e9; for (const j of [i - 1, i]) if (j >= 0 && j < A.length && Math.abs(A[j] - t) < bd) { bd = Math.abs(A[j] - t); b = A[j]; } return b != null && bd <= w ? TC.get(s + '|' + b) : null; };
+    const thumbs = s => { if (TB[s] || !E.urls[s]) return TB[s];
+      const on = (t, c) => { const key = s + '|' + t; if (TC.has(key)) return; TC.set(key, c); const A = TT[s] || (TT[s] = []); A.splice(tIns(A, t), 0, t);
+        if (TC.size > 600) { const old = TC.keys().next().value, [os, ot] = [old.slice(0, old.lastIndexOf('|')), +old.slice(old.lastIndexOf('|') + 1)]; TC.delete(old); const B = TT[os]; if (B) { const j = B.indexOf(ot); if (j >= 0) B.splice(j, 1); } }
+        sched(); };
+      const meta = d => { if (d > 0 && isFinite(d) && !E.closed) { E.durs[s] = d; clampSrc(s); } };
+      return (TB[s] = [vmThumber(E.urls[s], on, meta), vmThumber(E.urls[s], on, null)]); };
+    const sched = () => { if (!raf && !E.closed) raf = requestAnimationFrame(draw); };
+    // ---- الرسم: المسطرة (الأوقات) + صور اللقطات على canvas بعرض الشاشة (الشريط نفسه يتمرر فوقها)
+    function draw() {
+      raf = 0; if (E.closed) return;
+      const W = tl.clientWidth, H = tl.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
+      if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+      const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+      const sl = sc.scrollLeft, tot = total(), step = vmNice(80 / E.pps), div = step >= 60 ? 6 : step >= 10 ? 5 : step >= 2 ? 4 : 2, sub = step / div;
+      g.font = '700 11px Tajawal, "Segoe UI", sans-serif'; g.textBaseline = 'top'; const mut = css('--mut') || '#6B7590';
+      for (let n = Math.max(0, Math.floor((sl - PAD) / E.pps / sub)); ; n++) { const t = n * sub, x = PAD + t * E.pps - sl; if (x > W + 4 || t > tot + 1e-6) break;
+        const major = n % div === 0; g.fillStyle = mut; g.globalAlpha = major ? .85 : .4; g.fillRect(Math.round(x), major ? 3 : RH - 9, 1, major ? RH - 6 : 6);
+        if (major && t <= tot - .5 * step || major && n === 0) { g.globalAlpha = .95; g.fillText(vpT(t), x + 4, 4); } }
+      g.globalAlpha = 1;
+      const S = E.seq, bg = css('--line') || '#E1E6F0';
+      for (let i = 0; i < S.length; i++) {
+        const px = E.px[i] - sl, pw = E.pw[i]; if (px + pw < -2) continue; if (px > W + 2) continue;
+        const x0 = Math.max(px + 1.5, 0), x1 = Math.min(px + pw - 1.5, W); if (x1 - x0 < 1) continue;
+        g.save(); g.beginPath(); if (g.roundRect && pw > 14) g.roundRect(px + 1.5, TOP, pw - 3, TH, 7); else g.rect(px + 1.5, TOP, Math.max(1, pw - 3), TH); g.clip(); g.fillStyle = bg; g.fillRect(x0, TOP, x1 - x0, TH);
+        const s = S[i][0], a = S[i][1], b = S[i][2], G = vmNiceF(TW / E.pps), th = thumbs(s), lim = Math.min(b, E.durs[s] || b) - .06;
+        const j0 = Math.max(0, Math.floor((x0 - px) / TW)), j1 = Math.ceil((x1 - px) / TW);
+        for (let j = j0; j < j1; j++) { const tc = a + (j * TW + TW / 2) / E.pps; let q = vmR2(Math.max(a, Math.min(lim, Math.round(tc / G) * G)));
+          const key = s + '|' + q, c = TC.get(key) || near(s, q, G * 6); if (!TC.has(key) && th) th[j & 1].want(q);
+          if (c) g.drawImage(c, px + j * TW, TOP, TW, TH); }
+        g.restore(); }
+    }
+    // ---- الترتيب على الشريط: E.px / E.pw (بكسل) لكل لقطة · وقت سحب طرف البداية: اللقطة تبقى نهايتها مكانها لين يفلت
+    function lay() {
+      TH = trk.clientHeight || TH; TW = Math.round(TH * 16 / 9); TOP = trk.offsetTop || TOP;
+      const S = E.seq, tot = total(), W = Math.max(sc.clientWidth, 200);
+      E.fit = Math.max(.005, (W - PAD * 2) / Math.max(1, tot)); if (E.atFit || E.pps < E.fit) E.pps = E.fit; if (E.pps > MAXPPS) E.pps = MAXPPS; E.atFit = E.pps <= E.fit * 1.001 ? 1 : 0;
+      E.off = []; E.px = []; E.pw = []; let n = 0; const tr = E.tr;
+      S.forEach((p, i) => { E.off.push(n); const L = p[2] - p[1], Lv = tr && tr.i === i && tr.side === 'l' ? tr.L0 : L;
+        E.px.push(PAD + (n + Lv - L) * E.pps); E.pw.push(Math.max(3, L * E.pps)); n += Lv; });
+      inn.style.width = Math.ceil(PAD * 2 + n * E.pps) + 'px';
+      trk.innerHTML = S.map((p, i) => { const L = p[2] - p[1], w = E.pw[i], on = i === E.sel, nm = p[0] ? esc(nameOf(p[0])) : '';
+        return `<div class="vme-p${on ? ' sel' : ''}${p[0] ? ' oth' : ''}" data-i="${i}" style="left:${E.px[i].toFixed(1)}px;width:${w.toFixed(1)}px" title="اللقطة ${i + 1} · ${vpT(L)}${nm ? ' · ' + nm : ''}">`
+          + (w > 44 ? `<span class="vme-lb"><b>${vpT(L)}</b>${nm && w > 120 ? ' · <bdi>' + nm + '</bdi>' : ''}</span>` : '')
+          + (on ? '<span class="vme-h l" data-h="l" title="اسحب: بداية اللقطة"></span><span class="vme-h r" data-h="r" title="اسحب: نهاية اللقطة"></span>' : '') + '</div>'; }).join('');
+      zr.value = String(Math.round(100 * Math.log(E.pps / E.fit) / Math.log(Math.max(1.0001, MAXPPS / E.fit))));
+      head(); tools(); sched();
+    }
+    function head(follow) {
+      const x = PAD + E.x * E.pps; ph.style.transform = `translateX(${x.toFixed(1)}px)`; nowE.textContent = vpT(E.x); durE.textContent = vpT(total());
+      if (follow) { const sl = sc.scrollLeft, W = sc.clientWidth; if (x < sl + 24 || x > sl + W - 36) sc.scrollLeft = Math.max(0, x - W * .3); }
+    }
+    const isOrig = () => E.seq.length === 1 && !E.seq[0][0] && E.seq[0][1] < .05 && E.seq[0][2] > E.d - .05;
+    const outCut = () => isOrig() ? { none: 1 } : { seq: E.seq.map(p => [p[0], vmR2(p[1]), vmR2(p[2])]) };
+    const ckey = () => JSON.stringify(outCut());
+    const at = x => { const S = E.seq; for (let i = 0; i < S.length; i++) { const L = S[i][2] - S[i][1]; if (x < E.off[i] + L - 1e-6 || i === S.length - 1) return i; } return 0; };
+    const inside = () => { const i = at(E.x), p = E.seq[i], u = E.x - E.off[i]; return u > .15 && (p[2] - p[1]) - u > .15 ? i : -1; };
+    function tools() {
+      const dirty = E.d && ckey() !== E.saved, n = E.seq.length, s = E.sel;
+      $m('#vmeun').disabled = !E.U.length; $m('#vmere').disabled = !E.R.length; svB.disabled = !dirty || !!E.busy;
+      $m('#vmesp').disabled = !E.d || inside() < 0; $m('#vmedl').disabled = !E.d || n < 2; $m('#vmemb').disabled = s < 1; $m('#vmema').disabled = s < 0 || s >= n - 1; $m('#vmeor').disabled = !E.d || isOrig();
+      $m('#vmead').disabled = !E.d;
+      stE.textContent = !E.d ? '' : E.busy ? 'نحفظ…' : dirty ? '● عندك تغييرات ما انحفظت' : isOrig() ? 'المقطع الأصلي بدون مونتاج' : '✓ محفوظ: الطلاب يشوفونه كذا';
+      stE.className = 'vme-st' + (dirty ? ' dirty' : E.d ? ' ok' : '');
+      const p = E.seq[s]; infoE.innerHTML = !E.d ? '' : p ? `اللقطة المختارة: <b>${s + 1}</b> من <b>${n}</b> · طولها <b dir="ltr">${vpT(p[2] - p[1])}</b>${p[0] ? ' · من: <bdi>' + esc(nameOf(p[0])) + '</bdi>' : ''}`
+        : `المقطع فيه ${n === 1 ? 'لقطة وحدة' : n === 2 ? 'لقطتين' : '<b>' + n + '</b> ' + (n <= 10 ? 'لقطات' : 'لقطة')} · طوله <b dir="ltr">${vpT(total())}</b>${isOrig() ? '' : ` (الأصلي <b dir="ltr">${vpT(E.d)}</b>)`} · اضغط على لقطة تختارها`;
+    }
+    // ---- المعاينة: نفس مشغّل الطلاب (vGo / vcFix) على نسخة من اللقطات
+    const playing = () => pv._sw ? !!pv._sw.play : !pv.paused;
+    const stop = () => { pv.pause(); if (pv._sw) pv._sw.play = false; };
+    const paintPlay = () => { const on = playing(); $m('#vmepl').textContent = on ? '❚❚' : '▶'; $m('#vmepl').setAttribute('aria-label', on ? 'إيقاف' : 'تشغيل'); $m('#vmebig').hidden = on; };
+    const syncPv = () => { stop(); pv._seq = E.seq.map(p => p.slice()); pv._srcs = E.urls; vGo(pv, Math.min(E.x, Math.max(0, total() - .04))); paintPlay(); };
+    let lp = 0; const loop = () => { if (E.closed) { lp = 0; return; } if (!pv.paused || pv._sw) { vcFix(pv); E.x = vT(pv); head(1); requestAnimationFrame(loop); } else { lp = 0; E.x = vT(pv); head(); tools(); paintPlay(); } };
+    const toggle = () => { if (!E.d) return;
+      if (pv._sw) { pv._sw.play = !pv._sw.play; if (!pv._sw.play) pv.pause(); return paintPlay(); }
+      if (!pv.paused) return pv.pause();
+      if (E.x >= total() - .1) { E.x = 0; vGo(pv, 0); } pv._cutEnd = 0;
+      if (pv._sw) { pv._sw.play = true; paintPlay(); } else { const p = pv.play(); if (p && p.catch) p.catch(() => {}); } };
+    pv.addEventListener('play', () => { paintPlay(); if (!lp) { lp = 1; requestAnimationFrame(loop); } });
+    pv.addEventListener('pause', paintPlay); pv.addEventListener('ended', () => { if (!vsEnd(pv)) paintPlay(); });
+    pv.addEventListener('waiting', () => $m('#vmewait').hidden = false); ['playing', 'canplay', 'seeked'].forEach(t => pv.addEventListener(t, () => { $m('#vmewait').hidden = true; }));
+    pv.addEventListener('error', () => { if (E.d) { $m('#vmewait').hidden = true; toast('تعذّر تشغيل هالجزء من المقطع'); } });
+    const seekTo = x => { E.x = Math.max(0, Math.min(total(), x)); vGo(pv, Math.min(E.x, Math.max(0, total() - .04))); head(); tools(); };
+    const cxOf = e => e.clientX - sc.getBoundingClientRect().left + sc.scrollLeft;
+    const seekCx = cx => seekTo((cx - PAD) / E.pps);
+    // ---- التعديلات (كل وحدة خطوة تراجع)
+    const snap = () => JSON.stringify({ seq: E.seq, sel: E.sel });
+    const push = () => { E.U.push(snap()); if (E.U.length > 200) E.U.shift(); E.R = []; };
+    function commit(xf) { lay(); if (xf) E.x = Math.max(0, Math.min(total(), xf())); syncPv(); head(1); tools(); }
+    const undo = () => { if (!E.U.length) return; E.R.push(snap()); const o = JSON.parse(E.U.pop()); E.seq = o.seq; E.sel = o.sel; commit(() => E.x); };
+    const redo = () => { if (!E.R.length) return; E.U.push(snap()); const o = JSON.parse(E.R.pop()); E.seq = o.seq; E.sel = o.sel; commit(() => E.x); };
+    function split() { if (!E.d) return; const i = inside(); if (i < 0) return toast('حط الخط الأحمر داخل لقطة، على المكان اللي تبي تقسم عنده');
+      const p = E.seq[i], t = vmR2(p[1] + E.x - E.off[i]); push(); E.seq.splice(i, 1, [p[0], p[1], t], [p[0], t, p[2]]); E.sel = i; commit(() => E.x); }
+    function del() { if (!E.d) return; if (E.sel < 0) return toast('اضغط على اللقطة اللي تبي تحذفها أول'); if (E.seq.length < 2) return toast('لازم تبقى لقطة وحدة على الأقل');
+      const i = E.sel, o = E.off[i]; push(); E.seq.splice(i, 1); E.sel = -1; commit(() => o); toast('🗑 انحذفت اللقطة · ترجعها بـ «تراجع»'); }
+    function move(dir) { const i = E.sel, j = i + dir; if (i < 0 || j < 0 || j >= E.seq.length) return; push(); const S = E.seq; [S[i], S[j]] = [S[j], S[i]]; E.sel = j; commit(() => E.off[j]); }
+    function orig() { if (!E.d || isOrig()) return; push(); E.seq = [['', 0, E.d]]; E.sel = -1; commit(() => E.x); toast('↺ رجع المقطع مثل ما انرفع · اضغط «حفظ» لو تبيه كذا للطلاب'); }
+    function insertAt(x, piece) {
+      push(); const S = E.seq, tot = total(); let idx;
+      if (x <= .15) idx = 0; else if (x >= tot - .15) idx = S.length;
+      else { const i = at(x), p = S[i], u = x - E.off[i]; if (u < .15) idx = i; else if (p[2] - p[1] - u < .15) idx = i + 1; else { const t = vmR2(p[1] + u); S.splice(i, 1, [p[0], p[1], t], [p[0], t, p[2]]); idx = i + 1; } }
+      S.splice(idx, 0, piece); E.sel = idx; commit(() => E.off[idx]);
+    }
+    function clampSrc(s) { const d = E.durs[s]; if (!(d > 0)) return; let ch = 0;
+      const nb = vmR2(d); E.seq.forEach(p => { if (p[0] === s && p[2] > nb) { p[2] = nb; ch = 1; } });
+      for (let i = E.seq.length - 1; i >= 0 && E.seq.length > 1; i--) if (E.seq[i][2] - E.seq[i][1] < .05) { E.seq.splice(i, 1); ch = 1; if (E.sel >= E.seq.length) E.sel = -1; }
+      if (ch) commit(() => E.x); }
+    // ---- السحب: طرف اللقطة (قص) · اللقطة نفسها (ترتيب) · المسطرة والخط الأحمر (تنقّل)
+    function trimStart(i, side, e) {
+      const p = E.seq[i]; stop(); E.noclk = 1; try { sc.setPointerCapture(e.pointerId); } catch (x) {}
+      const st = { x0: e.clientX, a0: p[1], b0: p[2], snap: snap(), at: 0 }, max = E.durs[p[0]] || (p[0] ? p[2] : E.d);
+      E.tr = { i, side, L0: p[2] - p[1] }; md.classList.add('vme-trm');
+      const mv = ev => { const dt = (ev.clientX - st.x0) / E.pps;
+        if (side === 'l') p[1] = vmR2(Math.max(0, Math.min(st.a0 + dt, p[2] - MINL))); else p[2] = vmR2(Math.max(p[1] + MINL, Math.min(st.b0 + dt, max)));
+        lay(); const now = Date.now(); if (now - st.at > 90) { st.at = now; pv._seq[i] = p.slice(); vsTo(pv, i, side === 'l' ? p[1] : Math.max(p[1], p[2] - .05), false); } };
+      const up = () => { sc.removeEventListener('pointermove', mv); sc.removeEventListener('pointerup', up); sc.removeEventListener('pointercancel', up); E.tr = null; md.classList.remove('vme-trm'); setTimeout(() => { E.noclk = 0; }, 60);
+        if (p[1] !== st.a0 || p[2] !== st.b0) { E.U.push(st.snap); if (E.U.length > 200) E.U.shift(); E.R = []; }
+        lay(); commit(() => side === 'l' ? E.off[i] : E.off[i] + (p[2] - p[1]) - .05); };
+      sc.addEventListener('pointermove', mv); sc.addEventListener('pointerup', up); sc.addEventListener('pointercancel', up);
+    }
+    function scrub(e) {
+      stop(); E.noclk = 1; try { sc.setPointerCapture(e.pointerId); } catch (x) {} seekCx(cxOf(e));
+      const mv = ev => seekCx(cxOf(ev)), up = () => { sc.removeEventListener('pointermove', mv); sc.removeEventListener('pointerup', up); sc.removeEventListener('pointercancel', up); setTimeout(() => { E.noclk = 0; }, 60); };
+      sc.addEventListener('pointermove', mv); sc.addEventListener('pointerup', up); sc.addEventListener('pointercancel', up);
+    }
+    function dragArm(i, e) {   // الماوس: يبدأ بعد 6 بكسل · اللمس: بعد ضغطة طويلة (والسحب العادي يمرر الشريط)
+      const sx = e.clientX, sy = e.clientY, touch = e.pointerType !== 'mouse'; let on = 0, lt = 0, as = 0;
+      const begin = () => { on = 1; stop(); E.noclk = 1; const gh = document.createElement('div'); gh.className = 'vme-gh'; gh.innerHTML = `<b>${vpT(E.seq[i][2] - E.seq[i][1])}</b>`;
+        const c = TC.get(E.seq[i][0] + '|' + vmR2(E.seq[i][1])) || near(E.seq[i][0], E.seq[i][1], 1e9); if (c) { const k2 = document.createElement('canvas'); k2.width = 128; k2.height = 72; k2.getContext('2d').drawImage(c, 0, 0); gh.prepend(k2); }
+        md.appendChild(gh); DR = { i, idx: i, gh }; md.classList.add('vme-drg'); const pd = trk.querySelector(`[data-i="${i}"]`); if (pd) pd.classList.add('drg'); try { if (touch && navigator.vibrate) navigator.vibrate(12); } catch (x) {} };
+      if (touch) lt = setTimeout(() => { if (!on) begin(); }, 420);
+      const upd = ev => { const r = sc.getBoundingClientRect(); DR.gh.style.left = ev.clientX + 'px'; DR.gh.style.top = (r.top + TOP + TH / 2) + 'px';
+        const cx = ev.clientX - r.left + sc.scrollLeft; let idx = E.seq.length; for (let j = 0; j < E.seq.length; j++) if (cx < E.px[j] + E.pw[j] / 2) { idx = j; break; }
+        DR.idx = idx; const bx = idx < E.seq.length ? E.px[idx] : E.px[idx - 1] + E.pw[idx - 1]; insm.hidden = idx === i || idx === i + 1; insm.style.left = bx + 'px';
+        clearInterval(as); const edge = ev.clientX < r.left + 40 ? -1 : ev.clientX > r.right - 40 ? 1 : 0; if (edge) as = setInterval(() => { sc.scrollLeft += edge * 14; }, 30); };
+      const mv = ev => { if (!on) { if (Math.abs(ev.clientX - sx) > (touch ? 9 : 6) || Math.abs(ev.clientY - sy) > 9) { if (touch) return fin(1); begin(); } else return; } upd(ev); };
+      const fin = cancel => { clearTimeout(lt); clearInterval(as); document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', okf); document.removeEventListener('pointercancel', cf);
+        if (!on) return; const d = DR; DR = null; d.gh.remove(); insm.hidden = true; md.classList.remove('vme-drg'); setTimeout(() => { E.noclk = 0; }, 60);
+        if (!cancel && d.idx !== i && d.idx !== i + 1) { push(); const p = E.seq.splice(i, 1)[0], to = d.idx > i ? d.idx - 1 : d.idx; E.seq.splice(to, 0, p); E.sel = to; commit(() => E.off[to]); } };
+      const okf = () => fin(0), cf = () => fin(1);
+      document.addEventListener('pointermove', mv); document.addEventListener('pointerup', okf); document.addEventListener('pointercancel', cf);
+    }
+    sc.addEventListener('touchmove', e => { if (DR) e.preventDefault(); }, { passive: false }); sc.addEventListener('contextmenu', e => e.preventDefault());
+    sc.addEventListener('pointerdown', e => {
+      if (e.button > 0 || !E.d) return;
+      const h = e.target.closest('[data-h]'), pe = e.target.closest('.vme-p');
+      if (h && pe) { e.preventDefault(); return trimStart(+pe.dataset.i, h.dataset.h, e); }
+      if (e.target.closest('.vme-pk') || e.target.closest('.vme-rz')) { e.preventDefault(); return scrub(e); }
+      if (pe) dragArm(+pe.dataset.i, e);
+    });
+    sc.addEventListener('click', e => {   // ضغطة (بدون سحب): على لقطة = تختارها وتروح للمكان · على الفاضي = تلغي الاختيار
+      if (E.noclk || !E.d || e.target.closest('[data-h], .vme-pk, .vme-rz')) return;
+      const pe = e.target.closest('.vme-p'), i = pe ? +pe.dataset.i : -1; if (E.sel !== i) { E.sel = i; lay(); } seekCx(cxOf(e));
+    });
+    sc.addEventListener('scroll', sched, { passive: true });
+    sc.addEventListener('wheel', e => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); const r = sc.getBoundingClientRect(); zoomTo(E.pps * (e.deltaY < 0 ? 1.25 : .8), e.clientX - r.left); }
+      else if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); sc.scrollLeft += e.deltaY; } }, { passive: false });
+    // ---- التكبير: حول الخط الأحمر (أو مكان الماوس)
+    function zoomTo(pps, ax) {
+      const sl = sc.scrollLeft, W = sc.clientWidth, axv = ax != null ? ax : Math.max(0, Math.min(W, PAD + E.x * E.pps - sl)), t = (sl + axv - PAD) / E.pps;
+      E.atFit = 0; E.pps = Math.max(E.fit, Math.min(MAXPPS, pps)); lay(); sc.scrollLeft = Math.max(0, PAD + t * E.pps - axv); sched(); }
+    zr.oninput = () => zoomTo(E.fit * Math.pow(Math.max(1.0001, MAXPPS / E.fit), +zr.value / 100));
+    $m('#vmezi').onclick = () => zoomTo(E.pps * 1.6); $m('#vmezo').onclick = () => zoomTo(E.pps / 1.6); $m('#vmezf').onclick = () => { E.atFit = 1; lay(); sc.scrollLeft = 0; };
+    // ---- الأزرار
+    $m('#vmepl').onclick = toggle; $m('#vmebig').onclick = toggle; pv.addEventListener('click', toggle);
+    $m('#vmebk').onclick = () => seekTo(E.x - 2); $m('#vmefw').onclick = () => seekTo(E.x + 2);
+    $m('#vmesp').onclick = split; $m('#vmedl').onclick = del; $m('#vmemb').onclick = () => move(-1); $m('#vmema').onclick = () => move(1); $m('#vmeor').onclick = orig;
+    $m('#vmeun').onclick = undo; $m('#vmere').onclick = redo; $m('#vmead').onclick = () => addPanel();
+    async function save() { if (E.busy || !E.d || ckey() === E.saved) return; E.busy = 1; tools();
+      try { const r = await admCall({ op: 'adm_vid_cut', v: k, cut: outCut() }); if (E.closed) return; E.saved = ckey(); const C = (ADM.vids.cuts = ADM.vids.cuts || {}); C[k] = { cut: r.cut || null, prev: r.prev ? 1 : 0, at: Date.now() }; vupRepaint();
+        toast(isOrig() ? '✓ انحفظ: الطلاب يشوفون المقطع الأصلي' : '✓ انحفظ: الطلاب يشوفون المقطع بعد المونتاج من الحين'); }
+      catch (e) { toast('ما انحفظ: ' + e.message); } finally { E.busy = 0; if (!E.closed) tools(); } }
+    svB.onclick = save;
+    async function close() { if (E.busy) return; if (E.d && ckey() !== E.saved && !(await QGDlg.confirm('تطلع بدون حفظ؟\nالتعديلات اللي ما انحفظت بتروح.', { ok: 'اطلع بدون حفظ', danger: true }))) return;
+      E.closed = 1; cancelAnimationFrame(raf); document.removeEventListener('keydown', kd); window.removeEventListener('resize', rs); window.removeEventListener('beforeunload', bu); Object.values(TB).forEach(a => a.forEach(t => t.kill()));
+      vsKill(pv); pv._sw = null; try { pv.pause(); pv.removeAttribute('src'); pv.load(); } catch (e) {} E.blobs.forEach(u => URL.revokeObjectURL(u)); md.remove(); document.body.classList.remove('vme-on'); VME.open = 0; }
+    $m('#vmex').onclick = close;
+    const bu = e => { if (!E.closed && E.d && ckey() !== E.saved) { e.preventDefault(); e.returnValue = ''; } }; window.addEventListener('beforeunload', bu);
+    const kd = e => {
+      if (E.closed || document.querySelector('.qgdlg') || md.querySelector('.vme-ad')) return;
+      const t = e.target, tag = (t && t.tagName) || ''; if (t && (t.isContentEditable || tag === 'INPUT' && t.type !== 'range' || tag === 'TEXTAREA' || tag === 'SELECT')) return;
+      const c = e.code || '', mod = e.ctrlKey || e.metaKey;
+      if (mod && c === 'KeyZ') { e.preventDefault(); return e.shiftKey ? redo() : undo(); }
+      if (mod && c === 'KeyY') { e.preventDefault(); return redo(); }
+      if (mod && c === 'KeyS') { e.preventDefault(); return save(); }
+      if (mod || e.altKey) return;
+      if (c === 'Space' || c === 'KeyK') { e.preventDefault(); toggle(); }
+      else if (c === 'KeyS' || c === 'KeyB') { e.preventDefault(); split(); }
+      else if (c === 'Delete' || c === 'Backspace') { e.preventDefault(); del(); }
+      else if (c === 'ArrowLeft' || c === 'ArrowRight') { e.preventDefault(); seekTo(E.x + (c === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 5 : 1)); head(1); }
+      else if (c === 'Comma' || c === 'Period') { e.preventDefault(); seekTo(E.x + (c === 'Comma' ? -.1 : .1)); }
+      else if (c === 'Home' || c === 'End') { e.preventDefault(); seekTo(c === 'Home' ? 0 : total()); head(1); }
+      else if (c === 'Equal' || c === 'NumpadAdd') { e.preventDefault(); zoomTo(E.pps * 1.6); }
+      else if (c === 'Minus' || c === 'NumpadSubtract') { e.preventDefault(); zoomTo(E.pps / 1.6); }
+      else if (c === 'Escape') { e.preventDefault(); if (E.sel >= 0) { E.sel = -1; lay(); } else close(); }
+    };
+    document.addEventListener('keydown', kd);
+    const rs = () => { if (!E.closed && E.d) lay(); }; window.addEventListener('resize', rs);
+    // ---- ➕ أضف لقطة: من جهازك (ترتفع للموقع) · من مقاطع الموقع (تختار البداية والنهاية) · من لقطاتك اللي رفعتها قبل
+    function addPanel() {
+      if (!E.d) return; stop(); const x0 = E.x;
+      const P = document.createElement('div'); P.className = 'vme-ad';
+      P.innerHTML = `<div class="vme-am" role="dialog" aria-modal="true" aria-labelledby="vmeah"><div class="vme-amh"><h3 id="vmeah">➕ أضف لقطة</h3><button type="button" class="vme-x" data-x aria-label="إغلاق">✕</button></div>
+        <p class="mut vme-amp">تنضاف عند الخط الأحمر <b dir="ltr">${vpT(x0)}</b></p><div class="vme-amb"></div></div>`;
+      md.appendChild(P); const B = P.querySelector('.vme-amb'); let shut = 0, upBusy = 0;
+      const stopV = () => P.querySelectorAll('video').forEach(v => { try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {} });
+      const done = async () => { if (upBusy && !(await QGDlg.confirm('الرفع ما خلص. توقفه؟', { ok: 'وقّف الرفع', danger: true }))) return; shut = 1; stopV(); P.remove(); document.removeEventListener('keydown', ek, true); };
+      const ek = e => { if (e.key === 'Escape' && !document.querySelector('.qgdlg')) { e.preventDefault(); e.stopPropagation(); done(); } }; document.addEventListener('keydown', ek, true);
+      P.querySelector('[data-x]').onclick = done; P.addEventListener('click', e => { if (e.target === P) done(); });
+      const mb = b => b >= 1e9 ? (b / 1e9).toFixed(2) + ' GB' : Math.max(.1, b / 1e6).toFixed(b >= 1e7 ? 0 : 1) + ' MB';
+      const home = async () => {
+        stopV(); B.innerHTML = `<div class="vme-ao"><label class="vme-ac"><input type="file" accept="video/mp4,video/quicktime,.mp4,.m4v,.mov" hidden><span class="i" aria-hidden="true">⬆️</span><b>ارفع من جهازك</b><small>مقطع فيديو (MP4) من كمبيوترك أو جوالك</small></label>
+          <button type="button" class="vme-ac" data-site><span class="i" aria-hidden="true">🎬</span><b>من مقاطع الموقع</b><small>خذ جزء من أي مقطع مرفوع</small></button></div>
+          <h4 class="vme-ah">لقطاتك اللي رفعتها قبل</h4><div class="vme-cl"><div class="spin"></div></div>`;
+        B.querySelector('input[type=file]').onchange = ev => { const f = ev.target.files[0]; if (f) upload(f); };
+        B.querySelector('[data-site]').onclick = site;
+        let L = null; try { L = await vmClips(); } catch (e) {} if (shut || !B.querySelector('.vme-cl')) return;
+        const cl = B.querySelector('.vme-cl');
+        cl.innerHTML = !L ? '<p class="mut">تعذّر تحميل لقطاتك.</p>' : !L.length ? '<p class="mut">ما رفعت لقطات للحين. اللي ترفعه يبقى هنا وتقدر تحطه في أي مقطع.</p>'
+          : L.map(c => `<div class="vme-cr"><span class="vme-ci" aria-hidden="true">🎞</span><span class="vme-cn"><b><bdi>${esc(c.name)}</bdi></b><small><span dir="ltr">${vpT(c.dur)}</span> · <span dir="ltr">${mb(c.size)}</span></small></span>
+              <button type="button" class="btn sm" data-add="${c.id}">➕ أضف</button><button type="button" class="vme-cd" data-cdel="${c.id}" title="احذف اللقطة من الموقع" aria-label="احذف اللقطة">🗑</button></div>`).join('');
+        cl.querySelectorAll('[data-add]').forEach(b => b.onclick = async () => { const c = L.find(z => z.id === b.dataset.add), s = 'c:' + c.id; b.disabled = true;
+          try { if (!E.urls[s]) E.urls[s] = (await admCall({ op: 'adm_vid_src', s })).url; } catch (e) { b.disabled = false; return toast('تعذّر: ' + e.message); }
+          E.names[s] = c.name; E.durs[s] = c.dur; await done(); insertAt(x0, [s, 0, vmR2(c.dur)]); toast('✓ انضافت اللقطة · تقدر تقصّرها من طرفيها'); });
+        cl.querySelectorAll('[data-cdel]').forEach(b => b.onclick = async () => { if (E.seq.some(p => p[0] === 'c:' + b.dataset.cdel)) return toast('اللقطة هذي داخل المونتاج الحين. احذفها من الشريط أول.');
+          if (!(await QGDlg.confirm('تحذف اللقطة هذي من الموقع؟', { ok: 'احذف', danger: true }))) return;
+          try { const r = await admCall({ op: 'adm_clip_del', id: b.dataset.cdel }); VME.clips = r.clips || []; home(); } catch (e) { toast(e.message); } });
+      };
+      const site = () => {
+        stopV(); const S = vupSlots(ADM.vids).filter(x => x.size);
+        B.innerHTML = `<div class="vme-sl"><input type="search" class="vme-sq" placeholder="ابحث باسم المقطع…" aria-label="ابحث باسم المقطع"><div class="vme-sli"></div></div><div class="acts"><button type="button" class="btn ghost" data-back>رجوع</button></div>`;
+        const box = B.querySelector('.vme-sli'), q = B.querySelector('.vme-sq');
+        const paint = () => { const w = q.value.trim(); let g = '', h = '';
+          S.filter(x => !w || (x.label + ' ' + (VUP_G[x.g] || '')).includes(w)).forEach(x => { const gn = VUP_G[x.g] || ''; if (gn !== g) { g = gn; h += `<h5>${esc(gn)}</h5>`; }
+            h += `<button type="button" class="vme-si${x.k === k ? ' me' : ''}" data-k="${x.k}"><bdi>${esc(x.label)}</bdi>${x.k === k ? ' <small>(هذا المقطع)</small>' : ''}</button>`; });
+          box.innerHTML = h || '<p class="mut">ما لقيت مقطع بهالاسم.</p>';
+          box.querySelectorAll('[data-k]').forEach(b => b.onclick = () => pick(b.dataset.k)); };
+        q.oninput = paint; paint(); B.querySelector('[data-back]').onclick = home; setTimeout(() => q.focus(), 50);
+      };
+      const pick = async key => {
+        const s = key === k ? '' : 'k:' + key; B.innerHTML = '<div class="vme-cl"><div class="spin"></div></div>';
+        try { if (!E.urls[s]) E.urls[s] = (await admCall({ op: 'adm_vid_src', s })).url; } catch (e) { if (!shut) { toast('تعذّر فتح المقطع: ' + e.message); site(); } return; }
+        if (shut) return; if (s) E.names[s] = vmSlotName(key);
+        B.innerHTML = `<div class="vme-rp"><p class="vme-rpt"><b><bdi>${esc(s ? nameOf(s) : slot.label)}</bdi></b></p><div class="vme-rpvb"><video class="vme-rpv" controls playsinline preload="auto" controlslist="nodownload"></video></div>
+          <div class="vme-rpb" dir="ltr" title="اضغط تروح لهالمكان"><div class="vme-rpr"></div><div class="vme-rpn"></div></div>
+          <div class="vme-rpa"><button type="button" class="btn sm ghost" data-r="a">⏮ تبدأ من هنا</button><span class="vme-rpl"></span><button type="button" class="btn sm ghost" data-r="b">تنتهي هنا ⏭</button></div>
+          <p class="mut vme-rph">شغّل المقطع، ولما توصل للمكان اللي تبيه اضغط «تبدأ من هنا»، وبعدها «تنتهي هنا».</p>
+          <div class="acts"><button type="button" class="btn gold" data-ok disabled>➕ أضفها</button><button type="button" class="btn ghost" data-back>رجوع</button></div></div>`;
+        const v = B.querySelector('video'), bar = B.querySelector('.vme-rpb'), R = { a: 0, b: 0, d: 0 };
+        const pc = t => (R.d ? Math.max(0, Math.min(100, t * 100 / R.d)) : 0) + '%';
+        const rp = () => { const r0 = B.querySelector('.vme-rpr'); if (!r0) return; r0.style.left = pc(R.a); r0.style.width = (parseFloat(pc(R.b)) - parseFloat(pc(R.a))) + '%'; B.querySelector('.vme-rpn').style.left = pc(v.currentTime || 0);
+          B.querySelector('.vme-rpl').innerHTML = `من <b dir="ltr">${vpT(R.a)}</b> لين <b dir="ltr">${vpT(R.b)}</b> · طولها <b dir="ltr">${vpT(R.b - R.a)}</b>`; B.querySelector('[data-ok]').disabled = !(R.b - R.a >= MINL); };
+        v.onloadedmetadata = () => { R.d = v.duration; R.b = R.d; E.durs[s] = R.d; rp(); }; v.ontimeupdate = rp; v.onseeked = rp;
+        bar.onclick = e => { const r = bar.getBoundingClientRect(); if (R.d) { v.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * R.d; rp(); } };
+        B.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const t = v.currentTime || 0;
+          if (b.dataset.r === 'a') { R.a = t; if (R.b - R.a < MINL) R.b = R.d; } else { if (t - R.a < MINL) return toast('النهاية لازم تكون بعد البداية'); R.b = t; } rp(); });
+        B.querySelector('[data-back]').onclick = site;
+        B.querySelector('[data-ok]').onclick = async () => { const piece = [s, vmR2(R.a), vmR2(Math.min(R.b, R.d))]; await done(); insertAt(x0, piece); toast('✓ انضافت اللقطة'); };
+        v.src = E.urls[s];
+      };
+      const upload = async f => {
+        if (!/\.(mp4|m4v|mov)$/i.test(f.name) && !/^video\/(mp4|quicktime|x-m4v)$/.test(f.type)) return toast('الملف لازم يكون فيديو MP4 أو MOV');
+        if (f.size > 5e9) return toast('الملف أكبر من 5 قيقا');
+        B.innerHTML = `<div class="vme-up"><p><b><bdi>${esc(f.name)}</bdi></b> <small dir="ltr">${mb(f.size)}</small></p><div class="vme-upb"><i></i></div><p class="mut vme-upt">نقرأ الملف…</p></div>`;
+        const url = URL.createObjectURL(f); E.blobs.push(url);
+        const d = await new Promise(res => { const t = document.createElement('video'); t.preload = 'metadata'; t.muted = true; const to = setTimeout(() => res(0), 20000);
+          t.onloadedmetadata = () => { clearTimeout(to); res(t.duration); }; t.onerror = () => { clearTimeout(to); res(0); }; t.src = url; });
+        if (shut) return; const tx = B.querySelector('.vme-upt'), bar = B.querySelector('.vme-upb i');
+        const fail = m => { upBusy = 0; tx.textContent = m; tx.classList.add('bad'); B.insertAdjacentHTML('beforeend', '<div class="acts"><button type="button" class="btn ghost" data-back>رجوع</button></div>'); B.querySelector('[data-back]').onclick = home; };
+        if (!(d > 0) || !isFinite(d)) return fail('الملف هذا ما يشتغل في المتصفح. صدّره فيديو MP4 وارفعه.');
+        const name = f.name.replace(/\.[^.]+$/, '').slice(0, 120); let c;
+        try { c = await admCall({ op: 'adm_clip_new', name, size: f.size, dur: d }); } catch (e) { return fail('ما قدرنا نبدأ الرفع: ' + e.message); }
+        upBusy = 1; tx.textContent = 'يرتفع… 0% · خلّ الصفحة مفتوحة';
+        try { await vupFile(f, c.key, p => { if (shut) return; bar.style.width = Math.round(p * 100) + '%'; tx.textContent = 'يرتفع… ' + Math.round(p * 100) + '% · خلّ الصفحة مفتوحة'; }, 1); }
+        catch (e) { return shut ? null : fail('ما ارتفع: ' + e.message); }
+        upBusy = 0; if (shut) return; const s = 'c:' + c.id; E.urls[s] = url; E.durs[s] = d; E.names[s] = name; VME.clips = null;
+        await done(); insertAt(x0, [s, 0, vmR2(d)]); toast('✓ ارتفعت اللقطة وانضافت · تقدر تقصّرها من طرفيها');
+      };
+      home();
+    }
+    // ---- التحميل: رابط المقطع + المونتاج المحفوظ (أو القص القديم) + أسماء اللقطات المرفوعة
+    tools(); let r = null;
+    try { [r] = await Promise.all([api({ op: 'vid_url', session: auth.session, v: k }), vmClips().catch(() => null)]); } catch (e) { r = null; }
+    if (E.closed) return;
+    if (!r || !r.ok) { $m('#vmewait').hidden = true; stE.textContent = 'تعذّر تحميل المقطع: ' + ((r && r.msg) || 'تأكد من النت'); return; }
+    E.urls = Object.assign({}, r.src || {}, { '': r.url }); (VME.clips || []).forEach(c => { E.names['c:' + c.id] = c.name; E.durs['c:' + c.id] = c.dur; });
+    pv._seq = null; pv._srcs = E.urls; pv._cur = ''; pv._pi = 0;
+    pv.addEventListener('loadedmetadata', function first() {
+      pv.removeEventListener('loadedmetadata', first); if (E.closed) return;
+      const d = pv.duration; E.d = d; E.durs[''] = d; const c = r.cut; let S = null, lost = 0;
+      if (c && Array.isArray(c.seq)) { S = c.seq.map(p => [String(p[0] || ''), +p[1], +p[2]]); const n0 = S.length; S = S.filter(p => E.urls[p[0]] && p[2] - p[1] > .05); lost = n0 - S.length; }
+      else if (c) { const K = vcKeep(c, d); S = K ? K.map(([a, b]) => ['', vmR2(a), vmR2(b)]) : null; }
+      E.seq = S && S.length ? S : [['', 0, vmR2(d)]]; E.seq.forEach(p => { if (!p[0] && p[2] > d) p[2] = vmR2(d); });
+      E.saved = lost ? '-' : ckey(); E.x = 0; E.atFit = 1; $m('#vmewait').hidden = true; lay(); syncPv();
+      if (lost) toast('فيه ' + lost + ' لقطة من ملفات انحذفت، شلتها. اضغط «حفظ» عشان يتعدّل للطلاب.');
+    });
+    pv.src = E.urls['']; pv.load();
   }
   function vupHtml(V, mine) {
     if (!V || !V.map) return '';
     const S = vupSlots(V), up = S.filter(x => x.size).length, G = mine ? VUP_GT : VUP_G;
-    const cell = x => { const st = VUP.st[x.f] || {}, run = st.p != null && st.p < 1 && !st.err;
+    const CU = (!mine && V.cuts) || {};   // 🎬 المونتاج
+    const cell = x => { const st = VUP.st[x.f] || {}, run = st.p != null && st.p < 1 && !st.err, cu = CU[x.k] && CU[x.k].cut;
       return `<div class="vslot${x.size ? ' ok' : ''}${run ? ' run' : ''}${st.err ? ' bad' : ''}" data-f="${x.f}"><b title="${esc(x.label)}">${x.label}</b>
-        <small>${st.err ? '⚠️ ' + esc(st.err) : run ? 'يرتفع… ' + Math.round(st.p * 100) + '%' : x.size ? '✓ ' + vupMB(x.size) : 'ناقص'}</small>
+        <small>${st.err ? '⚠️ ' + esc(st.err) : run ? 'يرتفع… ' + Math.round(st.p * 100) + '%' : x.size ? '✓ ' + vupMB(x.size) : 'ناقص'}${!mine && x.size && !run ? ` <button type="button" class="vcutb${cu ? ' on' : ''}" data-cut="${x.k}" title="مونتاج المقطع: قسّم واحذف ورتّب وأضف لقطات">🎬 ${cu ? 'فيه مونتاج' : 'مونتاج'}</button>` : ''}</small>
         <i class="pg" aria-hidden="true"><span style="width:${run ? Math.round(st.p * 100) : x.size ? 100 : 0}%"></span></i>
         <label class="vfile" title="${x.size ? 'استبدل الملف' : 'اختر ملف المقطع'}">${x.size ? 'تغيير' : 'اختر'}<input type="file" accept="video/mp4,.mp4" hidden data-one="${x.f}"${VUP.busy ? ' disabled' : ''}></label></div>`; };
     const bar = `<div class="vupbar"><label class="btn sm${VUP.busy ? ' dis' : ''}">📁 اختر عدة ملفات<input type="file" accept="video/mp4,.mp4" multiple hidden id="vupmany"${VUP.busy ? ' disabled' : ''}></label><span class="mut${VUP.miss.length && !VUP.busy ? ' vmiss' : ''}" id="vupst">${VUP.busy ? 'جاري الرفع…' : VUP.miss.length ? '⚠️ ما عرفت مقطع: ' + esc(VUP.miss.slice(0, 3).join('، ')) + (VUP.miss.length > 3 ? '…' : '') + '. ارفعه من زر «اختر» حق مقطعه.' : ''}</span></div>`;
-    const gh = x => G[x.g] + (x.sg !== x.g ? ' · النموذج ' + x.sg.slice(2) : '');   // 🏋️ تدريب عبدالله: عنوان لكل نموذج
+    const gh = x => G[x.g] + (x.sg !== x.g ? ' · النموذج ' + x.sg.slice(2) : '');   // 🏋️ تدريب النماذج: عنوان لكل نموذج
     const grid = `<div class="vupgrid">${S.map((x, i) => (i === 0 || S[i - 1].sg !== x.sg ? `<h4 class="vgh">${gh(x)} <small><bdi>${S.filter(y => y.sg === x.sg && y.size).length}/${S.filter(y => y.sg === x.sg).length}</bdi></small></h4>` : '') + cell(x)).join('')}</div>`;
     if (mine) return `<section class="vup mine"><p class="mut">اختر ملفات مقاطعك (MP4)، ونعرف كل ملف من اسمه (${mine === 'salman' ? 'Lesson 3، Section 7، Model 2…' : mine === 'abdullah' ? 'Analogy، Reading، Model 5 Part 2…' : 'Analogy، Reading، Model 5…'})، أو اختر لكل مقطع ملفه. المقطع يطلع للطلاب أول ما يخلص رفعه، فخلّ الصفحة مفتوحة لين يخلص.</p>${bar}${grid}</section>`;
     return `<details class="vup" open><summary>⬆️ رفع المقاطع للموقع <small><bdi>${up}/${S.length}</bdi></small></summary>${vupTeachSet(V)}
-      <p class="mut">اختر ملفات المقاطع (MP4) من جهازك، ونعرف كل ملف من اسمه (Lesson 3 = تأسيس الكمي، Section 3، Model 7، Analogy… ومقاطع عبدالله أو طلال لو اسمه في الملف)، أو اختر لكل مقطع ملفه. خلّ الصفحة مفتوحة لين يخلص الرفع.</p>${bar}${grid}</details>`;
+      <p class="mut">اختر ملفات المقاطع (MP4) من جهازك، ونعرف كل ملف من اسمه (Lesson 3 = تأسيس الكمي، Section 3، Model 7، Analogy… ومقاطع طلال لو اسمه في الملف)، أو اختر لكل مقطع ملفه. خلّ الصفحة مفتوحة لين يخلص الرفع.</p>${bar}${grid}</details>`;
   }
   function vupBind(W, teach) {
     const V = teach ? MYV : ADM.vids;
@@ -8455,6 +9692,7 @@ ${waBox()}
       L.forEach(f => { const g = vupGuess(f.name, teach); if (g && ok.has(g)) plan.push([f, g]); else miss.push(f.name); });
       VUP.miss = miss; if (!plan.length) { vupRepaint(); if (miss.length) toast('ما عرفت مقطع هالملفات من أسمائها. ارفع كل واحد من زر «اختر» حق مقطعه.'); return; }
       vupRun(plan, V); };
+    W.querySelectorAll('[data-cut]').forEach(b => b.onclick = () => vmEdit(b.dataset.cut));   // 🎬 v175 المونتاج
     W.querySelectorAll('[data-one]').forEach(i => i.onchange = () => { if (i.files[0]) { VUP.miss = []; vupRun([[i.files[0], i.dataset.one]], V); } });
     W.querySelectorAll('select[data-teach]').forEach(sel => sel.onchange = async () => {   // 👑 حساب المدرس
       sel.disabled = true;
@@ -8513,7 +9751,7 @@ ${waBox()}
     cmrPaint(own);
     if (CMR.w !== w) cmrLoad(own);   // غيّر التبويب وهو يحمّل
   }
-  // ---------- 🎬 «مقاطعي»: المدرس (سلمان الفرج · عبدالله الشمراني) يرفع مقاطعه بنفسه — التأسيس والتدريب ----------
+  // ---------- 🎬 «مقاطعي»: المدرس (سلمان الفرج · طلال وايل) يرفع مقاطعه بنفسه — التأسيس والتدريب ----------
   let MYV = null;
   async function renderMyVids() {
     document.title = 'مقاطعي | Q-Guide';
@@ -8530,10 +9768,10 @@ ${waBox()}
       <p>ارفع مقطع كل درس أو قسم أو نموذج، ويطلع للطلاب في صفحتك أول ما يخلص رفعه. انرفع <bdi>${up}</bdi> من <bdi>${S.length}</bdi> · <a class="lnk2" href="${t.href}">👨‍🏫 صفحتي عند الطلاب</a></p></div></div>${cmrHtml(0)}${vupHtml(MYV, MYV.teach)}`;
     vupBind(W, MYV.teach); cmrBind(0); cmrLoad(0);
   }
-  async function vupFile(file, key, onp) {
+  async function vupFile(file, key, onp, any) {   // any = لقطة للمونتاج (MP4 أو MOV)
     const base = window.QG.API.replace(/\/$/, '') + '/vup', H = { 'x-qg-ses': auth.session }, J = Object.assign({ 'content-type': 'application/json' }, H);
     const post = async b => { const r = await (await fetch(base, { method: 'POST', headers: J, body: JSON.stringify(b) })).json(); if (!r.ok) throw new Error(r.msg || r.error || 'تعذّر'); return r; };
-    if (!/\.mp4$/i.test(file.name) && file.type !== 'video/mp4') throw new Error('الملف لازم يكون MP4');
+    if (any ? !(/\.(mp4|m4v|mov)$/i.test(file.name) || /^video\/(mp4|quicktime|x-m4v)$/.test(file.type)) : !/\.mp4$/i.test(file.name) && file.type !== 'video/mp4') throw new Error(any ? 'الملف لازم يكون MP4 أو MOV' : 'الملف لازم يكون MP4');
     const c = await post({ op: 'create', key }), PART = 32 * 1024 * 1024, parts = [];
     try {
       for (let i = 0, n = 1; i < file.size; i += PART, n++) {
@@ -8552,7 +9790,7 @@ ${waBox()}
     document.title = 'إضافة يدوية | Q-Guide';
     const top = () => { app.innerHTML = admTop('members'); bindCtl(); $('#admref').onclick = () => { ADM.members = null; renderMembers(); }; };
     top();
-    try { await admLoadStaff(); if (!isOwner()) { location.hash = '#admin'; return; } if (!ADM.members) ADM.members = (await admCall({ op: 'adm_members_list' })).members; }
+    try { await admLoadStaff(); if (!isOwner()) { location.hash = '#admin'; return; } if (!ADM.members) { const L0 = await admCall({ op: 'adm_members_list' }); ADM.members = L0.members; ADM.mpk = L0.pk || null; } }
     catch (e) { const a = $('#adm'); if (a) a.innerHTML = `<div class="sum">تعذّر التحميل: ${esc(e.message)}</div>`; return; }
     if (location.hash !== '#admin-members') return;
     top(); paintMembers();
@@ -8562,12 +9800,14 @@ ${waBox()}
     try { const r = await admCall({ op: 'adm_members_remove', email }); toast(r.inSheet ? 'تم الحذف — بس الإيميل مسجّل في الشيت فيقدر يدخل منه' : 'تم حذف الاشتراك'); ADM.members = null; return true; } catch (e) { toast(e.message); return false; }
   }
   function paintMembers(res) {
+    // v177 (المالك 5 ديسمبر 2026: «التدريب شهرين وشهر مجاناً والتأسيس 4 شهور وشهرين مجاناً»): المدة من الخادم مع المجاني، والخادم يعطيها كاملة
+    const dA = k => { const x = ADM.mpk && ADM.mpk[k]; return x && x.m ? mArA(x.m) + (x.f ? ' + ' + mArA(x.f) + ' مجاناً' : '') : mArA(PKM[k]); };
     const W = $('#adm'); if (!W) return; const M = ADM.members || []; const q = ADM.mq.trim().toLowerCase();
     const list = M.filter(x => !q || [x.email, x.typed, x.name, x.display].some(v => String(v || '').toLowerCase().includes(q)));
     const st = x => x.banned ? '<span class="rbdg ban">⛔ محظور</span>' : x.ended ? '<span class="rbdg ban">⛔ اشتراكه منتهي</span>' : x.logins ? '<span class="rbdg viewer">✓ دخل الموقع</span>' : '<span class="rbdg wait">لم يدخل بعد</span>';
     const row = x => `<div class="srow"><span class="c-st">${avatarHtml(x.avatar, x.display || x.name || x.email, 40)}<span class="who"><b>${esc(x.display || x.name || x.email.split('@')[0])}</b><small class="ltr">${esc(x.typed || x.email)}</small></span></span>
       <span class="rl">${st(x)}</span>
-      <span class="meta"><small>أضافه ${esc((x.added_by || '').split('@')[0])} · ${fmtD(x.added_at)}</small><small>آخر دخول: <b>${x.lastLogin ? fmtD(x.lastLogin) : '—'}</b></small>${x.inSheet ? '<small>📊 مسجّل في الشيت أيضاً</small>' : ''}</span>
+      <span class="meta"><small>أضافه ${esc((x.added_by || '').split('@')[0])} · ${fmtD(x.added_at)}</small><small>آخر نشاط: <b>${seenT(x) ? fmtD(seenT(x)) : '—'}</b></small>${x.inSheet ? '<small>📊 مسجّل في الشيت أيضاً</small>' : ''}</span>
       <span class="c-act"><button class="btn sm danger" data-mrm="${esc(x.email)}">حذف</button></span></div>`;
     const G = [['restored', '↩️ كان اشتراكهم منتهي ورجع', 'ok'], ['added', '✓ أُضيفوا ويقدرون يدخلون الحين', 'ok'], ['updated', '✎ كانوا مضافين وتحدّث اسمهم', 'ok'], ['exists', 'مضافين من قبل', ''], ['sheet', 'مسجّلين في الشيت أصلاً — ما يحتاجون إضافة', ''], ['staff', 'مشرفين — يدخلون بدون إضافة', ''], ['banned', '⛔ محظورين — فك الحظر من تبويب الطلاب أولاً', 'bad'], ['invalid', 'إيميلات غير صحيحة', 'bad']];
     const resHtml = res ? `<div class="mres">${G.filter(([k]) => res[k] && res[k].length).map(([k, t, c]) => `<div class="${c}"><b>${t} <small>${res[k].length}</small></b><span dir="ltr">${res[k].map(esc).join(' · ')}</span></div>`).join('')}</div>` : '';
@@ -8575,10 +9815,10 @@ ${waBox()}
       <form class="sadd" id="madd" autocomplete="off"><h3>➕ إضافة مشتركين</h3>
         <div class="sgrid"><label class="wide"><span>إيميلات Google — كل إيميل في سطر، وتقدر تكتب اسم الطالب بعد الإيميل</span><textarea id="m_em" rows="5" dir="ltr" spellcheck="false" placeholder="ahmed@gmail.com أحمد محمد&#10;sara@gmail.com"></textarea></label></div>
         <div class="sroles" role="radiogroup" aria-label="نوع اشتراكهم">${[['free', '🎁 مجاني', 'هدية أو استثناء، بدون دفع'], ['bank', '🏦 تحويل بنكي', 'حوّل لك المبلغ على حسابك']].map(([v, b, t]) => `<label class="ropt"><input type="radio" name="m_sub" value="${v}" ${(ADM.msub === 'bank' ? 'bank' : 'free') === v ? 'checked' : ''}><span><b>${b}</b><small>${t}</small></span></label>`).join('')}</div>
-        <div class="sroles" role="radiogroup" aria-label="باقتهم">${[['train', '📦 التدريب · ' + mArA(PKM.train), 'كل شي ما عدا التأسيس'], ['full', '📦 التأسيس والتدريب · ' + mArA(PKM.full), 'كل المحتوى مع دروس التأسيس']].map(([v, b, t]) => `<label class="ropt"><input type="radio" name="m_pkg" value="${v}" ${(ADM.mpkg === 'full' ? 'full' : 'train') === v ? 'checked' : ''}><span><b>${b}</b><small>${t}</small></span></label>`).join('')}</div>
+        <div class="sroles" role="radiogroup" aria-label="باقتهم">${[['train', '📦 التدريب · ' + dA('train'), 'كل شي ما عدا التأسيس'], ['full', '📦 التأسيس الكمي واللفظي + التدريب · ' + dA('full'), 'كل المحتوى مع دروس التأسيس']].map(([v, b, t]) => `<label class="ropt"><input type="radio" name="m_pkg" value="${v}" ${(ADM.mpkg === 'full' ? 'full' : 'train') === v ? 'checked' : ''}><span><b>${b}</b><small>${t}</small></span></label>`).join('')}</div>
         <div class="acts"><button class="btn gold" type="submit" id="m_go" disabled>إضافة</button><span class="mcnt" id="m_cnt"></span></div>
         ${resHtml}
-        <p class="mnote">مدة الاشتراك تبدأ من الحين: شهر لباقة «التدريب» وشهرين لباقة «التأسيس والتدريب»، وتقدر تغيّر الباقة أو التاريخ بعدين من «الاشتراكات». يدخلون الموقع فوراً بنفس إيميل Google، وما يحتاج تضيفهم في الشيت. المذكرة تطلع لهم داخل الموقع (التفاعلية والمحلولة).</p></form>
+        <p class="mnote">مدة الاشتراك تبدأ من الحين: ${dA('train')} لباقة «التدريب والمحاكيات»، و${dA('full')} لباقة «التأسيس الكمي واللفظي + التدريب»، وتقدر تغيّر الباقة أو التاريخ بعدين من «الاشتراكات». يدخلون الموقع فوراً بنفس إيميل Google، وما يحتاج تضيفهم في الشيت. المذكرة تطلع لهم داخل الموقع (التفاعلية والمحلولة).</p></form>
       <h3 class="sh">المضافون من اللوحة <small>${M.length}</small></h3>
       ${M.length > 8 ? `<div class="abar"><input id="mq" type="search" placeholder="ابحث بالاسم أو الإيميل…" value="${esc(ADM.mq)}"></div>` : ''}
       <div class="slist">${list.length ? list.map(row).join('') : `<div class="sempty">${M.length ? 'لا نتائج' : 'ما أضفت أحد بعد — اكتب الإيميلات فوق واضغط «إضافة».'}</div>`}</div></div>`;
@@ -8591,9 +9831,9 @@ ${waBox()}
       e.preventDefault(); const p = parseMembers(ta.value); if (!p.items.length) return;
       go.disabled = true; go.textContent = 'جارٍ الإضافة…';
       const sub = ((W.querySelector('input[name=m_sub]:checked') || {}).value) || 'free'; ADM.msub = sub;
-      const pkg = ((W.querySelector('input[name=m_pkg]:checked') || {}).value) === 'full' ? 'full' : 'train'; ADM.mpkg = pkg;   // 📦 الباقة: التدريب (شهر) أو التأسيس والتدريب (شهرين)
+      const pkg = ((W.querySelector('input[name=m_pkg]:checked') || {}).value) === 'full' ? 'full' : 'train'; ADM.mpkg = pkg;   // 📦 الباقة: التدريب أو التأسيس الكمي واللفظي + التدريب (مدتها مع المجاني من الخادم: dA)
       try { const r = await admCall({ op: 'adm_members_add', items: p.items, sub, pkg });
-        ADM.draft = p.bad.join('\n'); ADM.members = (await admCall({ op: 'adm_members_list' })).members; ADM.list = null; ADM.subs = null;
+        ADM.draft = p.bad.join('\n'); { const L0 = await admCall({ op: 'adm_members_list' }); ADM.members = L0.members; ADM.mpk = L0.pk || null; } ADM.list = null; ADM.subs = null;
         toast(r.added.length ? 'تمت الإضافة ✓' : r.restored && r.restored.length ? '↩️ رجع اشتراكهم ✓' : 'ما فيه إيميلات جديدة'); app.innerHTML = admTop('members'); bindCtl(); $('#admref').onclick = () => { ADM.members = null; renderMembers(); }; paintMembers(r);
       } catch (err) { toast(err.message); upd(); }
     };
@@ -8675,7 +9915,7 @@ ${waBox()}
   const RQ = (a, b, m) => pr(_T`مراجعة الكمي، الأقسام ${rng(a, b)}: أعد حل الأسئلة اللي أخطأت فيها`, [WQ], m);
   const RV = (a, b, m) => pr(_T`مراجعة اللفظي، النماذج ${rng(a, b)}: أعد حل الأسئلة اللي أخطأت فيها`, [WV], m);
   const FINAL = m => [[RQ(1, 7, m), RV(1, 7, m)], [RQ(8, 14, m), RV(8, 14, m)]];   // آخر يومين
-  const taskMin = t => t.k === 'q' || t.k === 'v' ? 60 : t.k === 'r' ? t.m : 0;
+  const taskMin = t => t.k === 'q' || t.k === 'v' ? 60 : t.k === 'r' || t.k === 'f' ? t.m : 0;
   const durLabel = m => { const h = Math.round(m / 30) / 2, w = Math.floor(h), half = h % 1 ? ' ونص' : '';   // i18n:skip
     if (EN) return !h ? 'Rest' : !w ? '≈ 30 min' : '≈ ' + (h % 1 ? h + ' hours' : enN(w, 'hour', 'hours'));
     return !h ? 'راحة' : !w ? '≈ 30 دقيقة' : '≈ ' + (w === 1 ? 'ساعة' : w === 2 ? 'ساعتين' : w + (w <= 10 ? ' ساعات' : ' ساعة')) + half; };   // i18n:skip
@@ -8708,6 +9948,30 @@ ${waBox()}
         d.push({ n: 25, tasks: [pq(13), pv(13)], w: 4 }, { n: 26, tasks: [pq(14), pv(14)], w: 4 });
         FINAL(60).forEach((t, j) => d.push({ n: 27 + j, tasks: t, w: 4 })); return timed(d); } },
   ];
+  // 🧱 خطط التأسيس + التدريب (المالك 29 نوفمبر 2026: «خلها تكون نفس خطط التدريب الخطة المريحة القوية وكذا»): نفس الأسماء الأربعة + التأسيس كامل أول
+  //    كل يوم مكتوب برموز: L تحديد المستوى · sN مهارة · fN درس تأسيس كمي · aN درس تأسيس لفظي · qN قسم · vN نموذج
+  //    R1 مراجعة التأسيس · R2 مراجعة الأخطاء · R3 الاثنين · X راحة · F1/F2 مراجعة آخر يومين · f:1 = خطة فيها تأسيس (مقفلة على باقة التدريب بس)
+  const PFT = { L: () => ({ k: 'f', m: 30, lv: 1, s: _T('تحديد المستوى'), t: _T('اختبار تحديد المستوى: 20 سؤال تعرف منها مستواك'), links: [['#level', _T('🧭 ابدأ الاختبار')]] }),
+    s: i => ({ k: 'f', m: 30, s: qsName(i), t: _T`مهارة ${i}: ${qsName(i)}`, links: [['#watch-ss' + i, _T('🎬 الشرح')]] }),
+    f: i => ({ k: 'f', m: 60, s: qrName(i), t: _T`تأسيس الكمي، الدرس ${i}: ${qrName(i)}`, links: [['#watch-sf' + i, _T('🎬 الشرح')], ['#wb-tq@' + QR_L[i - 1][2], _T('📘 قواعد الدرس')]] }),
+    a: i => ({ k: 'f', m: 60, fq: i, s: PART_AR[i], t: _T`تأسيس اللفظي، الدرس ${i}: ${PART_AR[i]}`, links: [['#watch-af' + i, _T('🎬 الدرس')], ['#fq-' + i, _T('📝 اختبار الدرس')]] }),
+    q: pq, v: pv,
+    R1: () => pr(_T('مراجعة: أعد اختبارات التأسيس اللي ما نجحت فيها، وراجع قواعد دروس هالأسبوع'), [['#wb-tq', _T('📘 مذكرة تأسيس الكمي')]]),
+    R2: () => pr(_T('مراجعة: أعد حل الأسئلة اللي أخطأت فيها هالأسبوع'), [WQ, WV]),
+    R3: () => pr(_T('مراجعة: قواعد دروس التأسيس هالأسبوع، وأعد حل الأسئلة اللي أخطأت فيها'), [['#wb-tq', _T('📘 مذكرة تأسيس الكمي')], WQ, WV]) };
+  function fDays(code, fm) { const d = [];
+    code.split(' ').forEach((c, j) => { const n = j + 1, w = Math.ceil(n / 7);
+      if (c === 'X') d.push({ n, time: _T('راحة'), tasks: [{ k: 'rest', t: _T('يوم راحة: استرجع نشاطك') }], w });
+      else if (c === 'F1' || c === 'F2') d.push({ n, tasks: FINAL(fm)[+c[1] - 1], w });
+      else d.push({ n, w, tasks: c.split('+').map(x => /^R\d$|^L$/.test(x) ? PFT[x]() : PFT[x[0]](+x.slice(1))) }); });
+    return timed(d); }
+  const PFHEAD = F => F ? _T('<h2 style="margin:26px 0 4px">🧱 خطط التأسيس + التدريب</h2><p class="mut" style="margin:0">تبدأ من الأساس: 5 مهارات و24 درس تأسيس كمي و4 دروس تأسيس لفظي، بعدها الأقسام والنماذج.</p>') : _T('<h2 style="margin:20px 0 4px">📘 خطط التدريب</h2><p class="mut" style="margin:0">الأقسام الكمية الـ14 والنماذج اللفظية الـ14 مباشرة.</p>');
+  const PFCONT = _T('5 مهارات · 24 درس تأسيس كمي · 4 دروس تأسيس لفظي · 14 قسم كمي · 14 نموذج لفظي');
+  PLANS.push(
+    { id: 'fstrong', f: 1, name: _T('الخطة القوية مع التأسيس'), days: 14, daily: _T('حوالي 5 ساعات يومياً'), fit: _T('للي اختباره بعد أسبوعين وعنده وقت كامل'), content: PFCONT, rev: 2, build() { return fDays('L+s1+s2+s3+s4+s5+f1+a1 f2+f3+a2+f4+f5 a3+f6+f7+a4+f8 f9+f10+f11+f12+f13 f14+f15+f16+f17+f18 f19+f20+f21+f22+f23 f24+q1+v1+q2 v2+q3+v3+q4+v4 q5+v5+q6+v6+q7 v7+q8+v8+q9+v9 q10+v10+q11+v11+q12 v12+q13+v13+q14+v14 F1 F2', 90); } },
+    { id: 'fintense', f: 1, name: _T('الخطة المكثفة مع التأسيس'), days: 21, daily: _T('حوالي 3 ساعات يومياً'), fit: _T('للي اختباره بعد 3 أسابيع'), content: PFCONT, rev: 2, build() { return fDays('L+s1+s2+s3+s4+s5 f1+a1+f2 f3+a2+f4 f5+a3+f6 f7+a4+f8+f9 f10+f11+f12 f13+f14+f15 f16+f17+f18 f19+f20+f21 f22+f23+f24 q1+v1+q2 v2+q3+v3 q4+v4+q5 v5+q6+v6 q7+v7+q8+v8 q9+v9+q10 v10+q11+v11 q12+v12+q13 v13+q14+v14 F1 F2', 90); } },
+    { id: 'fbalanced', f: 1, name: _T('الخطة المتوازنة مع التأسيس'), days: 45, daily: _T('حوالي ساعتين يومياً · يوم مراجعة ويوم راحة كل أسبوع'), fit: _T('الأنسب لأغلب الطلاب'), content: PFCONT, star: true, rev: 2, build() { return fDays('L+s1+s2+s3 s4+s5+f1 a1+f2 f3+a2 f4+f5 R1 X a3 f6+f7 a4+f8 f9+f10 f11+f12 R1 X f13+f14 f15+f16 f17+f18 f19+f20 f21+f22 R1 X f23 f24+q1 v1+q2 v2+q3 v3+q4 R3 X v4+q5 v5+q6 v6+q7 v7+q8 v8+q9 R2 X v9 q10+v10 q11+v11 q12+v12 q13+v13 R2 X q14+v14 F1 F2', 60); } },
+    { id: 'frelaxed', f: 1, name: _T('الخطة المريحة مع التأسيس'), days: 60, daily: _T('حوالي ساعة ونص يومياً · يوم مراجعة ويوم راحة كل أسبوع'), fit: _T('للي عنده دوام أو مدرسة: شهرين'), content: PFCONT, rev: 2, build() { return fDays('L+s1+s2 s3+s4+s5 f1 a1+f2 f3 R1 X a2 f4+f5 a3 f6+f7 a4 R1 X f8 f9+f10 f11 f12+f13 f14 R1 X f15 f16+f17 f18 f19+f20 f21 R1 X f22+f23 f24 q1 v1+q2 v2 R3 X q3+v3 q4 v4 q5+v5 q6 R2 X v6+q7 v7 q8 v8+q9 v9 R2 X q10+v10 q11 v11 q12+v12 q13 R2 X v13+q14 v14 F1 F2', 60); } });
   const PLAN_LS = 'qg_plan', PSEEN_LS = 'qg_plan_seen';
   function planState() { return lsGet(PLAN_LS, { id: '', done: {} }); }
   const planUp = p => (p && (p.up || p.started)) || 0;
@@ -8721,7 +9985,7 @@ ${waBox()}
     const days = plan.build(), done = st.done || {};
     const start = day0(st.started || Date.now()), end = addDays(start, plan.days - 1), today = day0();
     // المهمة تنعلّم ✓ لحالها: حل القسم كامل · يوم الراحة لما يجي تاريخه · المراجعة يعلّمها الطالب
-    const auto = (d, t) => t.set ? !!progGet(t.set).done : t.k === 'rest' ? addDays(start, d.n - 1) <= today : false;
+    const auto = (d, t) => t.set ? !!progGet(t.set).done : t.lv ? !!lsGet(LVL_LS, null) : t.fq ? ((fqGet()[t.fq] || {}).best || 0) >= FQ_PASS : t.k === 'rest' ? addDays(start, d.n - 1) <= today : false;
     const tDone = (d, i) => !!(done[d.n] && done[d.n][i]) || auto(d, d.tasks[i]);
     const dayDone = d => d.tasks.every((t, i) => tDone(d, i));
     const nDone = days.filter(dayDone).length, cur = days.find(d => !dayDone(d)) || null;
@@ -8803,15 +10067,15 @@ ${waBox()}
     if (!plan) {   // اختيار الخطة
       const today = day0(), endOf = p => addDays(today, p.days - 1);
       let rec = null;
-      if (live) { const fits = PLANS.filter(p => dayDiff(endOf(p), exT) >= 1); rec = fits.length ? fits.reduce((a, b) => b.days > a.days ? b : a) : PLANS[0]; }
+      let frec = null; if (live) { const best = L => { const fits = L.filter(p => dayDiff(endOf(p), exT) >= 1); return fits.length ? fits.reduce((a, b) => b.days > a.days ? b : a) : L[0]; }; rec = best(PLANS.filter(p => !p.f)); frec = best(PLANS.filter(p => p.f)); }
       const dl = live ? dayDiff(now, exT) : 0;
       W.innerHTML = _T`<div class="hero"><div><h1>اختر الخطة اللي تناسب وقتك</h1><p>كل خطة تمشي على مقاطع الشرح (14 كمي و14 لفظي): تشاهد المقطع ثم تحل قسمه هنا في المنصة، وآخر أيامها مراجعة على الأقسام والنماذج كلها. تقدر تغيّر الخطة في أي وقت.</p></div></div>
         <div class="exrow"><span class="exi" aria-hidden="true">🎯</span><div class="ext">${ex ? _T`<b>اختبارك ${fmtDay(exT)}</b><span>${live ? (dl ? _T`باقي ${dLabel(dl)}. علّمنا لك بالنجمة ⭐ الخطة اللي تلحق قبله` : _T('اختبارك اليوم! بالتوفيق')) : _T('الموعد المحفوظ مضى. حدّثه إذا عندك اختبار جديد')}</span>` : _T`<b>متى اختبارك؟</b><span>حدّد الموعد ونعلّم لك الخطة اللي تلحق قبله، ونعرض لك عدّاد تنازلي</span>`}</div><button class="btn sm ${ex ? 'ghost' : ''}" data-exam>${ex ? _T('تعديل الموعد') : _T('حدّد الموعد')}</button></div>
-        <div class="plans">${PLANS.map(p => { const star = rec ? p === rec : !live && p.star; const end = endOf(p); const f = live ? fitInfo(end, exT) : null;
-          return _T`<button class="pcard ${star ? 'star' : ''} ${f && f.c !== 'ok' ? 'late' : ''}" data-p="${p.id}">${star ? `<span class="pstar">⭐ ${rec ? _T('الأنسب لموعد اختبارك') : _T('الأنسب لأغلب الطلاب')}</span>` : ''}<span class="pn">${p.name}</span><span class="pdays">${p.days} يوماً</span><span class="pm">⏱ ${p.daily}</span><span class="pm">🔁 ${p.rev === 1 ? _T('آخر يوم') : _T('آخر يومين')} مراجعة للـ14 قسم والـ14 نموذج</span><span class="pm">🎯 ${p.fit}</span><span class="pm">🏁 تخلص ${fmtDay(end)}</span>${f ? `<span class="pfit ${f.c}">${f.c === 'ok' ? '✓' : '⚠'} ${f.t}</span>` : ''}<span class="btn">ابدأ هذه الخطة</span></button>`; }).join('')}</div>
+        ${[0, 1].map(F => PFHEAD(F) + '<div class="plans">' + PLANS.filter(p => !p.f === !F).map(p => { const R = p.f ? frec : rec, star = R ? p === R : !live && p.star; const end = endOf(p); const f = live ? fitInfo(end, exT) : null;
+          return _T`<button class="pcard ${star ? 'star' : ''} ${f && f.c !== 'ok' ? 'late' : ''}" data-p="${p.id}">${star ? `<span class="pstar">⭐ ${rec ? _T('الأنسب لموعد اختبارك') : _T('الأنسب لأغلب الطلاب')}</span>` : ''}<span class="pn">${p.name}</span><span class="pdays">${p.days} يوماً</span>${p.f ? _T('<span class="pm">🧱 التأسيس كامل أول، بعده الأقسام والنماذج</span>') : ''}<span class="pm">⏱ ${p.daily}</span><span class="pm">🔁 ${p.rev === 1 ? _T('آخر يوم') : _T('آخر يومين')} مراجعة للـ14 قسم والـ14 نموذج</span><span class="pm">🎯 ${p.fit}</span><span class="pm">🏁 تخلص ${fmtDay(end)}</span>${f ? `<span class="pfit ${f.c}">${f.c === 'ok' ? '✓' : '⚠'} ${f.t}</span>` : ''}<span class="btn">ابدأ هذه الخطة</span></button>`; }).join('') + '</div>').join('')}
         ${rec && dayDiff(endOf(rec), exT) < 1 ? _T`<div class="pverd bad">⚠ باقي على اختبارك ${dl ? dLabel(dl) : _T('أقل من يوم')} بس، وأقصر خطة 7 أيام. ابدأ بالخطة القوية وركّز على الأقسام اللي تحس إنك أضعف فيها.</div>` : ''}
         <div class="sum" style="margin-top:16px;text-align:start"><b>طريقة المذاكرة:</b> شاهد المقطع كاملاً ثم حل القسم نفسه هنا في المنصة مباشرة • اقرأ شرح كل سؤال أخطأت فيه، وأخطاؤك تنحفظ لك تلقائياً في «مراجعة أخطائي» • المهام تنعلّم ✓ لحالها لما تحل القسم • إذا فاتك يوم كمّل من مكانك ولا تحاول تعوّض يومين في يوم.</div>`;
-      W.querySelectorAll('.pcard').forEach(b => b.onclick = () => { planStart(b.dataset.p); renderPlan(); });
+      W.querySelectorAll('.pcard').forEach(b => b.onclick = () => { const P = PLANS.find(x => x.id === b.dataset.p); if (P && P.f && noFound()) { upDlg(_T('خطط التأسيس')); return; } planStart(b.dataset.p); renderPlan(); });
       bindExam(W, () => renderPlan({ keep: 1 }));
       return;
     }
@@ -8826,15 +10090,15 @@ ${waBox()}
     lsSet(PSEEN_LS, SN);
     const act = days.filter(d => !I.dayDone(d) || fresh.indexOf(d.n) >= 0), fin = days.filter(d => I.dayDone(d) && fresh.indexOf(d.n) < 0).reverse();   // «إنجازك»: الأحدث فوق (يطلع تحت الأيام الباقية مباشرة)
     const pct = I.pct, from = planPctShown != null && planPctShown !== pct && !calm ? planPctShown : pct; planPctShown = pct;
-    const icon = { q: '🔵', v: '🟢', r: '🟠', rest: '😴' };
-    const autoTip = { q: _T('انعلّمت لحالها لأنك حليت القسم'), v: _T('انعلّمت لحالها لأنك حليت النموذج'), rest: _T('يوم الراحة ينحسب لحاله لما يجي تاريخه') };
+    const icon = { q: '🔵', v: '🟢', r: '🟠', f: '🧱', rest: '😴' };
+    const autoTip = { q: _T('انعلّمت لحالها لأنك حليت القسم'), v: _T('انعلّمت لحالها لأنك حليت النموذج'), rest: _T('يوم الراحة ينحسب لحاله لما يجي تاريخه'), f: _T('انعلّمت لحالها لأنك خلّصتها') };
     const fit = live ? fitInfo(I.end, exT) : null;
     const lagT = !cur ? _T('خلّصت كل الأيام 🎉') : I.lag > 0 ? _T`<span class="fit warn">متأخر ${I.lag === 1 && !EN ? _T('يوم') : dLabel(I.lag)} عن الجدول</span>` : I.lag < 0 ? _T`<span class="fit ok">متقدم ${-I.lag === 1 && !EN ? _T('يوم') : dLabel(-I.lag)} عن الجدول 👏</span>` : cur.n === I.exp + 1 ? _T('<span class="fit ok">خلّصت مهام اليوم ✓</span>') : _T('<span class="fit ok">ماشي على الجدول ✓</span>');
     const leftT = I.left > 0 ? _T`باقي ${dLabel(I.left)}` : I.left === 0 ? _T('اليوم آخر يوم في الخطة') : _T`كان المفروض تخلص قبل ${dLabel(-I.left)}`;
     let verd = '';
     if (fit) verd = fit.c === 'ok' ? _T`✓ خطتك ${fit.t}${fit.gap >= 3 ? _T('. استغل الأيام الزيادة في مراجعة أخطائك') : _T('. التزم بالجدول عشان تلحق')}.`
       : fit.c === 'warn' ? _T('⚠ خطتك تخلص يوم اختبارك نفسه. حاول تسبق الجدول بيوم أو يومين.')
-      : (() => { const sh = PLANS.filter(p => p.days < plan.days && dayDiff(addDays(day0(), p.days - 1), exT) >= 1).sort((a, b) => b.days - a.days)[0]; return _T`⚠ خطتك ${fit.t}. ${sh ? _T`بدّل لـ«${sh.name}» (${dLabel(sh.days)})، أو ضاعف` : _T('حاول تضاعف')} بعض الأيام عشان تلحق.`; })();
+      : (() => { const sh = PLANS.filter(p => !p.f === !plan.f && p.days < plan.days && dayDiff(addDays(day0(), p.days - 1), exT) >= 1).sort((a, b) => b.days - a.days)[0]; return _T`⚠ خطتك ${fit.t}. ${sh ? _T`بدّل لـ«${sh.name}» (${dLabel(sh.days)})، أو ضاعف` : _T('حاول تضاعف')} بعض الأيام عشان تلحق.`; })();
     let lastW = 0;
     const dayHtml = d => { const wk = plan.days > 14 && d.w !== lastW ? _T`<div class="wk">الأسبوع ${d.w}</div>` : ''; lastW = d.w || lastW;
       const fr = fresh.indexOf(d.n) >= 0, isCur = cur && cur.n === d.n, isTod = d.n === I.tn;
@@ -8974,9 +10238,10 @@ ${waBox()}
     }
     if (['search', 'room', 'joining', 'connecting'].includes(AR.st)) { AR.st = 'lobby'; AR.err = _T('انقطع الاتصال بالساحة. حاول مرة ثانية.'); arPanel(); }
   }
+  const TEST_X = { t11: 1 };   // v176: اختبار محاكي تغيّر لحاله (نفس اللي في test/exam.js)
   async function arTest(id) {
     if (cache['ar:' + id]) return cache['ar:' + id];
-    const r = await fetch('/test/data/' + id + '.bin?v=6', { cache: 'force-cache' }); if (!r.ok) throw new Error('data ' + r.status);
+    const r = await fetch('/test/data/' + id + '.bin?v=' + (TEST_X[id] ? '6.' + TEST_X[id] : 6), { cache: 'force-cache' }); if (!r.ok) throw new Error('data ' + r.status);
     const buf = new Uint8Array(await r.arrayBuffer()); const key = await getKey();
     const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12));
     return (cache['ar:' + id] = JSON.parse(new TextDecoder().decode(plain)));
@@ -9225,7 +10490,7 @@ ${waBox()}
     const ty = it.type;
     let h = _T`<div class="q ar-q"><div class="hd"><span class="n">سؤال ${m.i + 1}<small>من ${n}</small></span><span class="tag">${AR_T[ty] || ''}</span></div>`;
     if (ty === 'quant') h += _T`<img class="qi" src="${it.img}" width="${it.w}" height="${it.h}" alt="سؤال ${m.i + 1}">`;
-    else h += `<p class="ar-in ltr">${AR_IN[ty] || ''}</p><p class="txt ltr">${ty === 'ana' ? '<b>' + esc(it.q) + '</b>' : esc(it.q)}</p>`;
+    else h += `<p class="ar-in ltr">${AR_IN[ty] || ''}</p><p class="txt ltr">${ty === 'ana' ? '<b>' + esc(it.q) + '</b>' : erQ(it, esc)}</p>`;
     const two = ty === 'quant' || it.opts.every(o => o.length <= 28);
     h += `<div class="opts ${two ? 'two' : ''}">` + it.opts.map((o, k) => `<button type="button" class="opt${AR.mine === k ? ' sel' : ''}" data-k="${k}" ${AR.mine != null ? 'disabled' : ''}><span class="L">${LETTERS[k]}</span><span class="ot">${ty === 'quant' ? qOpt(o.replace(/^[A-D]\)\s*/, '')) : esc(o)}</span></button>`).join('') + '</div>';
     h += `<div class="ar-st" id="arst">${AR.mine != null ? '' : _T('اختر إجابتك بسرعة<span class="kb">، أو اضغط 1 إلى 4 من الكيبورد</span>')}</div></div>`;
@@ -9307,7 +10572,7 @@ ${waBox()}
       const it = arItem(j), h = AR.hist[j] || {}; if (!it) return ''; const ty = it.type, fx = full(r), exp = fx && fx.exp;
       const lab = o => ty === 'quant' ? qOpt(o.replace(/^[A-D]\)\s*/, '')) : esc(o);
       return _T`<article class="ar-ri"><div class="ar-rih"><b>سؤال ${j + 1}</b><span class="tag">${AR_T[ty] || ''}</span><span class="ar-rir ${h.mo ? 'ok' : 'bad'}">${h.mo ? _T`أنت صح +${h.mp || 0}` : h.my == null ? _T('ما جاوبت') : _T('أنت خطأ')}</span><span class="ar-rio">${esc(op.n || _T('خصمك'))}: ${h.oo ? _T('صح') : h.op == null ? _T('ما جاوب') : _T('خطأ')}</span></div>
-        ${ty === 'quant' ? _T`<img src="${it.img}" width="${it.w}" height="${it.h}" alt="سؤال ${j + 1}" loading="lazy">` : `<p class="ltr">${esc(it.q)}</p>`}
+        ${ty === 'quant' ? _T`<img src="${it.img}" width="${it.w}" height="${it.h}" alt="سؤال ${j + 1}" loading="lazy">` : `<p class="ltr">${erQ(it, esc)}</p>`}
         <ul class="ar-ro ltr">${it.opts.map((o, k) => `<li class="${k === h.k ? 'k' : k === h.my ? 'w' : ''}"><b>${LETTERS[k]}</b> ${lab(o)}${k === h.my ? _T(' <small>اختيارك</small>') : ''}${k === h.op ? _T(' <small>خصمك</small>') : ''}</li>`).join('')}</ul>
         ${exp ? _T`<details class="ar-ex"><summary>الشرح</summary><div>${fmtExp(exp, ty === 'quant')}</div></details>` : ''}</article>`;
     }).join('');
@@ -9315,9 +10580,9 @@ ${waBox()}
 
   // 🐞 خطأ ما توقعناه في المتصفح: ينرسل للخادم (cerr) ويطلع للمالك في «الإعدادات والسجل» — أول 5 أخطاء مختلفة في الجلسة، وبدون أي بيانات غير نص الخطأ والصفحة
   { const seen = {}; let n = 0;
-    const send = CERR = (msg, src) => { try { msg = String(msg || '').slice(0, 280); if (!msg || seen[msg] || n >= 5 || !auth || !auth.session || /Script error|ResizeObserver|extension:|Load failed|NetworkError|Failed to fetch|AbortError/i.test(msg)) return; seen[msg] = 1; n++;
+    const send = CERR = (msg, src) => { try { msg = String(msg || '').slice(0, 280); if (!msg || seen[msg] || n >= 5 || !auth || !auth.session || /Script error|ResizeObserver|extension:|Load failed|NetworkError|Failed to fetch|AbortError|window\.ethereum|__firefox__|standardSelectors|EmptyRanges|evaluating 't\[r\]'/i.test(msg)) return; seen[msg] = 1; n++;
       api({ op: 'cerr', session: auth.session, msg: msg + (src ? ' @' + src : ''), url: (location.pathname + location.hash).replace(/[?&=].*$/, '').slice(0, 120), ua: navigator.userAgent.slice(0, 150) }).catch(() => {}); } catch (e) {} };
-    window.addEventListener('error', e => { if (e && e.message) send(e.message, e.filename ? String(e.filename).split('/').pop().split('?')[0] + ':' + (e.lineno || 0) : ''); });
+    window.addEventListener('error', e => { if (e && e.filename && /^(chrome|moz|safari(-web)?)-extension:/.test(e.filename)) return; if (e && e.message) send(e.message, e.filename ? String(e.filename).split('/').pop().split('?')[0] + ':' + (e.lineno || 0) : ''); });
     window.addEventListener('unhandledrejection', e => { const r = e && e.reason; if (r && (r.stack || r.message) && !/API not configured|locked|bad key/.test(r.message || '')) send((r.name || 'Error') + ': ' + (r.message || ''), String(r.stack || '').split('\n')[1] ? String(r.stack).split('\n')[1].trim().slice(0, 80) : ''); }); }
   // 🤖 المساعد الذكي «اشرح لي» (assets/ai.js): نفس منسّق المعادلات، ونافذة الاشتراك للزائر
   if (window.QGAI) QGAI.init({ api: QG.API, session: () => auth && auth.session, fmt: arFx, free: isFree, onSub: () => subDlg('', 'المساعد الذكي'), onAuth: r => setTimeout(() => { QGAI.close(); logout(esc(r.msg || '')); }, 1800),   // i18n:skip (اسم الإحصائية بالعربي)

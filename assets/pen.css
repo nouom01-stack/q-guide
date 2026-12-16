@@ -18,3 +18,46 @@
 .qgpen-on.qgpen-tt .qgpen-t{pointer-events:auto;cursor:move}
 .qgpen-on.qgpen-tt .qgpen-t:hover{box-shadow:0 0 0 2px rgba(31,95,191,.35)}
 .qgpen-t.ed{pointer-events:auto;cursor:text;-webkit-user-select:text;user-select:text;touch-action:auto;background:rgba(255,255,255,.6);box-shadow:0 0 0 2px #1F5FBF,0 0 0 6px rgba(31,95,191,.16)}
+/* 🧰 v11 الشريط الجانبي (opts.rich): لوحة على جنب الشاشة وقت القلم شغّال، تنسحب من رأسها لأي مكان وتصغر لزر */
+.qgpen-bar.rich{display:none;flex-wrap:nowrap;position:fixed;left:auto;top:auto;z-index:70;margin:0;width:max-content;flex-direction:column;align-items:stretch;gap:0;padding:4px 6px 8px;border-radius:18px;background:rgba(20,30,56,.97);box-shadow:0 12px 32px rgba(0,0,0,.32);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);max-height:calc(100vh - var(--qgpen-top,70px) - 14px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;-webkit-user-select:none;user-select:none}
+.qgpen-bar.rich::-webkit-scrollbar{display:none}
+.qgpen-bar.rich.on{display:flex}
+.qgpen-bar.rich .qph{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:2px 0 4px;cursor:grab;touch-action:none}
+.qgpen-bar.rich.drag .qph{cursor:grabbing}
+.qgpen-bar.rich .qpg{flex:1;display:flex;align-items:center;justify-content:center;color:#8FA2CC;height:30px;border-radius:9px}
+.qgpen-bar.rich .qph:hover .qpg{background:rgba(255,255,255,.06)}
+.qgpen-bar.rich .qpg svg{transform:rotate(90deg)}
+.qgpen-bar.rich .qph button{width:30px;height:30px;border-radius:9px;font-size:13px}
+.qgpen-bar.rich .qpb{display:flex;flex-direction:column;align-items:stretch}
+.qgpen-bar.rich .qpl{font:700 10.5px/1 system-ui,sans-serif;color:#8FA2CC;text-align:center;margin:2px 0 4px;letter-spacing:.02em}
+.qgpen-bar.rich .g{display:grid;grid-template-columns:repeat(3,38px);gap:3px;justify-content:center}
+.qgpen-bar.rich .g.pens{grid-template-columns:repeat(3,38px)}
+.qgpen-bar.rich .g:has(.sw){grid-template-columns:repeat(4,28px);gap:2px 6px}
+.qgpen-bar.rich .sep{display:block;width:auto;height:1px;background:rgba(255,255,255,.14);margin:7px 2px}
+.qgpen-bar.rich button{flex:none;width:38px;height:38px;border-radius:10px;color:#E8EEFF;background:transparent;border:0;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;font-size:16px;outline:0;padding:0;position:relative}
+.qgpen-bar.rich button small{display:none}
+.qgpen-bar.rich .pens button{height:44px;gap:1px}
+.qgpen-bar.rich .pens button small{display:block;font:600 9.5px/1 system-ui,sans-serif;white-space:nowrap;opacity:.85;max-width:38px;overflow:hidden;text-overflow:ellipsis}
+.qgpen-bar.rich button:hover:not(:disabled){background:rgba(255,255,255,.1)}
+.qgpen-bar.rich button.on{background:#F2B33D;color:#1a1a1a}
+.qgpen-bar.rich button:focus-visible{box-shadow:0 0 0 2px #8FB4FF}
+.qgpen-bar.rich button:disabled{opacity:.3;cursor:default}
+.qgpen-bar.rich .sw{width:28px;height:30px;margin:0;border:0;background:transparent}
+.qgpen-bar.rich .sw::before{content:"";width:20px;height:20px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px rgba(255,255,255,.85)}
+.qgpen-bar.rich .sw.on{background:transparent}
+.qgpen-bar.rich .sw.on::before{width:23px;height:23px;box-shadow:0 0 0 2px #1C2740,0 0 0 4px #F2B33D}
+.qgpen-bar.rich.wide .sw::before{opacity:.75}
+.qgpen-bar.rich .wd i{display:block;width:20px;border-radius:9px;background:currentColor}
+.qgpen-bar.rich .st{grid-column:1/-1;width:auto;flex-direction:row;gap:6px;height:34px}
+.qgpen-bar.rich .st b{font:700 12px/1 system-ui,sans-serif;white-space:nowrap}
+.qgpen-bar.rich .off{color:#fff;background:#D62828}
+.qgpen-bar.rich .off:hover{background:#E5484D!important}
+.qgpen-bar.rich .qpu{display:none}
+.qgpen-bar.rich.folded{padding:5px;border-radius:30px}
+.qgpen-bar.rich.folded .qpb,.qgpen-bar.rich.folded .qpg,.qgpen-bar.rich.folded .qpf{display:none}
+.qgpen-bar.rich.folded .qph{padding:0;flex-direction:column;gap:5px;cursor:default}
+.qgpen-bar.rich.folded .qpu{display:flex;width:48px;height:48px;border-radius:50%;background:#F2B33D;color:#1a1a1a;touch-action:none;cursor:grab;order:-1}
+.qgpen-bar.rich.folded .qpu i{position:absolute;right:5px;bottom:5px;width:11px;height:11px;border-radius:50%;box-shadow:0 0 0 2px #fff}
+.qgpen-bar.rich.folded .qph .off{width:48px;height:26px;border-radius:13px}
+.qgpen-sty .qgpen-canvas{touch-action:pan-x pan-y pinch-zoom}
+@media (max-width:640px){.qgpen-bar.rich{padding:3px 4px 6px;border-radius:16px}.qgpen-bar.rich .g,.qgpen-bar.rich .g.pens{grid-template-columns:repeat(3,33px);gap:2px}.qgpen-bar.rich .g:has(.sw){grid-template-columns:repeat(4,24px);gap:1px 3px}.qgpen-bar.rich button{width:33px;height:33px}.qgpen-bar.rich .pens button{height:38px}.qgpen-bar.rich .pens button small{font-size:7.5px;max-width:33px}.qgpen-bar.rich .sw{width:24px;height:26px}.qgpen-bar.rich .sw::before{width:17px;height:17px}.qgpen-bar.rich .sw.on::before{width:19px;height:19px}.qgpen-bar.rich .sep{margin:5px 2px}.qgpen-bar.rich .qph button{width:28px;height:28px}.qgpen-bar.rich .qpg{height:28px}.qgpen-bar.rich svg{width:18px;height:18px}.qgpen-bar.rich .qpl{font-size:9.5px;margin:1px 0 3px}}

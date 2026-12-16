@@ -166,3 +166,9 @@ sup.ex .fr{font-size:.96em;margin:0 .04em}
 .mpb{display:inline-block;vertical-align:middle;transform:scaleY(1.55);margin:0 .02em;line-height:1}   /* أقواس الكسور (كانت .pb وتتعارض مع نص القطعة) */
 .mxn{white-space:nowrap}.mxn>.fr{margin-inline-start:.1em}
 .rv sup.ex{background:none;padding:0;margin:0;border-radius:0;white-space:nowrap;font-size:.78em;line-height:1}
+/* v168: the word a passage question points at */
+.passage .pmk{color:#dc2626;text-decoration:underline;text-decoration-color:#dc2626;text-decoration-thickness:2px;text-underline-offset:3px;font-weight:600}
+[data-theme="dark"] .passage .pmk{color:#f87171;text-decoration-color:#f87171}
+/* v188 contextual error: the four candidate words underlined, as in the exam; v190 the line is red, like the passage marks */
+.eru{text-decoration:underline;text-decoration-color:#dc2626;text-decoration-thickness:2px;text-underline-offset:.2em;text-decoration-skip-ink:none}
+[data-theme="dark"] .eru{text-decoration-color:#f87171}

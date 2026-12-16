@@ -143,6 +143,30 @@
   const APP = (() => { try { const s = sessionStorage.getItem('qg_app'); return s === 'android' || s === 'ios'; } catch (e) { return false; } })();   // 📱 v140 تطبيق Google Play: ما فيه «اشترك» · 🍎 v151: وتطبيق الآيفون
   const IOS = (() => { try { return sessionStorage.getItem('qg_app') === 'ios'; } catch (e) { return false; } })();   // 🍎 تطبيق الآيفون بالذات
   const EN_ = !!(window.QGL && QGL.en), TT = t => EN_ ? t.en || t.title : t.title;   // 🌐 عنوان الاختبار بلغة الواجهة
+  // ✏️ v168 الكلمة اللي يسأل عنها سؤال القطعة (underlined / meaning of / refer to) بخط أحمر تحتها، مثل المذكرة الأصلية (../passage_marks)
+  const PMK = {"108rvth":[["whom",1],["initial",1]],"1kxmg7m":[["he",1],["enables",1]],"u6516b":[["scenarios",1],["it",5]],"1lwqvxy":[["one",2],["broader",1]],"1vndric":[["them",1]],"1nmcjxz":[["evolves",1],["that",3],["novelty",1],["bad things happen to good teachers",1],["ones",1]],"l02ql5":[["mindset",1]],"sc8v4r":[["it",1],["composition",1]],"75wddx":[["it",3],["core",1]],"o9bqhn":[["performs",1],["these",1]],"75xy49":[["Others",3],["incentive",1]],"1mxbhl6":[["practice makes perfect",1],["they",1]],"td7x5d":[["unsolicited",1],["their",2],["Frenemy",1]],"1jmkgdh":[["this",1]],"g651du":[["He",1],["enthusiasts",1]],"n7rpuz":[["stimulate",1]],"19wcc0y":[["scuttled",1]],"17qol0y":[["advances",1],["update",1]],"1fo6r4i":[["it",1]],"a6swdk":[["perplexed",1]],"1wvhrp1":[["character",1]],"1kalakr":[["epiphany",1]],"1wwzk9k":[["flow",1]],"1t2q6do":[["impediment",1]],"kf50xz":[["embarked on",1],["them",1]],"iwo306":[["delve into",1]],"gmkz3y":[["take its toll",1],["GP",1]],"1vicqj0":[["clamoring",1],["their",1]],"1tajzqj":[["conjuring trick",1]],"1sd1k8w":[["stagnant",1]],"1esdabh":[["jagged",1]],"angrqt":[["mentors",1],["their",3],["thrived",1]],"qw23wh":[["determinant",1],["They",2]],"3f3nrk":[["extensive",1],["It",1]]};
+  const pmKey = t => { const s = String(t || '').toLowerCase().replace(/[^a-z]/g, '').slice(0, 160); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36); };
+  function pmRanges(t) {
+    try {
+    const L = PMK[pmKey(t)]; if (!L) return null; const R = [];
+    for (const [w, n] of L) { const re = new RegExp('(^|[^A-Za-z])(' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+') + ')(?![A-Za-z])', 'gi'); let m, i = 0; while ((m = re.exec(t))) if (++i === n) { R.push([m.index + m[1].length, m.index + m[0].length]); break; } }
+    return R.length ? R.sort((a, b) => a[0] - b[0]) : null;
+    } catch (e) { return null; }
+  }
+  function pmWrap(t, fn) { t = String(t || ''); const R = pmRanges(t); if (!R) return fn(t); let o = '', i = 0; for (const [s, e] of R) { if (s < i) continue; o += fn(t.slice(i, s)) + '<u class="pmk">' + fn(t.slice(s, e)) + '</u>'; i = e; } return o + fn(t.slice(i)); }
+  // ✏️ v188 الخطأ السياقي: الكلمات الأربع المرشّحة (الخيارات) تحتها خط داخل الجملة، مثل الاختبار والمذكرات (أول تطابق كامل لكل خيار، أي حالة أحرف، الأطول أول) · بدون lookbehind (سفاري القديم)
+  function erRanges(t, opts) {
+    try {
+      const W = {}; (opts || []).forEach(o => { o = String(o == null ? '' : o).replace(/^[A-D]\)\s*/, '').trim(); if (o) W[o.toLowerCase()] = o; });
+      const R = [];
+      Object.keys(W).map(k => W[k]).sort((a, b) => b.length - a.length).forEach(o => {
+        const re = new RegExp('(^|[^A-Za-z0-9])(' + o.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+') + ')(?![A-Za-z0-9])', 'gi'); let m;
+        while ((m = re.exec(t))) { const s = m.index + m[1].length, e = s + m[2].length; if (R.every(r => e <= r[0] || s >= r[1])) { R.push([s, e]); break; } }
+      });
+      return R.length ? R.sort((a, b) => a[0] - b[0]) : null;
+    } catch (e) { return null; }
+  }
+  function erWrap(t, opts, fn) { t = String(t == null ? '' : t); const R = erRanges(t, opts); if (!R) return fn(t); let o = '', i = 0; for (const [s, e] of R) { o += fn(t.slice(i, s)) + '<u class="eru">' + fn(t.slice(s, e)) + '</u>'; i = e; } return o + fn(t.slice(i)); }
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
@@ -154,9 +178,10 @@
     return j;
   }
   function hex2buf(h) { const a = new Uint8Array(h.length / 2); for (let i = 0; i < a.length; i++) a[i] = parseInt(h.substr(i * 2, 2), 16); return a; }
+  const TEST_X = { t11: 1 };   // v176: اختبار محاكي تغيّر لحاله (11: them) ← عنوانه 6.n وهو بس اللي ينزل من جديد
   async function loadTest(id) {
     if (cache[id]) return cache[id];
-    const r = await fetch('/test/data/' + (isFree() ? 'free/' : '') + id + '.bin?v=6', { cache: 'force-cache' }); if (!r.ok) throw new Error('data ' + r.status);
+    const r = await fetch('/test/data/' + (isFree() ? 'free/' : '') + id + '.bin?v=' + (TEST_X[id] ? '6.' + TEST_X[id] : 6), { cache: 'force-cache' }); if (!r.ok) throw new Error('data ' + r.status);
     const buf = new Uint8Array(await r.arrayBuffer());
     if (!cryptoKey) cryptoKey = await crypto.subtle.importKey('raw', hex2buf(auth.key), 'AES-GCM', false, ['decrypt']);
     let plain; try { plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, cryptoKey, buf.slice(12)); } catch (e) { logout(); throw new Error('key'); }
@@ -326,13 +351,14 @@
       <section class="main">
         <div class="mtop"><div class="fsz"><button id="fsm">-A</button><button id="fs0">A</button><button id="fsp">+A</button></div><div class="qno">Question No. <b id="qn">1</b></div></div>
         <div class="qhost" id="qhost"><div class="qbody" id="qb"></div></div>
-        <div class="mbot"><label><input type="checkbox" id="mark"> Mark question for review</label><button class="btn" id="prev">Previous →</button><button class="btn" id="next">Save &amp; Next</button></div>
+        <div class="mbot"><label><input type="checkbox" id="mark"> Mark question for review</label><button class="btn" id="prev">Previous →</button><button class="btn" id="next">Save &amp; Next</button><button class="btn red" id="b_end2">${sec < 4 ? 'End Section ▶' : 'End Test'}</button></div>
       </section></div><div id="modal"></div>`;
     $('#fsm').onclick = () => setFs(lsGet(LS.fs, 1) - .1); $('#fsp').onclick = () => setFs(lsGet(LS.fs, 1) + .1); $('#fs0').onclick = () => setFs(1);
     $('#prev').onclick = () => { saveCur(); show(Math.max(0, E.cur - 1)); };
-    $('#next').onclick = () => { saveCur(); if (E.cur < 23) show(E.cur + 1); else { renderGrid(); } };
+    $('#next').onclick = () => { saveCur(); if (E.cur < 23) show(E.cur + 1); else { renderGrid(); if (E.a.every(x => x != null)) $('#b_end').onclick(); } };   // ⏭ v169b (المالك: «لو خلصت القسم انتقل للثاني على طول»): خلّص الأسئلة كلها ← نافذة إنهاء القسم
     $('#mark').onchange = () => { E.m[E.cur] = $('#mark').checked ? 1 : 0; persist(); renderGrid(); };
     $('#b_end').onclick = () => { saveCur(); const un = E.a.filter(x => x == null).length; modal(_T`<h3>${sec < 4 ? 'End Section' : 'End Test'}?</h3><p>${un ? `You have <b>${un}</b> unanswered question(s). ` : ''}You will not be able to return to this section.</p>${EN_ ? '' : '<p class="ar mut" style="font-size:13.5px">لن تستطيع الرجوع لهذا القسم بعد إنهائه.</p>'}`, [['Cancel', 'ghost', closeModal], ['Yes, end section', 'red', () => submit(false)]]); };
+    $('#b_end2').onclick = () => $('#b_end').onclick();
     $('#b_sinstr').onclick = () => modal(`<h3>Section Instructions</h3><p>This section has 24 questions and 25 minutes. Verbal questions come first, then quantitative. Choose the best answer, press <b>Save &amp; Next</b>, and use the question grid to move between questions.</p>`, [['Close', '', closeModal]]);
     $('#b_tinstr').onclick = () => modal(`<h3>Test Instructions</h3><ul style="padding-left:18px"><li>4 sections × 24 questions, 25 minutes each.</li><li>No return to a finished section.</li><li>Unanswered = wrong; no penalty for guessing.</li></ul>`, [['Close', '', closeModal]]);
     $('#b_eq').onclick = () => modal(`<h3>Equations</h3><div class="eq">
@@ -348,14 +374,22 @@
   function persist() { if (E) lsSet(LS.ex + E.id + '_' + E.sec, { a: E.a, m: E.m, v: E.v }); }
   function saveCur() { if (!E) return; const sel = $('.opt.sel'); E.a[E.cur] = sel ? +sel.dataset.k : null; persist(); }
   function pick(k) { document.querySelectorAll('.opt').forEach(o => o.classList.toggle('sel', +o.dataset.k === k)); E.a[E.cur] = k; persist(); renderGrid(); }
+  // 🧯 v186: سؤال ما انرسم: رسالة مكانه (التنقل والوقت يكملون) بدل صفحة فاضية
   function show(i) {
+    const qb = $('#qb'), before = qb && qb.innerHTML;
+    try { return show0(i); } catch (e) {
+      try { if (qb && qb.innerHTML === before) qb.innerHTML = '<div class="qinstr">This question could not be shown. Use Next / Previous, or reload the page.<br>تعذّر عرض هالسؤال. استخدم التالي أو السابق، أو أعد تحميل الصفحة.</div>'; } catch (x) {}   // i18n:skip
+      try { $('#prev').disabled = i === 0; renderGrid(); } catch (x) {}
+    }
+  }
+  function show0(i) {
     if (E.pen && E.cur != null && E.penStore) E.penStore[E.cur] = E.pen.getStrokes();
     E.cur = i; E.v[i] = 1; persist();
     const it = E.S.items[i]; $('#qn').textContent = i + 1; $('#mark').checked = !!E.m[i];
     let h = `<div class="qinstr">${INSTR[it.type] || ''}</div>`;
-    if (it.type === 'read') h += `<div class="passage"><h4>${esc(it.ptitle || 'Passage')}</h4>${esc(it.passage)}</div>`;
+    if (it.type === 'read') h += `<div class="passage"><h4>${esc(it.ptitle || 'Passage')}</h4>${pmWrap(it.passage, esc)}</div>`;
     if (it.type === 'quant') h += `<div class="qimg"><img src="${it.img}" width="${it.w}" height="${it.h}" alt="Question"></div>`;
-    else h += `<p class="qtext">${it.type === 'ana' ? '<b>' + esc(it.q) + '</b>' : esc(it.q)}</p>`;
+    else h += `<p class="qtext">${it.type === 'ana' ? '<b>' + esc(it.q) + '</b>' : it.type === 'err' ? erWrap(it.q, it.opts, esc) : esc(it.q)}</p>`;
     h += `<div class="opts">` + it.opts.map((o, k) => `<button class="opt ${E.a[i] === k ? 'sel' : ''}" data-k="${k}"><span class="L">${LETTERS[k]}</span><span>${it.type === 'quant' ? qOpt(o.replace(/^[A-D]\)\s*/, '')) : esc(o)}</span></button>`).join('') + '</div>';
     $('#qb').innerHTML = h; $('#qb').scrollTop = 0;
     if (E.pen) { E.pen.setKey(null, E.penStore[i] || []); setTimeout(() => E.pen.resize(), 50); }
@@ -418,8 +452,8 @@
       S.items.forEach((it, i) => {
         const a = sec.a[i], k = it.ans, ok = a === k;
         h += `<div class="rv"><div class="h"><span>Q${i + 1} · ${INSTR[it.type] ? it.type.toUpperCase() : ''}</span><span class="${ok ? 'ok' : 'bad'}">${ok ? '✓ Correct' : (a == null ? '— Not answered' : '✗ Wrong')}</span></div>
-          ${it.type === 'read' ? `<details><summary class="mut" style="cursor:pointer;font-size:13px">Passage: ${esc(it.ptitle || '')}</summary><div class="passage" style="max-height:none">${esc(it.passage)}</div></details>` : ''}
-          ${it.type === 'quant' ? `<img src="${it.img}" alt="">` : `<p class="qtext" style="text-align:left">${esc(it.q)}</p>`}
+          ${it.type === 'read' ? `<details><summary class="mut" style="cursor:pointer;font-size:13px">Passage: ${esc(it.ptitle || '')}</summary><div class="passage" style="max-height:none">${pmWrap(it.passage, esc)}</div></details>` : ''}
+          ${it.type === 'quant' ? `<img src="${it.img}" alt="">` : `<p class="qtext" style="text-align:left">${it.type === 'err' ? erWrap(it.q, it.opts, esc) : esc(it.q)}</p>`}
           ${it.opts.map((o, j) => `<div class="o ${j === k ? 'k' : (j === a ? 'w' : '')}">${LETTERS[j]}) ${it.type === 'quant' ? qOpt(o.replace(/^[A-D]\)\s*/, '')) : esc(o.replace(/^[A-D]\)\s*/, ''))}${j === k ? ' ✓' : (j === a ? ' ✗' : '')}</div>`).join('')}
           ${window.QGAI ? `<div class="ar">${QGAI.slot({ ref: id + ':' + sec.n + ':' + i, pick: a == null ? null : a, wrong: a != null && !ok, label: _T`Q${i + 1} · القسم ${sec.n} · الإجابة الصحيحة ${LETTERS[k]}${a != null && !ok ? _T` · إجابتك ${LETTERS[a]} ✗` : ''}` })}</div>` : ''}
           ${it.ar && it.ar.q ? _T`<div class="ex ar tr"><b>🇸🇦 الترجمة:</b> ${it.type === 'quant' ? qFx(it.ar.q) : arMath(it.ar.q)}${(it.ar.o || []).some(Boolean) ? `<div class="tro">${it.opts.map((o, j) => `<span class="${j === k ? 'k' : ''}">${LETTERS[j]}) ${it.type === 'quant' ? qFx((it.ar.o || [])[j] || '') : arMath((it.ar.o || [])[j] || '')}</span>`).join('')}</div>` : ''}${it.wd && it.wd.length ? `<div class="wds">${it.wd.filter(x => !/^(ahmed|khalid|khaled|mohamed|mohammed|muhammad|sara|sarah|nora|ali|saad)$/.test(x[0])).map(x => `<span><b dir="ltr">${esc(x[0])}</b> ${esc(x[1])}</span>`).join('')}</div>` : ''}</div>` : ''}</div>`;
