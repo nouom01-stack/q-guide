@@ -199,7 +199,8 @@
   const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const lsDel = k => { try { localStorage.removeItem(k); } catch (e) {} };
   let toastT; function toast(m) { let t = $('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; document.body.appendChild(t); } t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
-  function applyFs() { const f = lsGet(LS.fs, 1); document.documentElement.style.setProperty('--fs', f); }
+  const FS0 = IOS ? 1.08 : 1;   // 📱 v165: الخط في تطبيق الآيفون أكبر شوي من البداية (طلب المالك: «الخط صغير»)
+  function applyFs() { const f = lsGet(LS.fs, FS0); document.documentElement.style.setProperty('--fs', f); }
   function applyTheme() { const t = lsGet(LS.theme, 'light'); document.documentElement.dataset.theme = t; document.querySelectorAll('#dm').forEach(b => b.textContent = t === 'dark' ? '☀️' : '🌙'); }
   function toggleTheme() { lsSet(LS.theme, lsGet(LS.theme, 'light') === 'dark' ? 'light' : 'dark'); applyTheme(); }
   function waUrl() { const who = auth ? ((auth.display || auth.name || '') + ' · ' + (auth.email || '')) : ''; return 'https://wa.me/966508003683?text=' + encodeURIComponent(_T('السلام عليكم، أحتاج دعم فني في منصة Q-Guide') + (who ? '\n' + who : '') + _T('\nالمشكلة: ')); }
@@ -208,7 +209,7 @@
     const cb = $('#ctlb'); if (cb) cb.onclick = e => { e.stopPropagation(); const w = cb.parentElement, on = !w.classList.contains('open'); w.classList.toggle('open', on); cb.setAttribute('aria-expanded', on); };   // 📱 الجوال: أزرار العرض تحت زر واحد
     const an = $('.adm-nav a.on'), nv = an && an.closest('.adm-nav'); if (nv && nv.scrollWidth > nv.clientWidth + 4) nv.scrollLeft += an.getBoundingClientRect().left - nv.getBoundingClientRect().left - (nv.clientWidth - an.offsetWidth) / 2; }   // 👑 قائمة الإدارة على الجوال: القسم الحالي في النص
   document.addEventListener('click', e => { const w = document.querySelector('.ctlw.open'); if (w && !w.contains(e.target)) { w.classList.remove('open'); const b = w.querySelector('.ctlb'); if (b) b.setAttribute('aria-expanded', 'false'); } });
-  function bumpFs(d) { let f = lsGet(LS.fs, 1); f = Math.min(1.4, Math.max(.85, +(f + d).toFixed(2))); lsSet(LS.fs, f); applyFs(); }
+  function bumpFs(d) { let f = lsGet(LS.fs, FS0); f = Math.min(1.4, Math.max(.85, +(f + d).toFixed(2))); lsSet(LS.fs, f); applyFs(); }
   const seenT = s => Math.max((s && s.lastAct) || 0, (s && s.lastLogin) || 0);   // 🟢 v193 (المالك 17 ديسمبر 2026: «اخر نشاط فيها غلط لازم الطالب يسجل دخول»): آخر نشاط من الخادم (cf-141: أي طلب بجلسته، ومنها نبضة me كل 3 دقائق) أو آخر دخول لو أحدث
   async function api(body) {
     if (!window.QG.API || window.QG.API.indexOf('__') === 0) throw new Error('API not configured');
@@ -1400,13 +1401,13 @@ up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('
 
   // 📱 شريط التنقل تحت في الجوال (الصفحات الرئيسية بس، مو داخل حل الأسئلة ولا الساحة ولا الإدارة): الرئيسية · الشرح · مرشدي · الساحة · ملفي
   //    زر «مرشدي» في النص: المشترك يفتح صفحة مرشده (#advisor)، والزائر يفتح محادثة المرشد. الزر العائم ينخفي في الجوال لما الشريط موجود.
-  const TB_ON = h => h === '' || /^(sharh(-(salman|abdullah|talal)(\/[ft])?)?|advisor|me|invite|mkt|skills|plan|notes|badges|words)$/.test(h) || /^board/.test(h) || /^vocab/.test(h);
+  const TB_ON = h => h === '' || /^(sharh(-(salman|abdullah|talal)(\/[ft])?)?|advisor|me|invite|mkt|skills|plan|notes|badges|words|arena)$/.test(h) || /^board/.test(h) || /^vocab/.test(h);
   function tabbar(h) { try { tabbar0(h); } catch (e) { CERR('tabbar: ' + (e && e.message)); } }
   function tabbar0(h) {
     let el = document.querySelector('.tbar'); const on = !!auth && h != null && TB_ON(h);
     document.documentElement.classList.toggle('tb-on', on);
     if (!on) { if (el) el.remove(); return; }
-    const cur = h === '' ? 'home' : /^sharh/.test(h) ? 'sharh' : h === 'advisor' ? 'adv' : h === 'me' || h === 'invite' || h === 'mkt' ? 'me' : '';
+    const cur = h === '' ? 'home' : /^sharh/.test(h) ? 'sharh' : h === 'advisor' ? 'adv' : h === 'arena' ? 'arena' : h === 'me' || h === 'invite' || h === 'mkt' ? 'me' : '';
     const it = (k, href, ic, t) => `<a class="tb${cur === k ? ' on' : ''}" href="${href}"${cur === k ? ' aria-current="page"' : ''}><span class="tbi" aria-hidden="true">${ic}</span><span class="tbl">${t}</span></a>`;
     if (!el) { el = document.createElement('nav'); el.className = 'tbar'; document.body.appendChild(el); }
     el.setAttribute('dir', EN ? 'ltr' : 'rtl'); el.setAttribute('aria-label', _T('التنقل الرئيسي'));
@@ -1434,7 +1435,8 @@ up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('
       <img src="/assets/logo.png" alt="Q-Guide">
       <h1>${mem ? _T('دخول المشتركين') : _T('منصة تدريب Q-Guide')}</h1>
       <p class="sub">${mem ? _T('سجّل بنفس الإيميل اللي اشتركت فيه، وتنفتح لك الدورة كاملة.') : _T('أسئلة القدرات الإنجليزي — الكمي واللفظي — مع الشرح')}</p>
-      ${IOS ? '' : _T`<div class="gbtn" id="gbtn"><div class="spin"></div></div>
+      ${IOS ? (NAUTH() ? _T`<div class="nauth" id="nauth"><button type="button" class="nab apl" id="nbapl"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.2 1-4 2.5-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8 1.5 0 1.9.8 3.2.8 1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8-.1 0-2.5-1-2.5-4zM14 5.4c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1.1.1 2.1-.6 2.8-1.4z"/></svg><span>تسجيل الدخول بـ Apple</span></button><button type="button" class="nab ggl" id="nbggl"><svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span>تسجيل الدخول بـ Google</span></button></div>
+      <div class="lg-or" aria-hidden="true"><span>أو</span></div>` : '') : _T`<div class="gbtn" id="gbtn"><div class="spin"></div></div>
       <div class="lg-or" aria-hidden="true"><span>أو</span></div>`}
       <div class="emw" id="emw"></div>
       ${err ? `<div class="${good ? 'okm' : 'err'}">${err}</div>` : ''}
@@ -1444,7 +1446,7 @@ up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('
       <p class="note" style="margin-top:10px"><a class="btn sm ghost" style="gap:6px" href="https://wa.me/966508003683?text=${encodeURIComponent(_T('السلام عليكم، أحتاج مساعدة في الدخول لمنصة Q-Guide'))}" target="_blank" rel="noopener">💬 دعم فني عبر واتساب</a></p>
       <p class="note" style="margin-top:8px">${IOS ? _T('<a href="/privacy/">سياسة الخصوصية</a>') : _T('<a href="/privacy/">سياسة الخصوصية</a> · <a href="/terms/">الشروط</a>')}</p>
     </div></div>`;
-    if (!IOS) mountGoogle(); emPaint();
+    if (!IOS) mountGoogle(); else mountNative(); emPaint();
   }
   // ✉️ الدخول بالإيميل: يكتب إيميله ← يوصله رمز من 6 أرقام ← يكتبه ويدخل (API: em_code / em_login، نفس جلسة Google)
   const EM_SS = 'qg_em', EMV_RE = /^[a-z0-9._%+'-]{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,24}$/;
@@ -1543,6 +1545,24 @@ up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('
     }
     emSt = null; emSave();   // مشكلة في الحساب نفسه (موقوف…): نفس رسالة الدخول بـ Google
     renderLogin(esc(r.msg || _T('تعذّر تسجيل الدخول.')) + _T('<br><a href="https://wa.me/966508003683" target="_blank" rel="noopener">تواصل معنا على واتساب 0508003683</a>'));
+  }
+  // 🍎 v165: الدخول بأبل وقوقل داخل تطبيق الآيفون عن طريق الجهاز نفسه (QGN.auth في نسخة التطبيق 1.1+) — قوقل يرفض WebView فما نستخدم gsi هنا
+  const NAUTH = () => IOS && !!(window.QGN && QGN.auth && QGN.auth.apple);
+  function mountNative() {
+    const go = async (kind, btn) => {
+      const w = $('#nauth'); if (!w || w.dataset.busy) return; w.dataset.busy = '1'; btn.classList.add('busy');
+      try {
+        const t = await QGN.auth[kind]();   // رفض المستخدم = {cancel:1}
+        if (!t || t.cancel || !t.idToken) { delete w.dataset.busy; btn.classList.remove('busy'); return; }
+        const r = await api(kind === 'apple' ? { op: 'apple_login', idToken: t.idToken, nonce: t.nonce || '', name: t.name || '', ua: navigator.userAgent.slice(0, 120) } : { op: 'login', idToken: t.idToken, ua: navigator.userAgent.slice(0, 120) });
+        if (!r.ok) return renderLogin(esc(r.msg || _T('تعذّر تسجيل الدخول (') + esc(r.error || '') + ').') + _T('<br><a href="https://wa.me/966508003683" target="_blank" rel="noopener">تواصل معنا على واتساب 0508003683</a>'));
+        loginOk(r);
+        if (r.relay && isFree()) setTimeout(() => toast(_T('دخلت بإيميل Apple المخفي، فما يبان اشتراكك. لو أنت مشترك: اطلع وادخل بإيميل اشتراكك.')), 900);   // «إخفاء بريدي» ما يطابق إيميل الاشتراك
+      } catch (e) { renderLogin(_T('تعذّر تسجيل الدخول، حاول مرة أخرى أو ادخل بالإيميل.')); }
+    };
+    const a = $('#nbapl'), g = $('#nbggl');
+    if (a) a.onclick = () => go('apple', a);
+    if (g) { if (QGN.auth.google) g.onclick = () => go('google', g); else g.remove(); }
   }
   let gTries = 0;
   function mountGoogle() {
