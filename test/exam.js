@@ -177,15 +177,21 @@
     const j = await r.json(); if (window.QGL && QGL.en && j && typeof j.msg === 'string') j.msg = _T(j.msg);   // 🌐 رسائل الخادم بالإنجليزي
     return j;
   }
+  QGK.init({ auth: () => auth, api: b => api(b), save: a => lsSet(LS.auth, a) });   // 🔑 v199
   function hex2buf(h) { const a = new Uint8Array(h.length / 2); for (let i = 0; i < a.length; i++) a[i] = parseInt(h.substr(i * 2, 2), 16); return a; }
   const TEST_X = { t11: 1 };   // v176: اختبار محاكي تغيّر لحاله (11: them) ← عنوانه 6.n وهو بس اللي ينزل من جديد
   async function loadTest(id) {
     if (cache[id]) return cache[id];
-    const r = await fetch('/test/data/' + (isFree() ? 'free/' : '') + id + '.bin?v=' + (TEST_X[id] ? '6.' + TEST_X[id] : 6), { cache: 'force-cache' }); if (!r.ok) throw new Error('data ' + r.status);
-    const buf = new Uint8Array(await r.arrayBuffer());
-    if (!cryptoKey) cryptoKey = await crypto.subtle.importKey('raw', hex2buf(auth.key), 'AES-GCM', false, ['decrypt']);
-    let plain; try { plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, cryptoKey, buf.slice(12)); } catch (e) { logout(); throw new Error('key'); }
-    cache[id] = JSON.parse(new TextDecoder().decode(plain)); return cache[id];
+    const qe = QGE.load(id, auth && auth.session).catch(() => null);   // ✏️ v195
+    const tv = '.bin?v=' + (TEST_X[id] ? '6.' + TEST_X[id] : 6); let plain;
+    if (!isFree()) plain = await QGK.open('/test/data/' + id + tv);   // 🔑 v199
+    else {
+      const r = await fetch('/test/data/free/' + id + tv, { cache: 'force-cache' }); if (!r.ok) throw new Error('data ' + r.status);
+      const buf = new Uint8Array(await r.arrayBuffer());
+      if (!cryptoKey) cryptoKey = await crypto.subtle.importKey('raw', hex2buf(auth.key), 'AES-GCM', false, ['decrypt']);
+      try { plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, cryptoKey, buf.slice(12)); } catch (e) { logout(); throw new Error('key'); }
+    }
+    const qs = JSON.parse(new TextDecoder().decode(plain)); QGE.apply(id, qs, await qe); return (cache[id] = qs);
   }
   function applyFs() { document.documentElement.style.setProperty('--fs', lsGet(LS.fs, 1)); }
   function setFs(v) { lsSet(LS.fs, Math.min(1.5, Math.max(.85, +v.toFixed(2)))); applyFs(); }
@@ -229,7 +235,7 @@
     try {
       const r = await api({ op: 'login', idToken: resp.credential, ua: navigator.userAgent.slice(0, 120) });
       if (!r.ok) return renderLogin(esc(r.msg || _T('تعذّر تسجيل الدخول.')) + _T('<br><a href="https://wa.me/966508003683" target="_blank" rel="noopener">تواصل معنا على واتساب 0508003683</a>'));
-      auth = { name: r.name, email: r.email, phone: r.phone || '', key: r.key, exp: r.exp, session: r.session, gender: r.gender || '', role: r.role || 'student', staff: r.staff || '', files: r.files || {}, display: r.display || r.name, avatar: r.avatar || '' };
+      auth = { name: r.name, email: r.email, phone: r.phone || '', key: r.role === 'free' ? r.key : '', ks: r.ks || null, exp: r.exp, session: r.session, gender: r.gender || '', role: r.role || 'student', staff: r.staff || '', files: r.files || {}, display: r.display || r.name, avatar: r.avatar || '' };
       lsSet(LS.auth, auth); route();
     } catch (e) { renderLogin(_T('تعذّر الاتصال بالخادم، حاول مرة أخرى.')); }
   }
@@ -417,7 +423,7 @@
     const ov = document.createElement('div'); ov.className = 'overlay'; ov.innerHTML = '<div class="spin"></div>' + (auto ? 'Time is up — submitting section…' : 'Submitting section…'); document.body.appendChild(ov);
     let r = null;
     for (let tries = 0; tries < 4 && !(r && r.ok); tries++) {
-      try { r = await api({ op: 'exam_submit', session: auth.session, test: id, section: sec, answers }); } catch (e) { r = null; }
+      try { r = await api({ op: 'exam_submit', session: auth.session, test: id, section: sec, answers, qe: QGE.ok[id] || 0 }); } catch (e) { r = null; }
       if (!(r && r.ok)) await new Promise(res => setTimeout(res, 1500));
     }
     ov.remove(); E = null;
@@ -431,7 +437,7 @@
   // ---------- result & review ----------
   async function renderResult(id) {
     app.innerHTML = header() + '<div class="page center"><div class="spin" style="margin:30px auto"></div></div>';
-    const r = await api({ op: 'exam_result', session: auth.session, test: id }); if (!r.ok) return renderLobby();
+    const r = await api({ op: 'exam_result', session: auth.session, test: id, qe: QGE.ok[id] || 0 }); if (!r.ok) return renderLobby();
     const s = r.state; const t = manifest.find(x => x.id === id) || { title: id };
     app.innerHTML = header() + _T`<div class="page ar"><div class="card"><h1>نتيجة ${esc(TT(t))}</h1>
       <div class="res"><div class="center"><div class="big">${s.pct}<small>%</small></div><div class="mut">${s.total} إجابة صحيحة من 96</div>
@@ -442,7 +448,7 @@
   }
   async function renderReview(id, res) {
     app.innerHTML = header() + '<div class="page center"><div class="spin" style="margin:30px auto"></div></div>';
-    try { if (!T || T.id !== id) T = await loadTest(id); if (!res) res = await api({ op: 'exam_result', session: auth.session, test: id }); } catch (e) { return renderLobby(); }
+    try { if (!T || T.id !== id) T = await loadTest(id); if (!res) res = await api({ op: 'exam_result', session: auth.session, test: id, qe: QGE.ok[id] || 0 }); } catch (e) { return renderLobby(); }
     if (!res.ok) return renderLobby();
     const t = manifest.find(x => x.id === id) || { title: id };
     let h = _T`<div class="page"><div class="card ar"><h1>مراجعة ${esc(TT(t))}</h1><p class="mut">النتيجة ${res.state.pct}% · ${res.state.total}/96 — الأخضر إجابتك الصحيحة، الأحمر إجابتك الخاطئة والصحيح معلّم.</p><a class="btn ghost sm" href="/test/" onclick="location.reload()">← رجوع</a></div>`;

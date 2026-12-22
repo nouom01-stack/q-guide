@@ -77,7 +77,7 @@
   // 🏷 وقت العرض الكتابة «عرض لفترة محدودة» (طلب المالك 14 نوفمبر: بدون تاريخ، والعرض فعلاً ينتهي لحاله في until — صندوق المالك يعرض التاريخ)   // «30 نوفمبر»
   const pkTwo = () => pkList().length > 1;
   const noFound = () => !!(auth && auth.role !== 'free' && auth.role !== 'admin' && auth.plan === 'train');   // 🔒 مشترك باقته «التدريب والمحاكيات»: التأسيس مقفل عنه
-  const foundRoute = h => /^watch-(af|sf|ss|ts|tf|tb)\d{1,2}$/.test(h) || /^fq-[1-4]$/.test(h) || /^wb-t[qv](@\d{1,3})?$/.test(h);
+  const foundRoute = h => /^watch-(af|sf|ss|ts|tf|tb)\d{1,2}$/.test(h) || /^fq-[1-4]$/.test(h) || /^wb-t[qv](@\d{1,3})?$/.test(h) || SF_FOUND.test(h);
   const PK_SS = 'qg_pkg';   // الباقة اللي اختارها في نافذة الاشتراك (لو رجع من صفحة الدفع نكمل عليها)
   const pkSel = () => { try { return sessionStorage.getItem(PK_SS) === 'full' ? 'full' : 'train'; } catch (e) { return 'train'; } };
   const pkSet = k => { try { sessionStorage.setItem(PK_SS, k === 'full' ? 'full' : 'train'); } catch (e) {} };
@@ -220,9 +220,9 @@
   }
   function hex2buf(h) { const a = new Uint8Array(h.length / 2); for (let i = 0; i < a.length; i++) a[i] = parseInt(h.substr(i * 2, 2), 16); return a; }
   async function getKey() { if (cryptoKey) return cryptoKey; cryptoKey = await crypto.subtle.importKey('raw', hex2buf(auth.key), 'AES-GCM', false, ['decrypt']); return cryptoKey; }
-  // 🔑 v116: المذكرات الجديدة (مذكرة اللفظي المترجمة) مشفّرة بمفتاح ثاني يجي مع جلسة المشترك (auth.wbk من login / me)
-  let cryptoKey2 = null;
-  async function getKey2() { if (cryptoKey2) return cryptoKey2; cryptoKey2 = await crypto.subtle.importKey('raw', hex2buf(auth.wbk || ''), 'AES-GCM', false, ['decrypt']); return cryptoKey2; }
+  // 🔑 v199: ملفات المشتركين تنفتح من QGK (assets/fk.js) بمفتاح مجموعتها، و getKey للزائر بس (الملفات المجانية)
+  QGK.init({ auth: () => auth, api: b => api(b), save: a => lsSet(LS.auth, a) });
+  const hasK = () => !!(auth && (auth.ks || auth.wbk));
   const DATA_V = 6;   // ⬆️ ارفعه كل ما تغيّرت ملفات الأسئلة (حتى ما يبقى الطالب على نسخة قديمة من الكاش)
   const SET_V = { studio: 12 };   // ملف واحد تغيّر لحاله (استوديو تيك توك: السكربتات المكتوبة) → نرفع رقمه هو بس
   // v176: ملف أسئلة تغيّر لحاله (النموذج 2: them) ← عنوانه DATA_V.n وهو بس اللي ينزل من جديد (كل الملفات 13.8 ميجا). لو ارتفع DATA_V يتجدد الكل وتتصفّر هذي
@@ -239,14 +239,17 @@
       cache[id] = obj; return obj;
     }
     if (/^t-/.test(id)) return loadTopicSet(id);
-    const r = await fetch('/p/data/' + (isFree() ? 'free/' : '') + id + '.bin?v=' + setV(id), { cache: 'force-cache' });
-    if (!r.ok) throw new Error('data ' + r.status);
-    const buf = new Uint8Array(await r.arrayBuffer());
-    const key = await getKey();
+    const qe = QGE.load(id, auth && auth.session).catch(() => null);   // ✏️ v195: تعديلات المالك على أسئلة الملف
     let plain;
-    try { plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12)); }
-    catch (e) { logout(); throw new Error('bad key'); }
-    cache[id] = JSON.parse(new TextDecoder().decode(plain));
+    if (!isFree()) plain = await QGK.open('/p/data/' + id + '.bin?v=' + setV(id));
+    else {
+      const r = await fetch('/p/data/free/' + id + '.bin?v=' + setV(id), { cache: 'force-cache' });
+      if (!r.ok) throw new Error('data ' + r.status);
+      const buf = new Uint8Array(await r.arrayBuffer()), key = await getKey();
+      try { plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12)); }
+      catch (e) { logout(); throw new Error('bad key'); }
+    }
+    const qs = JSON.parse(new TextDecoder().decode(plain)); QGE.apply(id, qs, await qe); cache[id] = qs;
     if (EN && /^[qv]\d{1,2}$/.test(id)) { cache[id].title = SET_NAME(id);   // 🌐 «القسم 2» من ملف البيانات → Section 2
       (cache[id].groups || []).forEach(g => { if (g.kind === 'part' && g.title) g.title = String(g.title).split(' – ')[0]; }); }   // «Analogies – التناظر اللفظي» → Analogies
     return cache[id];
@@ -485,7 +488,7 @@
   }
   function logout(msg, tellServer, good) {
     if (tellServer && auth && auth.session) { try { api({ op: 'logout', session: auth.session }); } catch (e) {} }
-    lsDel(LS.auth); auth = null; cryptoKey = null; cryptoKey2 = null; P = null; document.onkeydown = null; progReset(); homePulled = false;
+    lsDel(LS.auth); auth = null; cryptoKey = null; P = null; document.onkeydown = null; progReset(); homePulled = false;
     try { if (window.caches) caches.delete('qg-wb'); } catch (e) {}   // 📥 v138: المذكرات المحفوظة في الجهاز لحسابه بس
     try { window.google && google.accounts.id.disableAutoSelect(); } catch (e) {}
     if (msg) { location.hash = ''; renderLogin(msg, good); } else route();
@@ -503,13 +506,13 @@
       if (r && r.ok && r.session && auth) { auth.session = r.session; auth.exp = r.exp || auth.exp; lsSet(LS.auth, auth); }
       if (r && r.ok && r.gm && auth && auth.role !== 'admin') setTimeout(() => gmShow(r.gm), 700);   // 🎁 v137: شهر هدية من المالك
       if (r && r.ok && r.an && auth) setTimeout(() => anShow(r.an), 900);   // 📣 v150: إعلان أو «شهر مجاناً للكل» ما شافه (المالك: تجاربه هو بس)
-      if (r && r.ok && auth && r.wbk && r.wbk !== auth.wbk) { auth.wbk = r.wbk; cryptoKey2 = null; lsSet(LS.auth, auth); }   // 🔑 مفتاح المذكرات الجديدة   // 🔑 الدخول الدائم (v116): الخادم يجدّد الجلسة مرة باليوم، فما يطلع أبداً ما دام يفتح الموقع
+      if (r && r.ok && auth && !isFree()) QGK.take(r.ks);   // 🔑 v199: مفاتيح مجموعات الملفات
       if (r && !r.ok && r.error === 'upgraded') { if (!((await sallaPoll()) || {}).paid) logout(esc(r.msg || _T('تم تفعيل اشتراكك، سجّل دخولك من جديد.')), false, 1); }   // 🎉 الزائر اشترك (لو من سلة: نبدّل جلسته على طول)
       else if (r && !r.ok && (r.error === 'kicked' || r.error === 'session')) logout(esc(r.msg || _T('انتهت الجلسة، سجّل دخولك من جديد.')));
       else if (r && r.ok && auth.role === 'admin' && ((r.staff && r.staff !== auth.staff) || (r.teach || '') !== (auth.teach || ''))) { auth.staff = r.staff || auth.staff; auth.teach = r.teach || ''; lsSet(LS.auth, auth); }   // 👨‍🏫 صار يرفع مقاطعه؟
       if (r && r.ok && auth && auth.role === 'admin' && (r.cmw || 0) !== (auth.cmw || 0)) { auth.cmw = r.cmw || 0; lsSet(LS.auth, auth); cmwBadge(); }   // 💬 تعليقات تنتظر ردّه
-      if (r && r.ok && auth && auth.role !== 'admin' && ['pay', 'salla', 'renew', 'inv', 'ref', 'ig'].some(k => JSON.stringify(r[k] || null) !== JSON.stringify(auth[k] || null))) {   // 💳🛍 الدفع انفتح/انقفل · ⏰ موعد اشتراكه تغيّر · 🎁 الدعوة
-        const rn = JSON.stringify(r.renew || null) !== JSON.stringify(auth.renew || null); auth.pay = r.pay || null; auth.salla = r.salla || null; auth.renew = r.renew || null; auth.inv = r.inv || null; auth.ref = r.ref || 0; const ign = JSON.stringify(r.ig || null) !== JSON.stringify(auth.ig || null); auth.ig = r.ig || 0; lsSet(LS.auth, auth);
+      if (r && r.ok && auth && auth.role !== 'admin' && ['pay', 'salla', 'renew', 'inv', 'ref', 'ig', 'self'].some(k => JSON.stringify(r[k] || null) !== JSON.stringify(auth[k] || null))) {   // 💳🛍 الدفع انفتح/انقفل · ⏰ موعد اشتراكه تغيّر · 🎁 الدعوة
+        const rn = JSON.stringify(r.renew || null) !== JSON.stringify(auth.renew || null); auth.pay = r.pay || null; auth.salla = r.salla || null; auth.renew = r.renew || null; auth.inv = r.inv || null; auth.ref = r.ref || 0; const ign = JSON.stringify(r.ig || null) !== JSON.stringify(auth.ig || null); auth.ig = r.ig || 0; auth.self = r.self || 0; lsSet(LS.auth, auth);
         if ((rn || ign) && (!location.hash || location.hash === '#')) { const b = $('#rnw'); if (b) { b.innerHTML = renewBar() + igBar(); bindSub(b); } } }
       if (r && r.ok && auth && auth.role !== 'free' && Array.isArray(r.vids) && JSON.stringify(r.vids) !== JSON.stringify(auth.vids || [])) {   // 🎬 مقاطع جديدة انرفعت للموقع
         auth.vids = r.vids; lsSet(LS.auth, auth); if (/^#sharh(-(salman|abdullah)(\/[ft])?)?$/.test(location.hash)) route(); }   // صفحة المدرسين مفتوحة: نحدّث حالة الدروس
@@ -518,6 +521,7 @@
       if (r && r.ok && auth && isSub() && r.plan && (r.plan !== auth.plan || (r.pkg || '') !== (auth.pkg || '') || (r.fu || 0) !== (auth.fu || 0))) {   // 📦 باقته تغيّرت (اشترى، أو المالك غيّرها، أو خلصت مدة التأسيس)
         const was = auth.plan || 'full'; auth.plan = r.plan; auth.pkg = r.pkg || ''; auth.fu = r.fu || 0; lsSet(LS.auth, auth);
         if (was !== r.plan && (!location.hash || /^#($|sharh|advisor|me$|watch-(af|sf|ss|ts|tf|tb)|fq-|wb-t)/.test(location.hash))) route(); }   // الأقفال تتحدّث في الصفحة المفتوحة
+      if (r && r.ok && auth && auth.ks && window.caches && !lsGet('qg_k1c', 0)) { lsSet('qg_k1c', 1); caches.open('qg-wb').then(async c => { for (const q of await c.keys()) if (/^\/p\/wb\/[a-z]+\/\d+\.bin$/.test(new URL(q.url).pathname)) await c.delete(q); }).catch(() => {}); }   // 📥 v199: صفحات محفوظة بالمفتاح القديم
       if (r && r.ok && isSub()) setTimeout(resRecover, 1500);   // 📨 نتائج اكتملت وما وصلت للخادم (مرة كل 10 دقائق)
     } catch (e) {} finally { hbBusy = false; }
   }
@@ -529,9 +533,9 @@
     const m = /^([qv])(\d+)/.exec(h); if (m) return SET_NAME(m[1] + m[2]);
     if (/^sub-t\d{1,2}$/.test(h)) return _T('الاختبار المحاكي ') + h.slice(5);
     if (/^board/.test(h)) return _T('لوحة الصدارة'); if (/^t-/.test(h)) return _T('التدريب على نقاط ضعفك'); if (/^watch-(af|tb)/.test(h)) return _T('تأسيس اللفظي'); if (/^watch-(s[fs]|t[sf])/.test(h)) return _T('تأسيس الكمي'); if (/^fq-/.test(h)) return _T('اختبارات التأسيس'); if (h === 'advisor') return _T('مرشدك الأكاديمي'); if (/^watch-(at|tm)/.test(h)) return _T('تدريب اللفظي'); if (/^watch-tq/.test(h)) return _T('تدريب الكمي');
-    if (/^words-/.test(h)) return _T('كلماتي');
+    if (/^words-/.test(h)) return _T('كلماتي'); if (/^self/.test(h)) return _T('التعلم الذاتي');
     h = h.replace(/^(rules(-v)?)\/.*$/, '$1');   // #rules/circles
-    return { notes: _T('دفتري'), rules: _T('قوانين الكمي'), 'rules-v': _T('قواعد اللفظي'), plan: _T('خطة المذاكرة'), skills: _T('نقاط القوة والضعف'), badges: _T('الإنجازات'), vocab: _T('قاموس الكلمات'), words: _T('كلماتي'), 'words-go': _T('كلماتي'), 'words-more': _T('كلماتي'), 'words-test': _T('كلماتي'), 'wb-q': _T('مذكرة الكمي'), 'wb-v': _T('مذكرة اللفظي'), 'wb-va': _T('مذكرة اللفظي المترجمة'), 'wb-vas': _T('مذكرة اللفظي المترجمة'), 'wb-tq': _T('تأسيس الكمي'), 'wb-tv': _T('تأسيس اللفظي') }[h.replace(/-v\d+$/, '').replace(/@\d+$/, '')] || '';
+    return { notes: _T('دفتري'), rules: _T('قوانين الكمي'), 'rules-v': _T('قواعد اللفظي'), plan: _T('خطة المذاكرة'), skills: _T('نقاط القوة والضعف'), badges: _T('الإنجازات'), vocab: _T('قاموس الكلمات'), words: _T('كلماتي'), 'words-go': _T('كلماتي'), 'words-more': _T('كلماتي'), 'words-test': _T('كلماتي'), 'wb-q': _T('مذكرة الكمي'), 'wb-v': _T('مذكرة اللفظي'), 'wb-va': _T('مذكرة اللفظي المترجمة'), 'wb-vas': _T('مذكرة اللفظي المترجمة'), 'wb-vb': _T('مذكرة اللفظي 3'), 'wb-vbs': _T('مذكرة اللفظي 3'), 'wb-tq': _T('تأسيس الكمي'), 'wb-tv': _T('تأسيس اللفظي') }[h.replace(/-v\d+$/, '').replace(/@\d+$/, '')] || '';
   }
   // ⏰ كم يوم باقي على نهاية اشتراك الطالب (بتقويم الرياض) — auth.renew = {until, nag: قرب يخلص أو خلص, auto: ينتهي تلقائياً, grace} من الخادم
   const renewLeft = () => { const R = auth && auth.renew; return R && R.until ? rDay(R.until) - rDay(Date.now()) : null; };
@@ -1149,17 +1153,18 @@ up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('
   //    sn = رقم النتيجة الثابت في استوديو تيك توك (#studio-r-N وحالة التصوير r<N>): الترتيب هنا بالدرجة، والرقم ما يتغير لما تنضاف نتيجة جديدة
   const RES = pub => [
     { n: 97, sn: 1, q: '98.5', v: '95', t: _T('«تخيل مجهود ٤ ايام بس جبت 97، يخي مدري كيف اشكركم. والله اني شفت دورتكم بالصدفة على اليوتيوب، سبحان من ساقني لكم.»'), by: _T('من طلاب الدورة · نوفمبر 2026') },
+    { n: 97, im: '97b', sn: 5, f: 1, t: _T('«يالله كيف اوفي حقكككمم، لولا الله ثم انتم لما جبتها، وضاق علي الوقت ما بين القدرات والتحصيلي. والله انه عهد علي لادعيلكم كلما طرى علي سواد الثانوي. شكراً لكل واحد ساهم في ذي الدوره، حبكمممم»'), by: _T('من طالبات الدورة') },   // v198: صورتها فيها الدرجة الكلية بس
     { n: 94, sn: 2, q: '92.7', v: '96.3', t: !pub && salOn() ? _T('«والله ما ارضى إلى بال100، وإن شاء الله الدرجه الجايه 100. الله يسعدك انت و استاذ سلمان ما قصرتو.»') : _T('«والله ما ارضى إلى بال100، وإن شاء الله الدرجه الجايه 100.»'), by: _T('من طلاب الدورة · اختبار 2 نوفمبر 2026') },
     { n: 92, sn: 3, f: 1, q: '89.8', v: '95', t: _T('«الحمدلله جبت ٩٢ وارتفعت درجتي ١٢ درجة عن اختباري الاول بمذاكرة ثلاث اسابيع بس، والله ابدا ما كنت متوقعة اجيب هالدرجة.»'), by: _T('من طالبات الدورة · اختبار 2 نوفمبر 2026') }];
-  const resStrip = () => _T`<a class="rstrip" href="#results"><span class="rs-n" aria-hidden="true"><b>97</b><b>94</b><b>92</b></span><span class="rs-t"><b>نتائج طلابنا في اختبار القدرات</b><small>درجات حقيقية أرسلها لنا طلاب الدورة في نوفمبر</small></span><span class="rs-go">شوف النتائج ‹</span></a>`;
+  const resStrip = () => _T`<a class="rstrip" href="#results"><span class="rs-n" aria-hidden="true"><b>97</b><b>97</b><b>94</b><b>92</b></span><span class="rs-t"><b>نتائج طلابنا في اختبار القدرات</b><small>درجات حقيقية أرسلها لنا طلاب الدورة</small></span><span class="rs-go">شوف النتائج ‹</span></a>`;
   function renderResults() {
     document.title = _T('نتائج طلابنا | Q-Guide');
-    const card = r => `<li class="rc"><div class="rct"><button type="button" class="rim" data-full="/assets/results/r${r.n}-full.jpg" aria-label="${_T`صورة النتيجة من موقع قياس: الدرجة الكلية ${r.n}`}"><img src="/assets/results/r${r.n}.jpg" alt="" width="360" height="360"></button>
+    const card = r => `<li class="rc"><div class="rct"><button type="button" class="rim" data-full="/assets/results/r${r.im || r.n}-full.jpg" aria-label="${_T`صورة النتيجة من موقع قياس: الدرجة الكلية ${r.n}`}"><img src="/assets/results/r${r.im || r.n}.jpg" alt="" width="360" height="360"></button>
         <dl class="rsb">${r.q ? `<div><dt>${_T('الكمي')}</dt><dd>${r.q}</dd></div><div><dt>${_T('اللفظي')}</dt><dd>${r.v}</dd></div>` : `<div><dt>${_T('الدرجة الكلية')}</dt><dd>${r.n}</dd></div>`}</dl></div>
       <blockquote class="rq"><p>${r.t}</p></blockquote><p class="rby">${r.by}</p></li>`;
     app.innerHTML = topbar(_T`<span class="ttl">🏆 نتائج طلابنا</span><span class="sp"></span>`, _T`<a class="ib" href="#" title="الرئيسية">→</a>`) +
       _T`<main class="wrap resp">
-        <div class="hero"><div><h1>نتائج طلابنا</h1><p>درجات حقيقية في اختبار القدرات (الإنجليزي) أرسلها لنا طلاب الدورة في نوفمبر 2026. اضغط أي صورة وتشوف صفحة النتيجة من موقع قياس.</p></div></div>
+        <div class="hero"><div><h1>نتائج طلابنا</h1><p>درجات حقيقية في اختبار القدرات (الإنجليزي) أرسلها لنا طلاب الدورة. اضغط أي صورة وتشوف صفحة النتيجة من موقع قياس.</p></div></div>
         <ul class="rcs">${RES().map(card).join('')}</ul>
         <p class="rnt">الكلام كلام الطلاب نفسهم، والنتائج تختلف من طالب لطالب حسب مستواه ومذاكرته.</p>
         ${isFree() ? _T`<div class="rcta"><button type="button" class="btn gold" data-sub>اشترك في الدورة <small>${subFrom()}</small></button><a class="btn ghost" href="#q1">جرّب القسم 1 مجاناً</a></div>` : ''}
@@ -1358,6 +1363,7 @@ up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('
     if (h === 'find') return renderFind();
     if (h === 'cards') { if (auth.role === 'admin') return renderCards(); location.hash = ''; return; }
     if (/^wb-[qv]s?(@\d{1,3})?$/.test(h)) { const k = h.split('@')[0]; return renderWorkbook(k[3], k.length === 5, +(h.split('@')[1] || 0)); }
+    if (/^wb-vbs?(@\d{1,3})?$/.test(h)) { const k = h.split('@')[0]; return renderWorkbook('vb', k === 'wb-vbs', +(h.split('@')[1] || 0)); }   // 📚 v194: مذكرة اللفظي 3 (حسب الأقسام)
     if (/^wb-vas?(@\d{1,3})?$/.test(h)) { const k = h.split('@')[0]; return renderWorkbook('va', k === 'wb-vas', +(h.split('@')[1] || 0)); }   // 🌐 v116: مذكرة اللفظي المترجمة (عربي + إنجليزي) والمحلولة منها
     if (/^wb-t[qv](@\d{1,3})?$/.test(h)) return renderWorkbook(h.slice(3, 5), false, +(h.split('@')[1] || 0));   // 🧱 مذكرات التأسيس (قواعد الكمي/اللفظي)
     if (/^watch-af[1-4]$/.test(h)) { location.replace('#watch-tb' + h.slice(8)); return; }   // v181: دروس تأسيس اللفظي = دروس طلال (نفس الأربعة)
@@ -1377,6 +1383,7 @@ up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('
     if (h === 'board' || h === 'board-week' || h === 'board-month' || h === 'board-exam') return renderBoard(h === 'board-exam' ? 'exam' : 'week');   // 🏆 الافتراضي: هذا الأسبوع
     if (/^board-set-[qv]\d{1,2}$/.test(h)) return renderBoard('set:' + h.slice(10));
     if (h === 'plan') return renderPlan();
+    if (h === 'self' || /^self-[a-z]{1,2}\d{1,2}[a-z]?$/.test(h)) return renderSelf(h.slice(5));   // 🧠 v196 التعلم الذاتي
     if (/^t-[a-z-]+$/.test(h) || MIX_ID.test(h)) return renderPlayer(h);
     if (h === 'skills') return renderSkills();
     if (/^vocab(-v\d{1,2})?$/.test(h)) return renderVocab(h.length > 5 ? h.slice(6) : '');
@@ -1575,7 +1582,7 @@ up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('
       google.accounts.id.renderButton(host, { theme: 'filled_blue', size: 'large', shape: 'pill', text: 'signin_with', locale: EN ? 'en' : 'ar', width: 280 });
     } catch (e) { host.innerHTML = '<span style="color:var(--bad)">' + esc(e.message) + '</span>'; }
   }
-  const authFrom = r => ({ name: r.name, email: r.email, phone: r.phone || '', key: r.key, exp: r.exp, session: r.session, gender: r.gender || '', role: r.role || 'student', staff: r.staff || '', files: r.files || null, member: r.member || '', display: r.display || r.name, avatar: r.avatar || '', sub: r.sub || '', yt: r.yt || null, vids: r.vids || [], ended: r.ended ? 1 : 0, pay: r.pay || null, salla: r.salla || null, renew: r.renew || null, teach: r.teach || '', plan: r.plan || '', pkg: r.pkg || '', fu: r.fu || 0, inv: r.inv || null, ref: r.ref || 0, rg: r.rg || 0 });   // 🎁 inv = صديق دعاه (زائر) · ref = أيام «ادعُ صديقك» (0 = موقّف) · rg = أيام هدية انضافت له الحين
+  const authFrom = r => ({ name: r.name, email: r.email, phone: r.phone || '', key: r.role === 'free' ? r.key : '', ks: r.ks || null, exp: r.exp, session: r.session, gender: r.gender || '', role: r.role || 'student', staff: r.staff || '', files: r.files || null, member: r.member || '', display: r.display || r.name, avatar: r.avatar || '', sub: r.sub || '', yt: r.yt || null, vids: r.vids || [], ended: r.ended ? 1 : 0, pay: r.pay || null, salla: r.salla || null, renew: r.renew || null, teach: r.teach || '', plan: r.plan || '', pkg: r.pkg || '', fu: r.fu || 0, inv: r.inv || null, ref: r.ref || 0, rg: r.rg || 0, self: r.self || 0 });   // 🎁 inv = صديق دعاه (زائر) · ref = أيام «ادعُ صديقك» (0 = موقّف) · rg = أيام هدية انضافت له الحين
   async function onCredential(resp) {
     const host = $('#gbtn'); if (host) host.innerHTML = _T('<div class="spin"></div><span style="margin-inline-start:10px;color:var(--mut)">جارٍ تسجيل الدخول…</span>');
     try {
@@ -1677,6 +1684,7 @@ up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('
           ${toolA('#arena', '⚔️', _T('الساحة 1v1'), FR ? _T`تحدَّ طالب مباشرة، ${FREE_GAMES} مباريات مجانية كل يوم` : _T('تحدَّ طالب مباشرة في 20 سؤال كمي ولفظي'), FR ? _T('<span class="frb">مجاني</span>') : _T('<span class="beta">جديد</span>'), 1)}
           ${toolA('/test/', '🧪', _T('الاختبارات المحاكية'), FR ? _T('الاختبار المحاكي 1 مجاني، والـ 16 الباقية للمشتركين') : _T('17 اختبار بنفس شكل قياس المحوسب'), FR ? _T('<span class="frb">1 مجاني</span>') : '', 1)}</div>
         <div class="tg"><h3>تعلّم وراجع</h3>
+          ${sfOn() ? toolA('#self', '🧠', _T('التعلم الذاتي'), _T('شرائح كل الدروس تمشي عليها بنفسك، ومعك المساعد'), _T('<span class="beta">جديد</span>')) : ''}
           ${toolA('#words', '📚', _T('كلماتي'), wdToolSub(), _T('<span class="beta">جديد</span>'))}
           ${toolA('#find', '🔎', _T('ابحث عن سؤال'), FR ? _T('اكتب السؤال أو صوّره ونقولك إذا هو في الدورة ووين') : _T('اكتب السؤال أو صوّره ونقولك وين تلقاه'), FR ? _T('<span class="frb">مجاني</span>') : _T('<span class="beta">جديد</span>'), 1)}
           ${RULES_ON ? toolA('#rules', '📐', _T('قوانين الكمي'), _T('القوانين اللي تحتاجها أسئلة الدورة، وتنطبع')) + toolA('#rules-v', '📘', _T('قواعد اللفظي'), _T('طرق الحل وأنواع الأسئلة في صفحة وحدة'), FR ? '' : _T('<span class="beta">جديد</span>')) : ''}
@@ -1729,7 +1737,7 @@ up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('
   function prefetchSets() {
     if (prefetching || !manifest) return; const c = navigator.connection || {}; if (c.saveData) return; prefetching = true;
     const ids = isFree() ? ['q1', 'v1'] : [...manifest.quant, ...manifest.verbal].map(s => s.id);
-    const run = () => { const id = ids.shift(); if (!id) return; fetch('/p/data/' + (isFree() ? 'free/' : '') + id + '.bin?v=' + setV(id), { priority: 'low' }).catch(() => {}).finally(() => setTimeout(run, 400)); };
+    const run = () => { const id = ids.shift(); if (!id) return; fetch(isFree() ? '/p/data/free/' + id + '.bin?v=' + setV(id) : QGK.path('/p/data/' + id + '.bin?v=' + setV(id)), { priority: 'low' }).catch(() => {}).finally(() => setTimeout(run, 400)); };
     setTimeout(run, 2500);
   }
   async function renderWorkbooks() {
@@ -1748,6 +1756,7 @@ up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('
       _T('<h3 class="wbg">🏋️ التدريب</h3>') +
       card(_T('مذكرة الكمي'), '📐', _T('194 صفحة · 14 قسماً'), 'q') +
       card(_T('مذكرة اللفظي'), '📖', _T('140 صفحة · 14 نموذجاً'), 'v') +
+      card(_T('مذكرة اللفظي 3'), '📚', _T('كل قسم لحاله · 810 سؤال بدون تكرار · 131 صفحة'), 'vb') +
       _T`<div class="wbc"><div class="ic">🌐</div><div class="tx"><b>مذكرة اللفظي المترجمة</b><span class="mut">عربي وإنجليزي: كل سؤال وتحته ترجمته، وكل خيار وتحته معناه · 180 صفحة · 14 نموذجاً</span></div>
         <div class="ac"><a class="btn sm" href="#wb-va">📖 افتح المترجمة (مع القلم)</a><a class="btn sm ghost wbsol" href="#wb-vas">📗 المترجمة المحلولة (مع الشرح)</a></div></div>` +
       `<p class="mut" style="font-size:13px;margin:6px 0 0;grid-column:1/-1">${_T('تفتح المذكرات من حسابك في الموقع، وكتابتك بالقلم تُحفظ على جهازك.')}<br>${_T('📗 النسخة المحلولة نفس صفحات المذكرة وجنب كل سؤال إجابته. لا تعتمد عليها 100%، ممكن يكون فيها أخطاء، فإذا شكّيت في إجابة راجع شرح المقطع.')}</p>`;
@@ -1771,6 +1780,7 @@ up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('
   const wbNoteKey = (kind, n) => 'qg_wbn_' + kind + '_' + n;
   function wbSecs(kind, VA) {
     if (kind === 'q') return WBQ_PG.map((p, i) => [_T`القسم ${i + 1}`, p]);
+    if (kind === 'vb') return [[_T('التناظر اللفظي'), 2], [_T('إكمال الجمل'), 24], [_T('الخطأ السياقي'), 45], [_T('استيعاب المقروء'), 60]];   // v194
     if (kind === 'v' && !VA) return WBV_PG.map((p, i) => [_T`النموذج ${i + 1}`, p]);
     if (kind === 'tq') return QR_S.map((x, i) => [_T`المهارة ${i + 1}` + ': ' + (EN ? x[1] : x[0]), x[2]]).concat(QR_L.map((x, i) => [_T`الدرس ${i + 1}` + ': ' + (EN ? x[1] : x[0]), x[2]]));
     return [];
@@ -1792,12 +1802,11 @@ up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('
   }
   async function renderWorkbook(kind, solved, startPage) {
     const found = !!WB_T[kind], VA = kind === 'va', dirK = VA && solved ? 'vas' : kind;   // 🌐 va = المترجمة: المحلولة منها مذكرة كاملة لحالها (vas، صفحاتها غير)
-    const title = found ? WB_T[kind][0] : EN ? (kind === 'q' ? 'Quant workbook' : VA ? 'Verbal workbook (with Arabic)' : 'Verbal workbook') + (solved ? ' (solved)' : '') : (kind === 'q' ? 'مذكرة الكمي' : VA ? 'مذكرة اللفظي المترجمة' : 'مذكرة اللفظي') + (solved ? ' المحلولة' : '');   // i18n:skip
+    const title = found ? WB_T[kind][0] : EN ? (kind === 'q' ? 'Quant workbook' : VA ? 'Verbal workbook (with Arabic)' : kind === 'vb' ? 'Verbal workbook 3 (by section)' : 'Verbal workbook') + (solved ? ' (solved)' : '') : (kind === 'q' ? 'مذكرة الكمي' : VA ? 'مذكرة اللفظي المترجمة' : kind === 'vb' ? 'مذكرة اللفظي 3' : 'مذكرة اللفظي') + (solved ? ' المحلولة' : '');   // i18n:skip
     document.title = title + ' | Q-Guide';
     let meta; const mu = '/p/wb/' + dirK + '/meta.json?v=' + WB_V;
     try { meta = await (await fetch(mu)).json(); } catch (e) { try { const c = window.caches && await caches.match(mu); meta = c ? await c.json() : null; } catch (x) { meta = null; } }   // 📥 v138: بدون نت = النسخة المحفوظة
     if (!meta) { toast(_T('تعذّر تحميل المذكرة: تأكد من النت')); location.hash = ''; return; }
-    if (meta.key === 2 && !auth.wbk) { try { const r = await api({ op: 'me', session: auth.session }); if (r && r.wbk) { auth.wbk = r.wbk; lsSet(LS.auth, auth); } } catch (e) {} }   // 🔑 مفتاح المذكرات الجديدة (يجي مع الجلسة)
     if (WB) lwbStop();
     const lastKey = 'qg_wbpage_' + dirK; let page = Math.min(meta.pages, Math.max(1, startPage || lsGet(lastKey, 1)));
     const me = WB = { kind: dirK, meta, page, cache: {}, pen: null, solved: !!solved && !VA, sp: new Set(meta.sp || []), z: 1, drawn: new Map(), views: new Map(), penN: 0 };
@@ -2018,7 +2027,7 @@ up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('
     return { on: () => !!P };
   }
   // 📥 بدون نت — رابط كل صفحة نفس اللي يطلبه pageBitmap بالضبط
-  const wbUrl = (dir, n, ver) => `/p/wb/${dir}/${String(n).padStart(3, '0')}.bin${ver ? '?v=' + ver : ''}`;
+  const wbUrl0 = (dir, n, ver) => `/p/wb/${dir}/${String(n).padStart(3, '0')}.bin${ver ? '?v=' + ver : ''}`, wbUrl = (dir, n, ver) => QGK.path(wbUrl0(dir, n, ver));
   // v176: صفحة تبدّلت لحالها (meta.pv = {صفحة: رقم} · المحلولة meta.spv) ← عنوانها هي بس يتغيّر، ورقم المذكرة (v) يبقى فكتابة القلم على كل الصفحات تبقى
   const wbVer = (meta, n, s) => { const b = s ? meta.sv || 1 : meta.v || 0, x = (s ? meta.spv : meta.pv) || {}; return x[n] ? b + '.' + x[n] : b; };
   const wbUrls = () => { const { kind, meta } = WB, L = []; for (let n = 1; n <= meta.pages; n++) L.push(WB.solved && WB.sp.has(n) ? wbUrl(kind + 's', n, wbVer(meta, n, 1)) : wbUrl(kind, n, wbVer(meta, n, 0))); return L; };
@@ -2103,12 +2112,10 @@ up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('
     S = S || WB;   // 📘 v158: S = عارض المذكرة الكامل (WB) أو مذكرة الدرس تحت المقطع (LW)
     const dir = S.solved && S.sp.has(n) ? kind + 's' : kind, key = dir + n; if (S.cache[key]) return S.cache[key];
     const ver = wbVer(S.meta, n, dir !== kind);   // v = نسخة المذكرة (لما تنبدّل صفحاتها، ما نقرأ القديمة من كاش المتصفح)
-    const u = wbUrl(dir, n, ver); let r = null;
-    try { if (window.caches) r = await caches.match(u); } catch (e) {}   // 📥 v138: محفوظة في جهازه؟ (تنفتح بدون نت)
-    if (!r) { try { r = await fetch(u, { cache: 'force-cache' }); } catch (e) { throw new Error('page net'); } }   // 🐞 v138: النت انقطع غير المفتاح الغلط (قبل كان يطلّعه من حسابه)
-    if (!r.ok) throw new Error('page ' + r.status);
-    const buf = new Uint8Array(await r.arrayBuffer()); const k = S.meta.key === 2 ? await getKey2() : await getKey();
-    let plain; try { plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, k, buf.slice(12)); } catch (e) { throw new Error('bad key'); }
+    const plain = await QGK.open(wbUrl0(dir, n, ver), async u => {
+      let r = null; try { if (window.caches) r = await caches.match(u); } catch (e) {}   // 📥 v138: محفوظة في جهازه؟ (تنفتح بدون نت)
+      if (!r) { try { r = await fetch(u, { cache: 'force-cache' }); } catch (e) { throw new Error('page net'); } }   // 🐞 v138: النت انقطع غير المفتاح الغلط (قبل كان يطلّعه من حسابه)
+      return r; });
     let bmp = await createImageBitmap(new Blob([plain], { type: 'image/jpeg' }));
     if ((dir === 'vs' || dir === 'vas') && !S.meta.gen) { try { const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(bmp, 0, 0); if (vsFix(x, c.width, c.height)) bmp = await createImageBitmap(c); } catch (e) {} }   // 🟩 v161
     const keys = Object.keys(S.cache); if (keys.length > 12) delete S.cache[keys[0]];
@@ -2251,7 +2258,6 @@ up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('
       try { meta = await (await fetch(mu)).json(); } catch (e) { try { const c = window.caches && await caches.match(mu); meta = c ? await c.json() : null; } catch (x) { meta = null; } }
       if (LW !== me) return;
       if (!meta) { me.meta = null; $('#lwbpage').innerHTML = _T('<div class="center wbnet">تعذّر تحميل المذكرة: تأكد من النت.<br><button type="button" class="btn sm" id="lwbretry">↻ جرّب مرة ثانية</button></div>'); $('#lwbretry').onclick = load; return; }
-      if (meta.key === 2 && !auth.wbk) { try { const r = await api({ op: 'me', session: auth.session }); if (r && r.wbk) { auth.wbk = r.wbk; lsSet(LS.auth, auth); } } catch (e) {} }
       me.meta = meta; me.sp = new Set(meta.sp || []); if (lw.b > meta.pages) lw.b = meta.pages;
       me.pen = QGPen.attach($('#lwbwrap'), { storageKey: null, onToggle: penUi, rich: true, text: true });   // 🧰 v160
       show(start);
@@ -2501,7 +2507,7 @@ up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('
     const qq = fqqId(k, n), hasQ = ((k === 'af' || k === 'tb') || (qq && !noFound())) && !isFree(), qH = qq ? '#fqq-' + qq : '#fq-' + n;   // 📝 الدرس له اختبار (تأسيس اللفظي · v182 تأسيس الكمي)
     if (qq) FQQ_BACK = location.hash;
     const lw = lwbFor(k, n, cur);   // 📘 v158: صفحات المذكرة اللي تخص هالمقطع (تنعرض تحته)
-    const hasW = /^(ss|sf|ts|tf)$/.test(k) && !isFree() && !!(auth && auth.wbk) && !noFound();   // 📚 v123: اختبار كلمات درس تأسيس الكمي (بعد ما يشوفه، أو لو المقطع ما نزل)
+    const hasW = /^(ss|sf|ts|tf)$/.test(k) && !isFree() && hasK() && !noFound();   // 📚 v123: اختبار كلمات درس تأسيس الكمي (بعد ما يشوفه، أو لو المقطع ما نزل)
     const solve = fd ? (hasQ ? _T`<a class="btn sm gold" href="${qH}">📝 اختبر فهمك</a>` : '') + (lw && lw.on ? _T`<button type="button" class="btn sm${hasQ ? ' ghost' : ''}" data-lwgo>📘 مذكرة الدرس ↓</button>` : _T`<a class="btn sm${hasQ ? ' ghost' : ''}" href="${X.wb(n)}">📘 قواعد الدرس</a>`) + _T`<a class="btn sm ghost" href="${tpH}">🧱 دروس التأسيس</a>`
       : k === 'at' ? _T`<a class="btn sm" href="#v${cur.m}${cur.q0 ? '@' + cur.q0 : ''}">✍️ حل أسئلة الجزء</a><a class="btn sm ghost" href="${tpH}">🏋️ التدريب</a>`   // 🏋️ v136: يفتح النموذج على أول سؤال في هالجزء
       : X ? _T`<a class="btn sm" href="#${X.sv}${n}">✍️ حل ${vLabel(X.sv, n)}</a><a class="btn sm ghost" href="${tpH}">🏋️ التدريب</a>` : _T`<a class="btn sm" href="#${k}${n}">✍️ حل ${vLabel(k, n)}</a>`;
@@ -3256,7 +3262,7 @@ up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('
     const st = planState(), plan = PLANS.find(p => p.id === st.id), X = wdSess(E), all = !X.next, P = wdP(), xs = E.X.slice();
     if (wdWtDue(P) && wdWtCan(P)) xs.push({ i: '🧪', t: _T('اختبار الأسبوع'), h: '#words-week' });
     // ملف الكلمات يتحمّل بعد الرسم (للتغطية): نعيد رسم الشريط لما يوصل
-    if (!WD && !PTH_L && auth && auth.wbk && !isFree()) { PTH_L = 1; wdReady(null).then(D => { PTH_L = 0; if (!D) return; try { wdCovNote(D); } catch (e) {} document.querySelectorAll('section.pth').forEach(el => { el.outerHTML = pathStrip(); }); }).catch(() => { PTH_L = 0; }); }
+    if (!WD && !PTH_L && hasK() && !isFree()) { PTH_L = 1; wdReady(null).then(D => { PTH_L = 0; if (!D) return; try { wdCovNote(D); } catch (e) {} document.querySelectorAll('section.pth').forEach(el => { el.outerHTML = pathStrip(); }); }).catch(() => { PTH_L = 0; }); }
     const head = E.p1 ? _T`<b>🧭 مسارك: إنجليزي الاختبار</b> <span class="mut">اليوم ${E.n} من ${E.ed}${plan ? _T`، وبعدها ${plan.name}` : ''}</span>` : _T`<b>🧭 مسارك</b> <span class="mut">مستواك ${elvName(E.elv)} · القدرات تحتاج <bdi dir="ltr">B1–B2</bdi></span>`;
     const row = (p, i) => `<li class="${p.ok ? 'ok' : ''}${p === X.next ? ' now' : ''}"><a href="${p.h}"><span class="ses-i" aria-hidden="true">${p.ok ? '✓' : i + 1}</span><span class="ses-x"><b><span aria-hidden="true">${p.i}</span> ${p.t}</b><small>${wdMin(p.m)} · ${p.s}</small></span></a></li>`;
     const LV = WD ? wdLvl(WD, P) : null;   // 🎓 v126: مستواه وبار المستوى اللي بعده
@@ -3378,9 +3384,7 @@ up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('
   let WD = null, wdLoading = null, WDX = null, wdxLoading = null, WDF = null, WDLK = null;
   async function wdBin(name) {   // ملف مشفّر بالمفتاح الثاني (gzip، أو بدون ضغط للمتصفحات القديمة)
     const gz = typeof DecompressionStream === 'function';
-    const r = await fetch('/p/data/' + name + (gz ? '' : '0') + '.bin?v=' + WD_V, { cache: 'force-cache' }); if (!r.ok) throw new Error('data ' + r.status);
-    const buf = new Uint8Array(await r.arrayBuffer()), key = await getKey2();
-    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12));
+    const plain = await QGK.open('/p/data/' + name + (gz ? '' : '0') + '.bin?v=' + WD_V);
     return JSON.parse(gz ? await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text() : new TextDecoder().decode(plain));
   }
   async function wdLoad() {
@@ -3405,7 +3409,7 @@ up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('
   }
   // زر «أضف لكلماتي» في فقاعة الكلمة: تنضاف لتدريب اليوم (الصندوق 0) · لو هي في كلماته يقول له
   function wdTipAdd(id) {
-    if (!id || !WD || !WD.by[id] || isFree() || !auth || !auth.wbk) return '';
+    if (!id || !WD || !WD.by[id] || isFree() || !hasK()) return '';
     return wdSt(wdP(), id) ? _T('<small class="vtst">✓ في كلماتك</small>') : _T`<button type="button" class="vtadd" data-wid="${id}">➕ أضف لكلماتي</button>`;
   }
   function wdAddTap(b) {
@@ -3999,7 +4003,7 @@ up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('
   // 🧪 اختبار الأسبوع: مرة كل 7 أيام · يحتاج 10 كلمات في كلماته على الأقل
   function wdWtDue(P) { return !P.wt || wdDay() - (P.wt.d || 0) >= 7; }
   function wdWtCan(P) { return Object.keys(P.a || {}).length >= 10; }
-  const covOn = () => !!(auth && auth.wbk) && !isFree();
+  const covOn = () => hasK() && !isFree();
   const COV_SPIN = '<section class="cov" id="cov"><div class="center"><div class="spin" style="margin:0 auto"></div></div></section>';
   const covLv = p => p >= 80 ? 'ok' : p >= 50 ? 'mid' : 'low';
   const wkDate = w => { const d = new Date(WD_EPOCH + w * 7 * DAYMS); return d.getDate() + '/' + (d.getMonth() + 1); };
@@ -4191,7 +4195,7 @@ up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('
     app.innerHTML = topbar(_T`<span class="ttl">جارٍ التحميل…</span>`, _T`<a class="ib" href="#" title="رجوع">→</a>`) + _T('<div class="center"><div class="spin" style="margin:0 auto 12px"></div><span id="ldmsg">تحميل الأسئلة…</span></div>');
     if (RULES_ON && !isFree()) ruleMapLoad();   // خريطة «راجع القاعدة» تنزل مع الأسئلة
     let set; try { set = await loadSet(id); } catch (e) { app.innerHTML = topbar('', `<a class="ib" href="#">→</a>`) + _T('<div class="center">تعذّر فتح الأسئلة (') + esc(e.message) + _T('). <a href="#">رجوع</a></div>'); return; }
-    const wdq = !isFree() && auth && auth.wbk ? wdLoad().catch(() => null) : null;   // 📚 كلمات «كلماتي»: معنى أدق وزر «أضف لكلماتي» لما يضغط كلمة
+    const wdq = !isFree() && hasK() ? wdLoad().catch(() => null) : null;   // 📚 كلمات «كلماتي»: معنى أدق وزر «أضف لكلماتي» لما يضغط كلمة
     await loadVocab(); if (set.kind !== 'verbal' && rmapP) await rmapP;
     if (wdq) await Promise.race([wdq, new Promise(r => setTimeout(r, 1500))]);
     if (progSyncOn() && !PSY.pulled && PROG_ID.test(id)) {   // 🔄 أول فتح بعد الدخول: ننتظر نسخة حسابه (لو حل من جهاز ثاني يكمل من وين وقف)
@@ -4271,11 +4275,11 @@ up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('
       else {
         const open = P.passOpen[gi] != null ? P.passOpen[gi] : true;
         html += _T`<div class="ghd">Passage ${g.num}: ${esc(g.title)} <small>— استيعاب المقروء</small></div>
-        <div class="pass ${open ? '' : 'closed'}" id="pass"><div class="ph" id="ph"><span>📄 القطعة <span class="ar">اضغط للإخفاء/الإظهار</span></span><span id="pch">${open ? '▲' : '▼'}</span></div><div class="pread"><button type="button" class="sayb" data-say-sel="#pass .pb" data-say-t="${esc(g.title || '')}" data-lang="en" aria-label="استمع للقطعة">${SAYSVG}<span>استمع للقطعة</span></button>${auth && auth.wbk && !isFree() ? _T('<button type="button" class="vch" id="vch" aria-haspopup="menu" title="اختر الصوت"></button>') : ''}</div><div class="pb">${pmWrap(g.passage, t => wordsHtml(t))}</div>${vocabChips(g.passage, 120) ? _T`<details class="tr vocab pw"><summary>📖 كلمات القطعة <small>(اضغط على أي كلمة في القطعة لترجمتها)</small></summary><div class="vcs">${vocabChips(g.passage, 120)}</div></details>` : ''}</div>`;
+        <div class="pass ${open ? '' : 'closed'}" id="pass"><div class="ph" id="ph"><span>📄 القطعة <span class="ar">اضغط للإخفاء/الإظهار</span></span><span id="pch">${open ? '▲' : '▼'}</span></div><div class="pread"><button type="button" class="sayb" data-say-sel="#pass .pb" data-say-t="${esc(g.title || '')}" data-lang="en" aria-label="استمع للقطعة">${SAYSVG}<span>استمع للقطعة</span></button>${hasK() && !isFree() ? _T('<button type="button" class="vch" id="vch" aria-haspopup="menu" title="اختر الصوت"></button>') : ''}</div><div class="pb">${pmWrap(g.passage, t => wordsHtml(t))}</div>${vocabChips(g.passage, 120) ? _T`<details class="tr vocab pw"><summary>📖 كلمات القطعة <small>(اضغط على أي كلمة في القطعة لترجمتها)</small></summary><div class="vcs">${vocabChips(g.passage, 120)}</div></details>` : ''}</div>`;
       }
     }
     const tag = set.kind === 'quant' ? (it.part ? `Question ${it.n} (Part ${it.part})` : `Question ${it.n}`) : `Q ${it.n}`;
-    html += _T`<div class="q"><div class="hd"><span class="n">سؤال ${p + 1}<small>من ${items.length}</small></span><span class="hd-r">${set.kind === 'verbal' ? sayBtn(it.q, 'en') : ''}<button type="button" class="mk st ${mk && mk.s ? 'on' : ''}" id="mkS" aria-pressed="${!!(mk && mk.s)}" title="احفظ السؤال في دفتري" aria-label="احفظ السؤال في دفتري">${STARSVG}</button><button type="button" class="mk nt ${mk && mk.n ? 'on' : ''}" id="mkN" title="اكتب ملاحظتك على السؤال" aria-label="ملاحظتي">${NOTESVG}</button><span class="tag ltr">${tag}</span></span></div>`;
+    html += _T`<div class="q"><div class="hd"><span class="n">سؤال ${p + 1}<small>من ${items.length}</small></span><span class="hd-r">${set.kind === 'verbal' ? sayBtn(it.q, 'en') : ''}<button type="button" class="mk st ${mk && mk.s ? 'on' : ''}" id="mkS" aria-pressed="${!!(mk && mk.s)}" title="احفظ السؤال في دفتري" aria-label="احفظ السؤال في دفتري">${STARSVG}</button><button type="button" class="mk nt ${mk && mk.n ? 'on' : ''}" id="mkN" title="اكتب ملاحظتك على السؤال" aria-label="ملاحظتي">${NOTESVG}</button>${qeCan() && /^[qv](?:[1-9]|1[0-4])$/.test(mkSrc) ? `<button type="button" class="mk ed" id="mkE" title="عدّل السؤال (للمالك)" aria-label="عدّل السؤال">${QE_PEN}</button>` : ''}<span class="tag ltr">${tag}</span></span></div>`;
     if (set.kind === 'quant') html += `<img class="qi" src="${it.img}" width="${it.w}" height="${it.h}" alt="Question ${it.n}">` + qenHtml(it) + qtrHtml(it, perm);
     else html += (it.tag ? `<div class="qtag"><bdi dir="ltr">${esc(EN ? it.tag.split(' – ')[0] : it.tag)}</bdi></div>` : '') + `<p class="txt ltr">${erQ(it, wordsHtml)}</p>`;
     const two = set.kind === 'quant' || it.opts.every(o => o.length <= 28);
@@ -4298,6 +4302,7 @@ up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('
     const qd = $('#qtr'); if (qd) qd.addEventListener('toggle', () => lsSet(QTR_LS, qd.open ? 1 : 0));
     $('#mkS').onclick = e => { const b = e.currentTarget, c = markOf(mkSrc, mkI), on = !(c && c.s); markSet(mkSrc, mkI, { s: on ? 1 : 0 }); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); toast(on ? _T('⭐ انحفظ السؤال في دفتري') : _T('انشال السؤال من دفتري')); badgeCheckSoon(); };
     $('#mkN').onclick = () => { const n = $('#nt'); n.classList.toggle('open'); if (n.classList.contains('open')) { const t = $('#ntx'); t.focus(); n.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } };
+    { const ed = $('#mkE'); if (ed) ed.onclick = () => { const id = P.id; qeOpen(mkSrc + ':' + mkI, it, () => { if (P && P.id === id) renderPlayer(id, i); }); }; }   // ✏️ v195
     let ntT = 0; $('#ntx').oninput = () => { clearTimeout(ntT); ntT = setTimeout(() => { const nx = $('#ntx'); if (!nx) return; const v = nx.value.trim(); markSet(mkSrc, mkI, { n: v }); const b = $('#mkN'); if (b) b.classList.toggle('on', !!v); badgeCheckSoon(); }, 500); };
     const ph = $('#ph'); if (ph) ph.onclick = () => { const p = $('#pass'); p.classList.toggle('closed'); P.passOpen[gi] = !p.classList.contains('closed'); $('#pch').textContent = P.passOpen[gi] ? '▲' : '▼'; };
     document.querySelectorAll('.opt').forEach(b => b.onclick = () => { if (P.prog.a[i]) return; P.sel = +b.dataset.k; document.querySelectorAll('.opt').forEach(x => x.classList.toggle('sel', +x.dataset.k === P.sel)); const c = $('#confirm'); if (c) c.disabled = false; });
@@ -4310,6 +4315,87 @@ up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('
     const sf = $('#shufOff'); if (sf) sf.onclick = () => shufApply(0);
     const sk = $('#skip'); if (sk) sk.onclick = () => { const o = nextOpen(i); if (o >= 0) showQ(o); };
     const cf = $('#confirm'); if (cf) cf.onclick = () => { if (P.sel == null) return; answer(i, P.sel); };
+  }
+  // ---------- ✏️ v195 المالك يعدّل السؤال من صفحته (المالك 22 ديسمبر 2026: «لو جيت بغير سؤال يمديني اغيره من هنا») · API cf-142 adm_qe_* ----------
+  const qeCan = () => !!(auth && auth.role === 'admin' && auth.staff === 'owner');
+  const QE_PEN = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4.2L16.3 4.5a1.9 1.9 0 0 1 2.7 0l.5.5a1.9 1.9 0 0 1 0 2.7L8.2 19z"/><path d="M14.5 6.3l3.2 3.2"/></svg>';
+  const qeWhere = r => { const p = r.split(':'); return p.length === 3 ? `الاختبار المحاكي ${p[0].slice(1)} · القسم ${p[1]} · سؤال ${+p[2] + 1}` : `${r[0] === 'q' ? 'القسم' : 'النموذج'} ${p[0].slice(1)} · سؤال ${+p[1] + 1}`; };
+  // بطاقة السؤال البيضاء (نفس شكل صور الأسئلة): النص والكسور والخيارات
+  function qeCard(e, o) {
+    const L = Math.max(...o.map(x => x.length)), f = s => FX_ANY.test(s) || /[\^(]/.test(s) ? mx(fxDiv(s)) : esc(s);
+    return `<div class="qec-t">${f(e)}</div><div class="qec-o ${L <= 12 ? 'c4' : L <= 26 ? 'c2' : 'c1'}">${o.map((x, i) => `<div><span class="qec-l">${LETTERS[i]})</span> ${f(x)}</div>`).join('')}</div>`;
+  }
+  // نرسم البطاقة نفسها على صورة PNG (من أماكن الحروف في الصفحة: يشتغل في كل المتصفحات)
+  function qeShot(el) {
+    const B = el.getBoundingClientRect(), Z = 2, c = document.createElement('canvas'); c.width = Math.ceil(B.width * Z); c.height = Math.ceil(B.height * Z);
+    const x = c.getContext('2d'); x.scale(Z, Z); x.fillStyle = '#fff'; x.fillRect(0, 0, B.width, B.height); x.fillStyle = '#111'; x.textBaseline = 'alphabetic';
+    const W = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), R = document.createRange(); let n;
+    while ((n = W.nextNode())) { const cs = getComputedStyle(n.parentElement); x.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const m = x.measureText('Hg'), asc = m.fontBoundingBoxAscent || parseFloat(cs.fontSize) * 0.93, chars = Array.from(n.data); let at = 0, run = '', rx = 0, ry = 0, rh = 0;
+      const flush = () => { if (run.trim()) { const ds = m.fontBoundingBoxDescent || parseFloat(cs.fontSize) * 0.25; x.fillText(run, rx - B.left, ry - B.top + (rh - asc - ds) / 2 + asc); } run = ''; };
+      for (const ch of chars) { R.setStart(n, at); R.setEnd(n, at + ch.length); at += ch.length; const r = R.getClientRects()[0]; if (!r || !r.width) { flush(); continue; }
+        if (run && Math.abs(r.top - ry) > 2) flush(); if (!run) { rx = r.left; ry = r.top; rh = r.height; } run += ch; }
+      flush(); }
+    el.querySelectorAll('.fr>.fn').forEach(f => { const r = f.getBoundingClientRect(), w = parseFloat(getComputedStyle(f).borderBottomWidth) || 1; x.fillRect(r.left - B.left, r.bottom - B.top - w, r.width, w); });
+    return { img: c.toDataURL('image/png'), w: Math.round(B.width), h: Math.round(B.height), nf: 1 };
+  }
+  async function qeFile(file) {   // صورة يرفعها هو: نصغّرها لين تدخل الحد
+    const url = await new Promise((yes, no) => { const r = new FileReader(); r.onload = () => yes(r.result); r.onerror = no; r.readAsDataURL(file); });
+    const im = await new Promise((yes, no) => { const i = new Image(); i.onload = () => yes(i); i.onerror = no; i.src = url; });
+    for (let mw = 1400, q = 0.9; mw > 500; mw -= 250, q -= 0.05) { const s = Math.min(1, mw / im.naturalWidth), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s);
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); const d = c.toDataURL('image/jpeg', q);
+      if (d.length < 680000) { const k = Math.min(1, 700 / c.width); return { img: d, w: Math.round(c.width * k), h: Math.round(c.height * k) }; } }
+    throw new Error('الصورة كبيرة. جرّب صورة أصغر.');
+  }
+  async function qeOpen(ref, it, back) {
+    let r; try { r = await admCall({ op: 'adm_qe_get', ref }); } catch (e) { return toast('تعذّر فتح السؤال: ' + e.message); }
+    if (!r || !r.cur) return;
+    const C = r.cur, Q = r.s === 'q', n = C.o.length, ao = C.ao || (Q ? null : C.o.map(() => '')), hasFig = !!r.f && !C.nf;
+    let mode = 'keep', up = null, busy = false;
+    const ov = document.createElement('div'); ov.className = 'modal qem'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'تعديل السؤال');
+    ov.innerHTML = `<div class="m"><div class="qem-h"><h3>✏️ تعديل السؤال</h3><button type="button" class="ib" id="qex" aria-label="إغلاق">✕</button></div>
+      <p class="qem-w">يتعدّل عند كل الطلاب في:${r.refs.map(x => `<span>${qeWhere(x)}</span>`).join('')}</p>
+      ${Q ? `<div class="qem-pv"><div class="qem-l">شكل السؤال عند الطالب</div><div id="qepv"></div><div class="qem-m" role="radiogroup" aria-label="صورة السؤال">
+        <button type="button" data-m="keep">الصورة الحالية</button><button type="button" data-m="draw">اكتبها من النص</button><button type="button" data-m="file">ارفع صورة</button><input type="file" id="qef" accept="image/*" hidden></div><p class="qem-n" id="qepn"></p></div>` : ''}
+      <label class="qem-l" for="qee">نص السؤال بالإنجليزي</label><textarea id="qee" dir="ltr" rows="3">${esc(C.e)}</textarea>
+      ${Q ? '<p class="qem-n">الكسر يُكتب كذا: <bdi dir="ltr">(2x + y)/((1/2)y)</bdi> والأس كذا: <bdi dir="ltr">x^2</bdi></p>' : r.p ? '<p class="qem-n">نص القطعة نفسها ما يتعدّل من هنا، السؤال وخياراته بس.</p>' : ''}
+      <div class="qem-l">الخيارات <small>اضغط الحرف لتحديد الإجابة الصحيحة</small></div>
+      <div class="qem-o">${C.o.map((o, i) => `<div class="qem-r"><button type="button" class="qem-k" data-k="${i}" aria-label="الإجابة الصحيحة ${LETTERS[i]}">${LETTERS[i]}</button><input type="text" dir="ltr" class="qeo" value="${esc(o)}" aria-label="الخيار ${LETTERS[i]}">${ao ? `<input type="text" dir="rtl" class="qea" value="${esc(ao[i] || '')}" placeholder="ترجمته" aria-label="ترجمة الخيار ${LETTERS[i]}">` : ''}</div>`).join('')}</div>
+      <label class="qem-l" for="qer">ترجمة السؤال</label><textarea id="qer" dir="auto" rows="2">${esc(C.a)}</textarea>
+      <label class="qem-l" for="qexp">شرح المعلم <small>يعتمد عليه المساعد الذكي</small></label><textarea id="qexp" dir="auto" rows="4">${esc(C.x)}</textarea>
+      <label class="qem-c" id="qexw" hidden><input type="checkbox" id="qexk"> <span>السؤال تغيّر والشرح مكتوب للسؤال القديم. عدّله، أو علّم هنا إذا كان ما زال صحيح. لين تعدّله، المساعد يشرح بدونه.</span></label>
+      <p class="qem-e" id="qeer" role="alert"></p>
+      <div class="acts"><button type="button" class="btn gold" id="qes">احفظ وانشر للطلاب</button><button type="button" class="btn ghost" id="qec">إلغاء</button><span class="sp"></span>${r.edited ? `${r.edited.back ? '<button type="button" class="btn ghost sm" id="qeu">↩ النسخة اللي قبل</button>' : ''}<button type="button" class="btn ghost sm" id="qeu0">رجّع الأصل</button>` : ''}</div></div>`;
+    document.body.appendChild(ov); const kd = document.onkeydown; document.onkeydown = null; const $o = s => ov.querySelector(s); let k = C.k;
+    const vals = () => ({ e: $o('#qee').value.trim(), a: $o('#qer').value.trim(), x: $o('#qexp').value.trim(), o: [...ov.querySelectorAll('.qeo')].map(i => i.value.trim()), ao: ao ? [...ov.querySelectorAll('.qea')].map(i => i.value.trim()) : null, k });
+    const start = JSON.stringify(vals()), dirty = () => JSON.stringify(vals()) !== start || mode !== 'keep';
+    const close = () => { ov.remove(); document.onkeydown = kd; document.removeEventListener('keydown', esck, true); };
+    const quit = async () => { if (busy) return; if (dirty() && !await QGDlg.confirm('تطلع بدون ما تحفظ التعديل؟', { ok: 'اطلع' })) return; close(); };
+    const esck = e => { if (e.key === 'Escape' && !document.querySelector('.qgdlg')) { e.stopPropagation(); quit(); } };
+    document.addEventListener('keydown', esck, true);
+    const paint = () => { const v = vals(), ch = v.e !== C.e || v.o.join('|') !== C.o.join('|');
+      ov.querySelectorAll('.qem-k').forEach(b => { const on = +b.dataset.k === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+      const st = (v.e !== r.orig.e || v.o.join('|') !== r.orig.o.join('|') || k !== r.orig.k) && v.x === r.orig.x; $o('#qexw').hidden = !st;
+      if (!Q) return; if (ch && mode === 'keep' && !hasFig) mode = 'draw';
+      ov.querySelectorAll('[data-m]').forEach(b => { b.classList.toggle('on', b.dataset.m === mode); b.setAttribute('aria-pressed', b.dataset.m === mode); });
+      const pv = $o('#qepv'); if (mode === 'draw') pv.innerHTML = `<div class="qec" id="qec0" dir="ltr">${qeCard(v.e, v.o)}</div>`; else { const g = mode === 'file' && up ? up : it; pv.innerHTML = g && g.img ? `<img src="${g.img}" alt="صورة السؤال">` : ''; }
+      $o('#qepn').textContent = mode === 'keep' && ch ? 'الصورة الحالية فيها النص القديم والسؤال فيه رسم. ارفع صورة جديدة للسؤال كامل.' : mode === 'draw' && hasFig ? 'انتبه: السؤال فيه رسم، والصورة المكتوبة ما فيها إلا النص.' : ''; };
+    ov.addEventListener('input', paint); ov.querySelectorAll('.qem-k').forEach(b => b.onclick = () => { k = +b.dataset.k; paint(); });
+    ov.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { if (b.dataset.m === 'file') return $o('#qef').click(); mode = b.dataset.m; paint(); if (mode === 'keep') { b.classList.add('on'); } });
+    if (Q) $o('#qef').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { up = await qeFile(f); mode = 'file'; paint(); } catch (x) { $o('#qeer').textContent = (x && x.message) || 'ما قدرنا نقرأ الصورة.'; } };
+    $o('#qex').onclick = quit; $o('#qec').onclick = quit;
+    const done = m => { close(); QGE.reset(); Object.keys(cache).forEach(c => { if (/^([qv]\d{1,2}|qall|vall|t-.*|ar:.*)$/.test(c)) delete cache[c]; }); toast(m); back(); };
+    const run = async (body, m) => { if (busy) return; busy = true; $o('#qeer').textContent = ''; const b = $o('#qes'); b.disabled = true; b.textContent = 'جارٍ الحفظ…';
+      try { const x = await admCall(body); busy = false; if (x) done(m); } catch (e) { busy = false; b.disabled = false; b.textContent = 'احفظ وانشر للطلاب'; $o('#qeer').textContent = e.message; } };
+    $o('#qes').onclick = async () => { const v = vals(), body = Object.assign({ op: 'adm_qe_set', ref: r.ref, xok: $o('#qexk').checked && !$o('#qexw').hidden ? 1 : 0 }, v); if (Q && !v.e) { $o('#qeer').textContent = 'اكتب نص السؤال بالإنجليزي.'; return; }
+      if (mode === 'keep' && Q && (v.e !== C.e || v.o.join('|') !== C.o.join('|'))) { $o('#qeer').textContent = 'ارفع صورة جديدة للسؤال، أو اختر «اكتبها من النص».'; return; }
+      if (mode === 'file') Object.assign(body, up);
+      if (mode === 'draw') { if (document.fonts && document.fonts.ready) await document.fonts.ready;   // نقيس البطاقة بعرض ثابت، مهما كان عرض الجوال
+        const h = document.createElement('div'); h.className = 'qec shot'; h.dir = 'ltr'; h.innerHTML = qeCard(v.e, v.o); document.body.appendChild(h); try { Object.assign(body, qeShot(h)); } finally { h.remove(); } }
+      run(body, '✓ انحفظ السؤال، ويوصل للطلاب خلال دقايق'); };
+    const u = $o('#qeu'), u0 = $o('#qeu0'); if (u) u.onclick = () => run({ op: 'adm_qe_undo', ref: r.ref }, '↩ رجعت النسخة اللي قبل');
+    if (u0) u0.onclick = async () => { if (await QGDlg.confirm('يرجع السؤال مثل ما كان في ملف الدورة؟', { ok: 'رجّعه', danger: true })) run({ op: 'adm_qe_undo', ref: r.ref, all: 1 }, '↩ رجع السؤال الأصلي'); };
+    paint();
   }
   function feedback(it, a) {
     const ok = a.s === it.ans; const corr = it.opts[it.ans];
@@ -4730,15 +4816,13 @@ up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('
   // يجهّز صوت القطعة المعروضة (الصوت المختار) — بدون ما يشغّله
   async function auPrep(btn) {
     const v = auVoice(), tok = ++AU.prep; if (!btn) return;
-    if (v === 'device' || !auth || !auth.wbk || isFree()) { btn.dataset.au = ''; return; }
+    if (v === 'device' || !hasK() || isFree()) { btn.dataset.au = ''; return; }
     const I = await auIndex(), id = I.m && (I.m[auHash(auNorm(btn.dataset.saySel ? ($(btn.dataset.saySel) || {}).textContent : ''))] || I.m[auHash('t:' + auNorm(btn.dataset.sayT, 80))]);
     if (!id || tok !== AU.prep) return;
     const key = v + ':' + id; if (AU.ready && AU.ready.key === key) { btn.dataset.au = '1'; return; }
     btn.dataset.au = '';   // لين يجهز الصوت الجديد: الضغطة تقرأ بصوت الجهاز
     try {
-      const r = await fetch(`/p/au/${v}/${id}.bin?v=${AU_V}`, { cache: 'force-cache' }); if (!r.ok) return;
-      const buf = new Uint8Array(await r.arrayBuffer()), k = await getKey2();
-      const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, k, buf.slice(12));
+      const plain = await QGK.open(`/p/au/${v}/${id}.bin?v=${AU_V}`);
       if (tok !== AU.prep) return;
       if (AU.ready) URL.revokeObjectURL(AU.ready.url);
       AU.ready = { key, url: URL.createObjectURL(new Blob([plain], { type: 'audio/mpeg' })) }; btn.dataset.au = '1';
@@ -4956,9 +5040,7 @@ up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('
   async function fdLoad() {
     if (FD) return FD;
     const gz = typeof DecompressionStream === 'function';   // المتصفحات القديمة تاخذ نسخة بدون ضغط
-    const r = await fetch('/p/data/' + (gz ? 'find' : 'find0') + '.bin?v=' + FIND_V); if (!r.ok) throw new Error('data ' + r.status);
-    const buf = new Uint8Array(await r.arrayBuffer()), key = await getKey();
-    let plain; try { plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12)); } catch (e) { logout(); throw new Error('bad key'); }
+    const plain = await QGK.open('/p/data/' + (gz ? 'find' : 'find0') + '.bin?v=' + FIND_V);
     const txt = gz ? await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text() : new TextDecoder().decode(plain);
     FD = fdBuild(JSON.parse(txt).e); return FD;
   }
@@ -5210,7 +5292,7 @@ up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('
     return { ok: true, text: p.file ? r.text || '' : '', card: helpCard(r) };
   }
   // الزر العائم يطلع في الصفحات العامة بس (مو داخل حل الأسئلة، ولا الساحة، ولا صفحات المشرفين، ولا صفحة البحث نفسها)
-  const helpOn = h => h != null && (h === '' || /^(sharh|sharh-abdullah|sharh-salman|sharh-talal|level|notes|badges|plan|skills|me)$/.test(h) || /^rules(-v)?(\/|$)/.test(h) || /^vocab/.test(h) || h === 'words' || (/^board/.test(h) && h !== 'board-arena'));
+  const helpOn = h => h != null && (h === '' || /^(sharh|sharh-abdullah|sharh-salman|sharh-talal|level|notes|badges|plan|skills|me|self)$/.test(h) || /^rules(-v)?(\/|$)/.test(h) || /^vocab/.test(h) || h === 'words' || (/^board/.test(h) && h !== 'board-arena'));
   // 👤 ملف الطالب للمساعد (من جهازه): اختباره، سلسلته، أضعف مواضيعه، مهمة اليوم من خطته، وأنسب مكان يكمل فيه
   function helpProfile() {
     const P = { name: firstName(auth && (auth.display || auth.name)), free: isFree(), examIn: null, streak: 0, weak: [], task: '', next: '', nextId: '', lag: 0 };
@@ -5910,7 +5992,7 @@ up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('
     const RND = { q: '🎲 سؤال عشوائي ما تصوّر', v: '🎲 سؤال عشوائي ما تصوّر', c: '🎲 تجميعة ما تصوّرت' };
     const tile = x => {
       if (k === 'c') return `<span class="qn ar">تجميعة ${x.n}${x.rp ? ' · 🔁 تتكرر' : ''}</span><span class="pv pv3 ltr">${x.items.map(y => `<b>${esc(y.q)}</b>`).join('')}</span>`;
-      if (k === 'r') return `<span class="qn ar">${x.fem ? 'طالبة' : 'طالب'} · ${x.sc}</span><span class="pi pr"><img src="/assets/results/r${x.sc}.jpg" alt="" loading="lazy"></span>`;
+      if (k === 'r') return `<span class="qn ar">${x.fem ? 'طالبة' : 'طالب'} · ${x.sc}</span><span class="pi pr"><img src="/assets/results/r${x.im}.jpg" alt="" loading="lazy"></span>`;
       if (k === 'f') return `<span class="qn ar">اكتب «${esc(chKw())}»</span><span class="pv pf">📁 ملف ${x.count} سؤال تناظر تتكرر في الاختبار، مع معنى كل كلمة</span>`;
       const c = x.ch || {}, mk = ez && k === 'q' ? (c.tr ? ' · ⚠️' : '') + (c.f ? ' · 🖼' : '') : '';
       return `<span class="qn">Q ${x.n}${mk}${RV ? RVM[stRvOf(k + x.n)] || '' : ''}</span>${k === 'v' ? `<span class="pv ltr">${esc(x.q)}</span>` : `<span class="pi"><img src="${x.img}" alt="" loading="lazy"></span>`}`;
@@ -6326,14 +6408,14 @@ up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('
     '▫️ تقدّمك يتبعك على كل أجهزتك', '',
     '🛡 ضمان الدرجة: حل كل أسئلة الأقسام والنماذج، وإذا جبت أقل من 90 نرجّع لك اشتراكك (الشروط في الموقع)',
     '🛡 وفي باقة التأسيس الكمي واللفظي + التدريب: خلّص التأسيس كامل مع التدريب، وإذا جبت أقل من 95 نرجّع لك اشتراكك', '',
-    '🏆 نتائج طلابنا في نوفمبر: 97 و94 و92', '',
+    '🏆 نتائج طلابنا: 97 و97 و94 و92', '',
     '🎁 جرّب مجاناً قبل ما تشترك: القسم 1 كمي، والنموذج 1 لفظي، والاختبار المحاكي 1، وتحديد المستوى'];
   const chDesc = (kind, it, n) => [chHook(kind, it, n), '', ...CH_ABOUT, '🌐 q-guide.online', '📲 للاشتراك تواصل واتساب: ' + ST_WA.replace(/\s/g, ''), '', CH_TAGS].join('\n');
   const chDm = () => 'هلا، هذا ملف أسئلة التناظر اللي تتكرر في الاختبار مع معنى كل كلمة:\n' + CH_GIFT;
   // القائمة لكل نوع · مقطع التحدي: الكمي اللي فيه رسمة أول (والفخ الحقيقي قبل) · اللفظي الكلمات السهلة أول · التجميعات: اللي تكرر فعلاً أول (ترتيب البيانات)
   function stList(kind, data, chm) {
     if (kind === 'c') { const vm = new Map(data.verbal.map(x => [x.n, x])); return (data.comp || []).map(c => Object.assign({}, c, { items: c.v.map(v => vm.get(v)).filter(Boolean) })).filter(c => c.items.length === 3); }
-    if (kind === 'r') return RES(1).map((r, i) => ({ n: r.sn || i + 1, sc: r.n, q: r.q, v: r.v, t: r.t, by: r.by, fem: !!r.f }));   // n = sn الثابت (حالة التصوير r<N> ما تنقلب لنتيجة ثانية)
+    if (kind === 'r') return RES(1).map((r, i) => ({ n: r.sn || i + 1, sc: r.n, im: r.im || r.n, q: r.q, v: r.v, t: r.t, by: r.by, fem: !!r.f }));   // n = sn الثابت (حالة التصوير r<N> ما تنقلب لنتيجة ثانية)
     if (kind === 'f') { const C = stList('c', data); return [{ n: 1, items: C.length ? C[0].items.slice(0, 2) : [], count: C.filter(c => c.rp).length * 3 }]; }
     const L = data[kind === 'v' ? 'verbal' : 'quant'].slice(); if (!chm) return L;
     const rk = kind === 'v' ? x => (x.ch && x.ch.e) || 2 : x => { const c = x.ch || {}; return c.f && c.tr ? 0 : c.f ? 1 : c.tr ? 2 : 3; };
@@ -6370,8 +6452,8 @@ up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('
     if (kind === 'c') return wrap(' cc', top(series, 4), line + sub + `<div class="ch-stack">${it.items.map((x, q) => chQCard('v', x, q, `التناظر اللفظي · السؤال ${q + 1} من 3`)).join('')}</div>`,
       ask('اكتب حروف إجاباتك في التعليقات') + it.items.map((x, q) => chLinkHtml('v', x, q)).join(''));
     if (kind === 'r') {   // 🏆 نتيجة حقيقية (موافقين ينعرضون): الدائرة والدرجات وكلامه · بعدها صفحة النتيجة من قياس (إثبات) · بدون اسم ولا رقم
-      const a = `<div class="ch-card chr-a on" data-q="0"><div class="chr-row"><img class="chr-ring" src="/assets/results/r${it.sc}.jpg" alt=""><dl class="chr-sc">${it.q ? `<div><dt>الكمي</dt><dd>${esc(it.q)}</dd></div><div><dt>اللفظي</dt><dd>${esc(it.v)}</dd></div>` : `<div><dt>الدرجة الكلية</dt><dd>${it.sc}</dd></div>`}</dl></div><blockquote class="chr-qt">${esc(it.t)}</blockquote><div class="chr-by">${esc(it.by)}</div></div>`;
-      const b = `<div class="ch-card chr-b" data-q="1"><img class="chr-full" src="/assets/results/r${it.sc}-full.jpg" alt=""><div class="chr-cap">صفحة النتيجة من موقع قياس</div></div>`;
+      const a = `<div class="ch-card chr-a on" data-q="0"><div class="chr-row"><img class="chr-ring" src="/assets/results/r${it.im}.jpg" alt=""><dl class="chr-sc">${it.q ? `<div><dt>الكمي</dt><dd>${esc(it.q)}</dd></div><div><dt>اللفظي</dt><dd>${esc(it.v)}</dd></div>` : `<div><dt>الدرجة الكلية</dt><dd>${it.sc}</dd></div>`}</dl></div><blockquote class="chr-qt">${esc(it.t)}</blockquote><div class="chr-by">${esc(it.by)}</div></div>`;
+      const b = `<div class="ch-card chr-b" data-q="1"><img class="chr-full" src="/assets/results/r${it.im}-full.jpg" alt=""><div class="chr-cap">صفحة النتيجة من موقع قياس</div></div>`;
       return wrap(' chr', top('نتائج طلابنا', 0), `<div class="ch-line" id="chline">${esc(chHook(kind, it, n))}</div><div class="ch-stack">${a}${b}</div>`, '<span class="chr-note">النتائج تختلف من طالب لطالب حسب مستواه ومذاكرته</span>');
     }
     if (kind === 'f') {   // 📁 «اكتب كلمة وأرسل لك الملف»: معاينة أول سؤالين من الملف (بدون الجواب) — والملف يوصله فعلاً برابط في الخاص
@@ -6562,7 +6644,7 @@ up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('
     if (ex) return [kind === 'q' ? 'شرح سؤال كمي' : 'شرح سؤال تناظر', 'الطريقة كاملة في المقطع'];
     return kind === 'q' ? [c.f ? 'ركّز في الرسمة' : 'سؤال كمي', 'تقدر تحله في 5 ثواني؟'] : ['سؤال تناظر', 'تقدر تحله في 5 ثواني؟'];
   }
-  const thName = (kind, it, n) => 'cover-' + (kind === 'r' ? 'r' + it.sc : kind === 'f' ? 'f' : kind + n) + '.png';
+  const thName = (kind, it, n) => 'cover-' + (kind === 'r' ? 'r' + it.im : kind === 'f' ? 'f' : kind + n) + '.png';
   async function stThumb(kind, it, n, ex) {
     try { await Promise.all(['800 100px "Baloo Bhaijaan 2"', '700 100px "Baloo Bhaijaan 2"'].map(f => document.fonts.load(f, 'أبجد هوز ABC 123'))); } catch (e) {}
     const cv = document.createElement('canvas'); cv.width = TH.W; cv.height = TH.H; const g = cv.getContext('2d');
@@ -8155,6 +8237,129 @@ up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('
     const n = Math.max(1, dayDiff(adv.es || Date.now(), Date.now()) + 1);
     return adv.ed > 0 && n <= adv.ed ? `«إنجليزي الاختبار» · اليوم ${n} من ${adv.ed}` : 'خطة القدرات';
   }
+  // ---------- 🧠 v196 «التعلم الذاتي» (المالك 22 ديسمبر 2026: «ابغاك تضيف ميزة التعلم الذاتي يكون فيها جميع الشرائح والشرح بس بدون السكربت وفيها تحت يسار المساعد حقنا») ----------
+  //   #self = كل الدروس (تأسيس اللفظي · تأسيس الكمي · اللفظي · الكمي) · #self-<الدرس> = الشرائح: الطالب يمشي بنفسه، والحل يطلع خطوة خطوة والقلم يكتب. بدون سكربت المعلم:
+  //   الخادم (op ss، cf-143) يشيله قبل ما يرسل الدرس. المساعد تحت يسار: على شريحة سؤال يشرح نفس السؤال، وعلى غيرها محادثة عن الدرس.
+  //   مين يشوفها: المالك وفريقه دايم · الطلاب لما يفتحها المالك من «⚙️ الإعدادات» (auth.self: 0 مقفلة · 1 بدون تأسيس الكمي · 2 كل شي). تقدّمه في qg_self على جهازه.
+  const SFS = { d: null, L: {}, P: {}, url: {}, tm: 0 }, SF_LS = 'qg_self', SF_TAB = 'qg_self_tab', SF_ROT = 'qg_self_rot', SF_FOUND = /^self-(vf\d|s[1-5]|l\d\d)$/;
+  const sfOn = () => !!auth && (auth.role === 'admin' || (isSub() && auth.self > 0));
+  const sfSt = () => { const o = lsGet(SF_LS, null); return o && o.l ? o : { l: {}, last: '' }; };
+  const sfGrp = id => /^(vf|vm|qs)/.test(id) ? id.slice(0, 2) : 'dk';
+  const SF_G = { vf: _T('تأسيس اللفظي'), dk: _T('تأسيس الكمي'), vm: _T('اللفظي'), qs: _T('الكمي') };
+  const SF_AI = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l1.9 5.6a4 4 0 0 0 2.5 2.5l5.6 1.9-5.6 1.9a4 4 0 0 0-2.5 2.5L12 22.5l-1.9-5.6a4 4 0 0 0-2.5-2.5L2 12.5l5.6-1.9a4 4 0 0 0 2.5-2.5z"/></svg>';
+  async function sfCall(b) { const r = await api(Object.assign({ op: 'ss', session: auth.session }, b)); if (!r || !r.ok) throw new Error((r && r.msg) || ''); return r; }
+  const sfAll = g => g === 'dk' ? (SFS.d.dk ? SFS.d.dk.lessons : []) : SFS.d.x.filter(l => l.u === g);
+  const sfFind = id => SFS.d.x.find(l => l.id === id) || (SFS.d.dk && SFS.d.dk.lessons.find(l => l.id === id)) || null;
+  const sfNm = s => !EN ? s : s.replace(/التناظر/g, 'Analogies').replace(/إكمال الجمل/g, 'Sentence completion').replace(/الخطأ السياقي/g, 'Contextual error').replace(/القطعتان (\d+) و (\d+)/g, 'Passages $1 and $2').replace(/القطع (\d+) إلى (\d+)/g, 'Passages $1 to $2').replace(/القطعة (\d+)/g, 'Passage $1').replace(/الأسئلة من (\d+) إلى (\d+)/g, 'Questions $1 to $2').replace(/من (\d+) إلى (\d+)/g, '$1 to $2');
+  const sfName = l => l.k || l.u === 'vf' ? (EN ? (l.k || 'Lesson') + ' ' + l.n + ' · ' + l.en : (l.k === 'Skill' ? 'المهارة ' : 'الدرس ') + l.n + ' · ' + l.ar) : (EN ? l.en : l.ar) + ' · ' + sfNm(l.nm);
+  const sfPl = (n, en, few, one) => EN ? n + ' ' + en : n + ' ' + (n >= 3 && n <= 10 ? few : one);
+  const sfErr = e => e.message ? esc(e.message) : _T('تعذّر تحميل الدروس. تأكد من الإنترنت وحاول مرة ثانية.');
+  async function renderSelf(id) {
+    document.title = _T('التعلم الذاتي') + ' | Q-Guide';
+    const want = location.hash, here = () => location.hash === want;
+    app.innerHTML = topbar(`<span class="ttl">🧠 ${_T('التعلم الذاتي')}</span><span class="sp"></span>`, `<a class="ib" href="#" title="${_T('الرئيسية')}">→</a>`) + '<main class="wrap sf"><div class="center"><div class="spin" style="margin:0 auto"></div></div></main>';
+    bindCtl(); window.scrollTo(0, 0);
+    await new Promise(r => setTimeout(r));   // بعد sfStop (نفس حدث hashchange)، وإلا يسكّر الشرائح اللي نفتحها
+    try { if (!SFS.d) SFS.d = await sfCall({}); }
+    catch (e) { if (here()) { $('.sf').innerHTML = `<div class="sf-er"><p>${sfErr(e)}</p><button type="button" class="btn sm" id="sfre">${_T('حاول مرة ثانية')}</button></div>`; $('#sfre').onclick = () => renderSelf(id); } return; }
+    if (!here()) return;
+    sfPaint(); if (id) { if (sfFind(id)) sfPlay(id); else location.replace('#self'); }
+  }
+  function sfRow(l, nm) {
+    const p = sfSt().l[l.id], pc = p ? p.done ? 100 : Math.min(99, Math.round(100 * (p.m + 1) / l.s)) : 0, lock = !SFS.d.full && /^(vf|dk)$/.test(sfGrp(l.id));
+    const x = `<span class="sf-n"><b>${esc(nm)}</b><small>${sfPl(l.s, 'slides', 'شرائح', 'شريحة')}${l.q ? ' · ' + sfPl(l.q, 'questions', 'أسئلة', 'سؤال') : ''}</small></span><span class="sf-s">${lock ? '🔒' : p && p.done ? '✓' : p ? pc + '%' : EN ? '→' : '←'}</span>${p ? `<i style="width:${pc}%"></i>` : ''}`;
+    return lock ? `<button type="button" class="sf-r lk" data-up="${_T('دروس التأسيس')}">${x}</button>` : `<a class="sf-r${p && p.done ? ' fin' : ''}" href="#self-${l.id}">${x}</a>`;
+  }
+  function sfPaint() {
+    const W = $('.sf'), st = sfSt(), last = st.last && sfFind(st.last), G = ['vf', 'dk', 'vm', 'qs'].filter(g => sfAll(g).length);
+    let tab = lsGet(SF_TAB, ''); if (G.indexOf(tab) < 0) tab = SFS.d.full ? G[0] : 'vm';
+    const L = sfAll(tab), dn = A => `<bdi dir="ltr">${A.filter(l => (st.l[l.id] || {}).done).length}/${A.length}</bdi>`;
+    const box = (h, c, A, nm) => `<section class="sf-b" style="--c:${c}"><h3><span>${esc(h)}</span><small>${dn(A)}</small></h3>${A.map(l => sfRow(l, nm(l))).join('')}</section>`, num = l => l.n + '. ' + (EN ? l.en : l.ar);
+    let body = '';
+    if (tab === 'vf') body = box(SF_G.vf, '#7c3aed', L, num);
+    else if (tab === 'dk') body = SFS.d.dk.units.map(u => box(EN ? u.en : u.ar, u.color, L.filter(l => l.u === u.n), num)).join('');
+    else body = [...new Set(L.map(l => l.n))].map(n => { const A = L.filter(l => l.n === n); return box(EN ? A[0].en : A[0].ar, tab === 'vm' ? '#2563eb' : '#ea580c', A, l => sfNm(l.nm)); }).join('');
+    W.innerHTML = (auth.staff === 'owner' && SFS.d.pub !== 2 ? `<a class="sf-own" href="#admin-settings">${SFS.d.pub ? _T('مفتوحة للطلاب بدون تأسيس الكمي. تغيّرها من الإعدادات.') : _T('تشوفها أنت والمشرفين بس. تفتحها للطلاب من الإعدادات.')}</a>` : '') +
+      `<p class="sf-in">${_T('امش على شرائح كل درس بنفسك: اضغط والحل يطلع خطوة خطوة، ولو وقف عليك شي اضغط المساعد تحت يسار.')}</p>` +
+      (last && !(st.l[last.id] || {}).done ? `<a class="sf-c" href="#self-${last.id}"><span aria-hidden="true">▶</span><span><small>${_T('كمّل من وين وقفت')}</small><b>${esc(sfName(last))}</b></span><bdi dir="ltr">${st.l[last.id].i + 1}/${last.s}</bdi></a>` : '') +
+      `<div class="sf-t" role="tablist">${G.map(g => `<button type="button" role="tab" data-g="${g}" aria-selected="${g === tab}" class="${g === tab ? 'on' : ''}"><b>${SF_G[g]}</b><small>${dn(sfAll(g))}</small></button>`).join('')}</div><div class="sf-g">${body}</div>`;
+    W.querySelectorAll('.sf-t button').forEach(b => b.onclick = () => { lsSet(SF_TAB, b.dataset.g); sfPaint(); });
+    bindUp(W);
+  }
+  // صفحة العرض نفسها، بدون أشرطة المعلم ولا اختصاراته. إعدادات العرض المحفوظة على جهاز المالك ما تنلمس (localStorage وهمي داخل الإطار)
+  function sfHtml(t, dark) {
+    const one = (a, b) => { if (t.split(a).length !== 2) throw new Error(''); t = t.replace(a, () => b); };
+    const lay = JSON.stringify(JSON.stringify({ v: 2, nav: { on: 0 }, tools: { on: 0 }, hdr: { on: 0 } }));
+    t = t.replace(/<script>window\.QG_GET=[\s\S]*?<\/script>/, () => `<script>window.QG_GET=function(id){return parent.__sfDeck(id)};(function(){var m={'qg-say':'{"on":0}','qg-lay':${lay}};Object.defineProperty(window,'localStorage',{value:{getItem:function(k){return k in m?m[k]:null},setItem:function(k,v){m[k]=String(v)},removeItem:function(k){delete m[k]}}});
+      var ok={' ':1,Enter:1,ArrowRight:1,ArrowLeft:1,ArrowUp:1,ArrowDown:1,PageUp:1,PageDown:1,Home:1,End:1,Backspace:1};addEventListener('keydown',function(e){if(document.getElementById('pread')||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key==='Escape')parent.__sfEsc();if(!ok[e.key])e.stopImmediatePropagation()},true)})();</` + 'script>');
+    if (t.indexOf('parent.__sfDeck') < 0) throw new Error('');
+    one('if (nx) open(nx.id, 0, 0);', 'parent.__sfEnd();'); one('if (pv) open(pv.id, 9999, 0);', '');
+    one('if (nx) setTimeout(() => fetchLesson(nx.id)', 'if (0) setTimeout(() => fetchLesson(nx.id)');
+    one('wipe ? acts.findIndex(x => !x.pre) : 0', 'acts.length');   // بدون كلام: القلم يكتب الحل أول، وبعده يحوّط الإجابة
+    return t.replace('</head>', () => `<style>:root{--bench:${dark ? '#0b1220' : '#e8edf5'}}#home,#pnav,#ptools,#say,#lay,#help,#bcorner{display:none!important}</style></head>`);
+  }
+  function sfStop() { clearInterval(SFS.tm); SFS.tm = 0; const p = $('.sf-play'); if (!p) return; window.removeEventListener('resize', p._fit); document.removeEventListener('keydown', p._key); p.remove(); document.documentElement.classList.remove('xa-noscroll'); }
+  window.addEventListener('hashchange', sfStop);
+  async function sfPlay(id) {
+    sfStop();
+    const l = sfFind(id), pg = sfGrp(id) === 'dk' ? 'dp' : 'xp', ov = document.createElement('div'); ov.className = 'sf-play'; ov.dir = EN ? 'ltr' : 'rtl'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', sfName(l));
+    const X = `<button type="button" class="sf-x" aria-label="${_T('إغلاق')}" title="${_T('إغلاق')}">✕</button>`;
+    ov.innerHTML = `<div class="sf-top">${X}<b>${esc(sfName(l))}</b></div><div class="sf-ed" hidden></div><div class="sf-v"><div class="xa-pwait"><div class="spin"></div><p>${_T('نجهّز الشرائح…')}</p></div></div>
+      <button type="button" class="sf-rot"><span aria-hidden="true">⟳</span><span></span></button>
+      <div class="sf-pr" aria-hidden="true"><i></i></div>
+      <div class="sf-bar" dir="ltr"><button type="button" class="sf-ai">${SF_AI}<span>${_T('المساعد')}</span></button>
+        <div class="sf-nv"><button type="button" class="sf-pv" aria-label="${_T('السابق')}" disabled><i aria-hidden="true">‹</i><span>${_T('السابق')}</span></button><button type="button" class="sf-ct" aria-label="${_T('كل شرائح الدرس')}" title="${_T('كل شرائح الدرس')}" disabled>–</button><button type="button" class="sf-nx" disabled><span>${_T('التالي')}</span><i aria-hidden="true">›</i></button></div>
+        <span class="sf-rt">${X}</span></div>`;
+    document.body.appendChild(ov); document.documentElement.classList.add('xa-noscroll');
+    const q = s => ov.querySelector(s), out = () => { location.hash = '#self'; }; ov.querySelectorAll('.sf-x').forEach(b => { b.onclick = out; });
+    const small = () => Math.min(innerWidth, innerHeight) < 620, port = () => innerHeight > innerWidth && small();   // الجوال بالطول: الشريحة صغيرة، وزر يقلبها بالعرض
+    ov._fit = () => { const p = port(), r = p && !!lsGet(SF_ROT, 0), t = r ? _T('رجّعها بالطول') : _T('كبّر الشريحة بالعرض'); ov.classList.toggle('port', p && !r); ov.classList.toggle('rot', r); ov.classList.toggle('low', r || (small() && !p)); q('.sf-rot').lastChild.textContent = t; q('.sf-rot').setAttribute('aria-label', t); };
+    q('.sf-rot').onclick = () => { lsSet(SF_ROT, lsGet(SF_ROT, 0) ? 0 : 1); ov._fit(); }; window.addEventListener('resize', ov._fit); ov._fit();
+    const dark = document.documentElement.dataset.theme === 'dark', uk = pg + (dark ? 'd' : ''); let D;
+    const keep = (C, k, f) => C[k] || (C[k] = f().catch(e => { delete C[k]; throw e; }));
+    try {
+      const [page, les] = await Promise.all([keep(SFS.P, pg, () => sfCall({ f: pg })), keep(SFS.L, id, () => sfCall({ id }))]);
+      D = les; if (!SFS.url[uk]) SFS.url[uk] = URL.createObjectURL(new Blob([sfHtml(page.t, dark)], { type: 'text/html;charset=utf-8' }));
+    } catch (e) { if (ov.isConnected) q('.sf-v').innerHTML = `<div class="xa-pwait"><p>${sfErr(e)}</p></div>`; return; }
+    if (!ov.isConnected) return;
+    const p0 = sfSt().l[id], at = p0 && !p0.done ? Math.min(p0.i, l.s - 1) : 0, fr = document.createElement('iframe');
+    const focus = () => { try { fr.contentWindow.focus(); } catch (e) {} };
+    window.__sfDeck = lid => lid === id ? Promise.resolve({ d: D.d, n: D.n }) : Promise.reject(new Error('')); window.__sfEsc = () => { if (q('.sf-m')) pop(); else out(); };
+    fr.title = sfName(l); fr.src = SFS.url[uk] + '#' + id + '-' + (at + 1); fr.onload = focus; q('.sf-v').innerHTML = ''; q('.sf-v').appendChild(fr);
+    const A = () => { try { const a = fr.contentWindow.QGA; return a && a.S.lid === id ? a : null; } catch (e) { return null; } };
+    const chips = () => [...fr.contentWindow.document.querySelectorAll('#chips .chip')]; let cur = -1;
+    const pop = h => { const o = q('.sf-m'); if (o) o.remove(); if (!h) { focus(); return null; } const m = document.createElement('div'); m.className = 'sf-m'; m.innerHTML = `<div class="sf-mc">${h}</div>`; m.onclick = e => { if (e.target === m) pop(); }; q('.sf-v').appendChild(m); return m; };
+    const tick = () => {
+      const a = A(); if (!a) return; const i = a.S.i, n = a.count(), end = a.atEnd();
+      const c = (i + 1) + ' / ' + n; if (q('.sf-ct').textContent !== c) q('.sf-ct').textContent = c;
+      q('.sf-pr i').style.width = (100 * (i + 1) / n) + '%'; q('.sf-pv').disabled = !i && !a.S.step; q('.sf-nx').disabled = q('.sf-ct').disabled = false;
+      const s = sfSt(), p = s.l[id] || (s.l[id] = { i: -1, m: 0 });
+      if (p.i !== i || s.last !== id || (end && !p.done)) { p.i = i; p.m = Math.max(p.m, i); if (end) p.done = 1; s.last = id; lsSet(SF_LS, s); }
+      if (i === cur) return; cur = i;
+      const ed = q('.sf-ed'), ref = D.r[i]; ed.hidden = !(ref && D.ed.indexOf(i) >= 0); if (!ed.hidden) ed.innerHTML = `${_T('هذا السؤال تعدّل بعد الشريحة.')} <a href="#${ref.replace(':', '@')}">${_T('افتح السؤال الحالي')}</a>`;
+    };
+    const go = d => { const a = A(); if (!a) return; if (q('.sf-m')) pop(); a[d](); tick(); focus(); };
+    q('.sf-nx').onclick = () => go('next'); q('.sf-pv').onclick = () => go('prev');
+    q('.sf-ct').onclick = () => {
+      if (q('.sf-m')) { pop(); return; } const a = A(); if (!a) return;
+      const m = pop(`<h3>${_T('كل شرائح الدرس')}</h3><div class="sf-ch" dir="ltr">${chips().map((c, k) => `<button type="button" data-i="${k}" class="${c.classList[1] || ''}${k === a.S.i ? ' on' : ''}"${EN ? '' : ` title="${esc(c.title)}"`}>${esc(c.textContent)}</button>`).join('')}</div>`);
+      m.querySelectorAll('[data-i]').forEach(b => { b.onclick = () => { pop(); a.go(+b.dataset.i, 0); tick(); }; }); const on = m.querySelector('.on'); if (on) on.scrollIntoView({ block: 'nearest' });
+    };
+    window.__sfEnd = () => {
+      tick(); const L = sfAll(sfGrp(id)), nx = L[L.findIndex(x => x.id === id) + 1];
+      const m = pop(`<div class="sf-e"><span aria-hidden="true">✓</span><h3>${_T('خلصت الدرس')}</h3>${nx ? `<a class="btn" href="#self-${nx.id}">${_T('الدرس الجاي')}<small>${esc(sfName(nx))}</small></a>` : ''}<div><button type="button" class="btn ghost sm">${_T('أعد من البداية')}</button><a class="btn ghost sm" href="#self">${_T('كل الدروس')}</a></div></div>`);
+      m.querySelector('button').onclick = () => { pop(); const a = A(); if (a) a.go(0, 0); tick(); };
+    };
+    // 🎓 المساعد: سؤال من الدورة → شرح نفس السؤال وأسئلة متابعة عليه · غيره → محادثة، وفي خانة الكتابة اسم الدرس والشريحة
+    q('.sf-ai').onclick = () => {
+      if (!window.QGAI) return; const i = A() ? A().S.i : 0, ref = D.r[i];
+      if (ref) { const [s, k] = ref.split(':'); QGAI.open({ ref, label: SET_NAME(s) + ' · ' + _T('السؤال ') + (+k + 1), from: q('.sf-ai') }); return; }
+      QGAI.help(); const c = i ? chips()[i] : null, w = c ? (EN ? c.textContent : c.title) : '', ta = document.querySelector('.qgai textarea');
+      if (ta && !ta.value) { ta.value = (EN ? 'I have a question about ' : 'عندي سؤال عن ') + sfName(l) + (w ? (EN ? ', ' : '، ') + w : '') + ': '; ta.dispatchEvent(new Event('input')); try { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) {} }
+    };
+    ov._key = e => { if (document.querySelector('.qgai') || /^(INPUT|TEXTAREA)$/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape') { window.__sfEsc(); return; } if (/^(BUTTON|A)$/.test(e.target.tagName) && /^( |Enter)$/.test(e.key)) return; const d = { ArrowRight: 'next', ' ': 'next', Enter: 'next', PageDown: 'next', ArrowLeft: 'prev', PageUp: 'prev' }[e.key]; if (d) { e.preventDefault(); go(d); } };
+    document.addEventListener('keydown', ov._key); SFS.tm = setInterval(tick, 250);
+  }
   // ---------- 📚 الشروحات (المالك، v129 · العرض v130 · من الـ API ومراجعتك محفوظة v133 · للمشرفين + عرض تأسيس الكمي v134): شرح مذكرتي التدريب وتأسيس اللفظي ----------
   // المحتوى من الـ API الخاص (cf-95: ملفات xa/ في مستودع الـ API، تنقرأ لجلسات المالك والمشرفين بس، بدون مفتاح): adm_xa {f}. كل تعديل يطلع هنا أول ما ينرفع: تحديث الصفحة بس.
   // اعتمادك وملاحظاتك محفوظة في الـ API (جدول xa_rev): adm_xa_rev / adm_xa_rev_set — xa:<درس> اعتماد الدرس · xa:<درس>:n ملاحظة عامة · xa:<درس>:<شريحة>:<سطر> ملاحظة على سطر
@@ -9067,6 +9272,24 @@ up: [_T('دروس التأسيس بالفيديو واختباراتها'), _T('
       try { SET.cfg = await admCall({ op: 'adm_cfg_set', set: { ios_gift: F.m } }); SET.ig = null; await auditReload(); toast(F.m ? '✓ الجائزة شغّالة' : '✓ الجائزة موقّفة'); repaint(); }
       catch (e) { sv.disabled = false; toast('ما انحفظ: ' + e.message); } };
   }
+  // ---------- 🧠 v196 مفتاح «التعلم الذاتي» (config.selfstudy، cf-143): 0 المالك وفريقه · 1 الطلاب بدون تأسيس الكمي · 2 الطلاب وكل شي ----------
+  const SF_OPT = [['لي وللمشرفين بس', 'ما تطلع للطلاب.'], ['للطلاب بدون تأسيس الكمي', 'شرائح مذكرتي التدريب وتأسيس اللفظي.'], ['للطلاب ومعه تأسيس الكمي', 'كل الشرائح، ومنها شرائح تأسيس الكمي.']];
+  function sfBox() {
+    const m = SET.cfg && SET.cfg.self; if (m == null) return ''; const v = SET.sf == null ? m : SET.sf;
+    return `<section class="setc" aria-labelledby="set10"><h2 id="set10">🧠 التعلم الذاتي</h2>
+        <p class="mut setd">شرائح كل الدروس مع الحل خطوة خطوة، بدون السكربت، ومعها المساعد. دروس التأسيس تنفتح لباقة «التأسيس والتدريب» بس. <a href="#self">افتح الصفحة</a></p>
+        <div class="sf-op" role="radiogroup" aria-labelledby="set10">${SF_OPT.map((o, i) => `<label><input type="radio" name="sfm" value="${i}"${i === v ? ' checked' : ''}><span><b>${o[0]}</b><small>${o[1]}</small></span></label>`).join('')}</div>
+        <div class="setact"><button type="button" class="btn sm" id="sf-save"${v === m ? ' disabled' : ''}>حفظ</button><span class="mut">${v === m ? 'الحين: ' + SF_OPT[m][0] + '.' : 'عندك تغيير ما انحفظ.'}</span></div>
+      </section>`;
+  }
+  function sfBind(repaint, auditReload) {
+    document.querySelectorAll('[name=sfm]').forEach(r => { r.onchange = () => { SET.sf = +r.value; repaint(); }; });
+    const sv = $('#sf-save'); if (sv) sv.onclick = async () => {
+      const v = SET.sf; if (v && !await QGDlg.confirm('تفتح التعلم الذاتي للطلاب؟\n' + (v === 2 ? 'المشتركين يشوفون كل الشرائح من الحين، ومنها شرائح تأسيس الكمي.' : 'المشتركين يشوفون شرائح مذكرتي التدريب وتأسيس اللفظي من الحين.'), { ok: 'افتحها' })) return;
+      sv.disabled = true;
+      try { SET.cfg = await admCall({ op: 'adm_cfg_set', set: { selfstudy: v } }); SET.sf = null; SFS.d = null; await auditReload(); toast('✓ انحفظ'); repaint(); }
+      catch (e) { sv.disabled = false; toast('ما انحفظ: ' + e.message); } };
+  }
   function refBox() {
     const R = SET.ref, F = SET.rf; if (!R || !F) return '<section class="setc"><h2>🎁 ادعُ صديقك</h2><p class="mut setd">تعذّر تحميل أرقام الدعوات. حدّث الصفحة.</p></section>';
     const same = F.on === R.on && F.days === R.days, K = R.kpi || {}, opt = v => `<option value="${v}"${v === F.days ? ' selected' : ''}>${refDaysAr(v)}</option>`;
@@ -9203,7 +9426,7 @@ ${n} صف في ${Object.keys(R).length} جدول (حسابه، تقدّمه، ن
     top();
     try { await admLoadStaff(); if (!isOwner()) { location.hash = '#admin'; return; }
       const [c, a, e, ep, rf, tg, wa, dl] = await Promise.all([admCall({ op: 'adm_cfg' }), admCall({ op: 'adm_audit', kind: SET.ak }), admCall({ op: 'adm_errs' }), ownPushEp(), admCall({ op: 'adm_ref' }).catch(() => null), admCall({ op: 'adm_tg' }).catch(() => null), admCall({ op: 'adm_wa' }).catch(() => null), admCall({ op: 'adm_del_list' }).catch(() => null)]);
-      SET.cfg = c; SET.audit = a.rows || []; SET.errs = e.rows || []; SET.ep = ep; SET.life = Object.assign({}, c.life, { types: (c.life.types || []).slice() }); SET.ref = rf; SET.rf = rf ? { on: rf.on, days: rf.days } : null; SET.ig = null; SET.tg = tg; SET.wa = wa; SET.del = dl; }
+      SET.cfg = c; SET.audit = a.rows || []; SET.errs = e.rows || []; SET.ep = ep; SET.life = Object.assign({}, c.life, { types: (c.life.types || []).slice() }); SET.ref = rf; SET.rf = rf ? { on: rf.on, days: rf.days } : null; SET.ig = null; SET.sf = null; SET.tg = tg; SET.wa = wa; SET.del = dl; }
     catch (e) { const a = $('#adm'); if (a) a.innerHTML = `<div class="sum">تعذّر التحميل: ${esc(e.message)}</div>`; return; }
     if (location.hash !== '#admin-settings') return;
     top(); paintSettings();
@@ -9232,6 +9455,7 @@ ${n} صف في ${Object.keys(R).length} جدول (حسابه، تقدّمه، ن
         <div class="setact"><button type="button" class="btn sm" id="lf-save"${same ? ' disabled' : ''}>حفظ</button><span class="mut" id="lf-st">${same ? (sv.on ? `شغّال: ينتهي الاشتراك بعد ${sv.grace ? arDays(sv.grace) + ' من' : ''} نهاية المدة.` : 'الإنهاء التلقائي مطفي: أنت تقرر من «الاشتراكات».') : 'فيه تغييرات ما انحفظت'}</span></div></section>
 
 ${delBox()}
+${sfBox()}
 ${igBox()}
 ${refBox()}
 ${tgBox()}
@@ -9276,7 +9500,7 @@ ${waBox()}
       try { for (let i = 0; i < 12; i++) { b.textContent = '⏳ ينسخ…' + (r && r.run && r.run.files ? ' ' + r.run.files + ' ملف' : ''); r = await admCall({ op: 'adm_backup_now' }); if (!r.backup || !r.backup.run) break; }
         SET.cfg = r; ADM.home = null; await auditReload(); toast(r.backup && r.backup.done ? '💾 خلص النسخ الاحتياطي' : 'النسخ بدأ وبيكمل لحاله'); repaint(); }
       catch (e) { toast('تعذّر النسخ: ' + e.message); b.disabled = false; b.textContent = 'انسخ الحين'; } };
-    delBind(repaint, auditReload); igBind(repaint, auditReload); refBind(repaint, auditReload); tgBind(repaint, auditReload); waBind(repaint);
+    delBind(repaint, auditReload); sfBind(repaint, auditReload); igBind(repaint, auditReload); refBind(repaint, auditReload); tgBind(repaint, auditReload); waBind(repaint);
     W.querySelectorAll('[data-ak]').forEach(b => b.onclick = async () => { SET.ak = b.dataset.ak; try { SET.audit = (await admCall({ op: 'adm_audit', kind: SET.ak })).rows || []; } catch (e) {} repaint(); });
     $('#au-q').oninput = e => { SET.aq = e.target.value; const pos = e.target.selectionStart; repaint(); const i = $('#au-q'); i.focus(); i.setSelectionRange(pos, pos); };
     const ec = $('#er-clear'); if (ec) ec.onclick = async () => { if (!await QGDlg.confirm('تمسح سجل الأخطاء؟', { ok: 'مسح', danger: true })) return; try { await admCall({ op: 'adm_err_clear' }); SET.errs = []; ADM.home = null; await auditReload(); toast('انمسح السجل'); repaint(); } catch (e) { toast(e.message); } };
@@ -10261,10 +10485,8 @@ ${waBox()}
   const TEST_X = { t11: 1 };   // v176: اختبار محاكي تغيّر لحاله (نفس اللي في test/exam.js)
   async function arTest(id) {
     if (cache['ar:' + id]) return cache['ar:' + id];
-    const r = await fetch('/test/data/' + id + '.bin?v=' + (TEST_X[id] ? '6.' + TEST_X[id] : 6), { cache: 'force-cache' }); if (!r.ok) throw new Error('data ' + r.status);
-    const buf = new Uint8Array(await r.arrayBuffer()); const key = await getKey();
-    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12));
-    return (cache['ar:' + id] = JSON.parse(new TextDecoder().decode(plain)));
+    const plain = await QGK.open('/test/data/' + id + '.bin?v=' + (TEST_X[id] ? '6.' + TEST_X[id] : 6));
+    return (cache['ar:' + id] = QGE.apply(id, JSON.parse(new TextDecoder().decode(plain)), await QGE.load(id, auth && auth.session).catch(() => null)));
   }
   // ⚔️ أسئلة الساحة: كل سؤال مشفّر بمفتاح خاص فيه، والخادم يرسل المفتاح مع بداية السؤال (الزائر ما يشوف إلا اللي لعبه)
   const AR_V = 3;
